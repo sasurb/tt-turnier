@@ -62,6 +62,12 @@ export function rueckgaengigPruefen(ereignisse: LokalesEreignis[], ids: string[]
   const warnAlt = new Set(vorher.warnungen.map((w) => w.ereignis));
   const neueWarnung = nachher.warnungen.find((w) => !warnAlt.has(w.ereignis) && !betroffen.has(w.ereignis));
   if (neueWarnung) return { ok: false, grund: `Spätere Einträge bauen darauf auf („${neueWarnung.text}“). Bitte zuerst diese zurücknehmen.` };
+  // Ab 0.19: Ein früher abgelehnter Aufruf (z. B. ein automatischer an einen zweiten Tisch oder einer während einer
+  // Pause) darf nicht nachträglich wirksam werden – sonst stünde das Spiel plötzlich an einem anderen Tisch
+  const warnNeu = new Set(nachher.warnungen.map((w) => w.ereignis));
+  const aufrufe = new Set(ereignisse.filter((e) => e.art === ART.spielAufgerufen).map((e) => e.id));
+  const wirksam = [...warnAlt].find((id) => !warnNeu.has(id) && !betroffen.has(id) && aufrufe.has(id));
+  if (wirksam) return { ok: false, grund: 'Dadurch würde ein früher abgelehnter Spielaufruf wirksam. Den Aufruf bitte am Tisch über „Zurück“ zurücknehmen.' };
   return { ok: true };
 }
 

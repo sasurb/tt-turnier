@@ -84,7 +84,7 @@ test('V-010: Tische als Tischtennistisch, Funktionen per Antippen, letztes Ergeb
   await page.getByTestId('aufrufen').click();
   const lauf1 = t1.getByRole('button', { name: /^Tisch 1: .+ gegen .+/ });
   await expect(lauf1).toBeVisible();
-  await expect(t1.getByText('läuft', { exact: true })).toBeVisible();
+  await expect(t1.getByText('aufgerufen', { exact: true })).toBeVisible();
   await expect(lauf1).toContainText('gerade aufgerufen');
   const paar = (await lauf1.getAttribute('aria-label'))!.replace(/^Tisch 1: /, '');
 

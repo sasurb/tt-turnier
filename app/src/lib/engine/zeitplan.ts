@@ -1,7 +1,7 @@
 import { anzahlGruppen, gruppenGroessen, naechsteZweierpotenz } from './auslosung';
 import { erwarteteSaetze } from './ergebnis';
 import { bisSiege, durchspielenVon, systemVon } from './mannschaft';
-import { fruehestensUm, tische as tischListe } from './abfragen';
+import { fruehestensUm, tischKonkurrenzVon, tische as tischListe } from './abfragen';
 import { einstFuer, festeSaetzeVon, inEndrunde, mitKo, uhrzeitMs, type BestOf, type KonkurrenzEinstellungen, type KonkurrenzZustand, type Spiel } from './modell';
 import { rundenplan } from './rundenplan';
 import { istRundenModus, letzteRunde, rundenAuto, rundenZahl } from './runden';
@@ -84,16 +84,20 @@ function median(l: number[]): number {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 }
 
-/** Minuten je Satz aus beendeten Spielen (Aufruf bis Ergebnis), null bei weniger als 3 brauchbaren Spielen */
+/**
+ * Minuten je Satz aus beendeten Spielen (Aufruf bis Ergebnis; ab 0.19 genauer Start bis Spielende laut Spielzettel,
+ * wenn eingetragen), null bei weniger als 3 brauchbaren Spielen
+ */
 export function gelernteSatzMinuten(z: TurnierZustand): number | null {
   const werte: number[] = [];
   for (const kid of z.konkurrenzReihe) {
     for (const s of Object.values(z.konkurrenzen[kid]!.spiele)) {
       if (!s.eintrag || !s.aufgerufen || !s.ergebnis || s.ergebnis.art !== 'normal') continue;
-      const min = (Date.parse(s.eintrag.zeit) - Date.parse(s.aufgerufen)) / MIN;
+      const genau = !!s.ende && !!s.gestartet;
+      const min = genau ? (Date.parse(s.ende!.zeit) - Date.parse(s.gestartet!)) / MIN : (Date.parse(s.eintrag.zeit) - Date.parse(s.aufgerufen)) / MIN;
       const saetze = s.ergebnis.satzA + s.ergebnis.satzB;
-      if (!(min >= 3 && min <= 90) || saetze < 1) continue;
-      werte.push((min - EINSPIELEN_MIN) / saetze);
+      if (!(min >= (genau ? 1 : 3) && min <= 90) || saetze < 1) continue;
+      werte.push((min - (genau ? 0 : EINSPIELEN_MIN)) / saetze);
     }
   }
   if (werte.length < 3) return null;
@@ -160,12 +164,19 @@ export function zeitplan(z: TurnierZustand, jetzt: number = Date.now()): Zeitpla
     if (!s) continue;
     const k = z.konkurrenzen[s.konkurrenz]!;
     const dauer = spielDauerMin(k, satzMinuten, s) * MIN;
-    const ende = Math.max(Date.parse(s.aufgerufen ?? '') + dauer || jetzt + dauer, jetzt + MIN);
-    const e: PlanEintrag = { schluessel: `${k.id}/${s.id}`, konkurrenz: k.id, spiel: s.id, tisch: t.nr, start: Date.parse(s.aufgerufen ?? '') || jetzt, ende, laeuft: true, titel: '' };
+    const beginn = Date.parse(s.gestartet ?? s.aufgerufen ?? '');
+    const ende = Math.max(beginn + dauer || jetzt + dauer, jetzt + MIN);
+    const e: PlanEintrag = { schluessel: `${k.id}/${s.id}`, konkurrenz: k.id, spiel: s.id, tisch: t.nr, start: beginn || jetzt, ende, laeuft: true, titel: '' };
     ergebnis.set(e.schluessel, e);
     proTisch.get(t.nr)!.push(e);
     frei.set(t.nr, Math.max(frei.get(t.nr)!, ende));
     for (const id of [...spielerVon(k, s.a), ...spielerVon(k, s.b)]) spielerFrei.set(id, ende + pause);
+  }
+
+  // Vergebene Pausen (ab 0.19): Diese Spieler stehen frühestens am Ende ihrer Pause wieder zur Verfügung
+  for (const [id, bis] of Object.entries(z.pausen)) {
+    const t = Date.parse(bis);
+    if (t > jetzt) spielerFrei.set(id, Math.max(spielerFrei.get(id) ?? 0, t));
   }
 
   /* ---------- Posten sammeln ---------- */
@@ -183,7 +194,8 @@ export function zeitplan(z: TurnierZustand, jetzt: number = Date.now()): Zeitpla
       posten.push({ konkurrenz: kid, ...p, dauer: p.dauer ?? dauer, fruehestens: Math.max(kBeginn, p.fruehestens ?? 0) });
       if (p.inStufe) stufeOffen.set(p.inStufe, (stufeOffen.get(p.inStufe) ?? 0) + 1);
     };
-    const offen = (s: Spiel) => s.status === 'offen' || s.status === 'wartet';
+    // Gespielt mit abgegebenem Spielzettel (ab 0.19) zählt nicht mehr als offen – nur das Ergebnis fehlt
+    const offen = (s: Spiel) => (s.status === 'offen' && !s.ende) || s.status === 'wartet';
     const phaseRang = (ph: string) => (ph === 'gruppen' ? 0 : 1);
 
     // vorhandene Spiele
@@ -321,6 +333,14 @@ export function zeitplan(z: TurnierZustand, jetzt: number = Date.now()): Zeitpla
   let schritte = 0;
   const gesperrt = new Set<number>();
   const grenze = Math.max(50_000, posten.length * 4);
+  // Tische einer Konkurrenz (ab 0.19) nehmen nur deren Posten, solange sie noch welche hat
+  const tischK = new Map<number, string>();
+  for (const [nr] of frei) {
+    const k = tischKonkurrenzVon(z, nr);
+    if (k) tischK.set(nr, k);
+  }
+  const restJeK = new Map<string, number>();
+  for (const p of posten) restJeK.set(p.konkurrenz, (restJeK.get(p.konkurrenz) ?? 0) + 1);
   while (offenAnzahl > 0 && schritte++ < grenze) {
     let nr = -1;
     let ab = Infinity;
@@ -338,6 +358,8 @@ export function zeitplan(z: TurnierZustand, jetzt: number = Date.now()): Zeitpla
     for (let i = kopf; i < rest.length; i++) {
       const p = rest[i];
       if (!p || (p.tisch !== null && p.tisch !== nr)) continue;
+      const eigen = tischK.get(nr);
+      if (eigen && p.konkurrenz !== eigen && (restJeK.get(eigen) ?? 0) > 0) continue;
       const b = bereitAb(p);
       if (b <= ab) {
         gewaehlt = i;
@@ -353,6 +375,7 @@ export function zeitplan(z: TurnierZustand, jetzt: number = Date.now()): Zeitpla
     const p = rest[gewaehlt]!;
     rest[gewaehlt] = null;
     offenAnzahl--;
+    restJeK.set(p.konkurrenz, (restJeK.get(p.konkurrenz) ?? 1) - 1);
     const e: PlanEintrag = { schluessel: p.schluessel, konkurrenz: p.konkurrenz, spiel: p.spiel, tisch: nr, start: ab, ende: ab + p.dauer, laeuft: false, titel: p.titel };
     ergebnis.set(p.schluessel, e);
     proTisch.get(nr)!.push(e);

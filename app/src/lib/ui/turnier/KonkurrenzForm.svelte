@@ -2,7 +2,7 @@
   import TtrGrenzenWahl from './TtrGrenzenWahl.svelte';
   import { T } from '../../texte';
   import { MAX_MANNSCHAFT, SYSTEME, SYSTEM_REIHE, bisSiege, folgeLesen, folgeText, standardMannschaft, systemVon, type SystemId } from '../../engine/mannschaft';
-  import { ALLES_AUSWAEHLBAR, ALLE_ARTEN, MODI, centAus, standardEinstellungen, type BestOf, type Geschlecht, type KonkurrenzAuswahl, type KonkurrenzEinstellungen } from '../../engine/modell';
+  import { ALLES_AUSWAEHLBAR, ALLE_ARTEN, KUERZEL_MUSTER, MODI, centAus, kuerzelVorschlag, standardEinstellungen, type BestOf, type Geschlecht, type KonkurrenzAuswahl, type KonkurrenzEinstellungen } from '../../engine/modell';
   import { modiFuerArt } from '../../engine/auswahl';
   import { klassen as klassenStore } from '../../klassen.svelte';
   import Hilfe from '../Hilfe.svelte';
@@ -40,6 +40,9 @@
   const artenListe = ALLE_ARTEN.filter((a) => auswahl.arten.includes(a) || (mitMeldungen || gestartet ? a === start.art : false));
   // svelte-ignore state_referenced_locally
   let e = $state<KonkurrenzEinstellungen>(JSON.parse(JSON.stringify({ ...start, art: artenListe.includes(start.art) || !artenListe.length ? start.art : artenListe[0] })));
+  // svelte-ignore state_referenced_locally
+  let kuerzel = $state(start.kuerzel ?? '');
+  const kuerzelGut = $derived(!kuerzel.trim() || KUERZEL_MUSTER.test(kuerzel.trim().toUpperCase()));
   // svelte-ignore state_referenced_locally
   let gesetzte = $state(start.gesetzte === null ? '' : String(start.gesetzte));
   // svelte-ignore state_referenced_locally
@@ -115,6 +118,10 @@
   async function absenden(ev: SubmitEvent) {
     ev.preventDefault();
     if (e.name.trim().length < 1) return;
+    if (!kuerzelGut) {
+      fehler = T.konk.kuerzelFalsch;
+      return;
+    }
     const geld = centAus(startgeld);
     if (geld === undefined) {
       fehler = T.konk.startgeldFalsch;
@@ -147,6 +154,7 @@
       startgeld: geld,
       mannschaft,
       zweiTische: e.art === 'mannschaft' && e.zweiTische,
+      kuerzel: kuerzel.trim().toUpperCase(),
       endrunde:
         mitVorrunde && (erBestOf || (e.art === 'mannschaft' && erSystem))
           ? {
@@ -183,6 +191,9 @@
 <form onsubmit={absenden} class="konk-form">
   <label for="kn-{id}">{T.konk.name}</label>
   <input id="kn-{id}" bind:value={e.name} placeholder={T.konk.namePlatzhalter} required maxlength="80" />
+  <div class="label-zeile"><label for="kk-{id}">{T.konk.kuerzel}</label><Hilfe text={T.konk.kuerzelHilfe} /></div>
+  <input id="kk-{id}" class="kuerzel" bind:value={kuerzel} placeholder={kuerzelVorschlag(e.name)} maxlength="5" autocomplete="off" aria-invalid={!kuerzelGut} data-testid="kuerzel" />
+  {#if !kuerzelGut}<div class="meldung fehler" role="alert">{T.konk.kuerzelFalsch}</div>{/if}
 
   <fieldset disabled={gestartet || mitMeldungen}>
     <legend>{T.konk.art}<Hilfe text={T.konk.artHilfe} /></legend>
@@ -422,6 +433,7 @@
 </form>
 
 <style>
+  input.kuerzel { max-width: 9rem; text-transform: uppercase; }
   .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   @media (max-width: 480px) {
     .raster { grid-template-columns: 1fr; }

@@ -313,7 +313,7 @@ $mailer = new TestMailer();
 $api = neueApi($mailer);
 rufe($api, 'POST', 'setup', ['code' => 'einrichtung-123456', 'name' => 'Sascha', 'email' => 'admin@example.org', 'passwort' => 'geheim123']);
 [$s, $d] = rufe($api, 'GET', 'info');
-pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.18.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
+pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.19.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
 $probe = ['name' => 'Probe', 'email' => 'probe@example.org', 'passwort' => 'probepass1', 'volljaehrig' => true, 'bedingungen' => true];
 [, $aufgabe] = rufe($api, 'GET', 'registrieraufgabe');
 pruefe($aufgabe['bits'] === 17, 'K6: 17 führende Nullbits sind der Standard');
@@ -956,6 +956,47 @@ foreach ([[null, 'Zuschauer'], [$spTok, 'Spieler']] as [$tok, $wer]) {
 $bisSoll = $d['hoechsteSeq'];
 [, $d] = rufe($api, 'GET', 'events', null, null, ['turnier' => $tid, 'ab' => (string)$letzteSeq]);
 pruefe($d['ereignisse'] === [] && $d['bis'] === $bisSoll && $d['mehr'] === false, 'Nur gefilterte Einträge: leere Liste, aber „bis“ rückt vor');
+// 0.19 Leitstand: Start, Spielende und Pause für Helfer mit „Spielaufruf“, Tisch-Konkurrenz nur Leitung
+$jetzt19 = gmdate('Y-m-d\\TH:i:s\\Z', $api->jetzt());
+$ev19 = fn(string $id, string $art, array $daten, ?string $zeit = null) => ['id' => $id, 'art' => $art, 'daten' => $daten, 'zeit' => $zeit ?? $jetzt19, 'geraet' => 'geraet-k'];
+$leitstand = fn(string $p) => [
+    $ev19("$p-000001", 'spiel.gestartet', ['konkurrenz' => 'k', 'spiel' => 'x']),
+    $ev19("$p-000002", 'spiel.zettel_zurueck', ['konkurrenz' => 'k', 'spiel' => 'x']),
+    $ev19("$p-000003", 'spieler.pause', ['spieler' => ['sp1'], 'bis' => gmdate('Y-m-d\\TH:i:s\\Z', $api->jetzt() + 600)]),
+    $ev19("$p-000004", 'spieler.pause_ende', ['spieler' => ['sp1']]),
+];
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => $leitstand('k19h')], $aliTok, ['turnier' => $tid]);
+pruefe($s === 200 && count($d['angenommen']) === 4 && ($d['abgelehnt'] ?? []) === [], 'Leitstand: Helfer mit Aufgabe „Spielaufruf“ trägt Start, Spielende und Pausen ein');
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => [$ev19('k19-000005', 'tisch.konkurrenz', ['tisch' => 1, 'konkurrenz' => 'k'])]], $aliTok, ['turnier' => $tid]);
+pruefe(abgelehnt($s, $d), 'Leitstand: Tisch einer Konkurrenz zuordnen darf der Helfer nicht');
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => $leitstand('k19k')], $kasse, ['turnier' => $tid]);
+pruefe(abgelehnt($s, $d), 'Leitstand: Kasse ohne „Spielaufruf“ darf weder Start/Spielende noch Pausen eintragen');
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => $leitstand('k19s')], $spTok, ['turnier' => $tid]);
+pruefe(abgelehnt($s, $d), 'Leitstand: Spielerkennung ohne Helferrecht darf das nicht');
+[, $d] = rufe($api, 'POST', 'codes.anlegen', ['turnier' => $tid, 'eintraege' => [['rolle' => 'spieler', 'bezug' => 'sp19', 'name' => 'Pia Pause']]], $leit);
+$code19 = array_values(array_filter($d['codes'] ?? [], fn($c) => $c['bezug'] === 'sp19'))[0]['code'] ?? '';
+rufe($api, 'POST', 'code.helfer', ['turnier' => $tid, 'bezug' => 'sp19', 'helfer' => true], $leit);
+[, $d] = rufe($api, 'POST', 'turnier.zugang', ['turnier' => $tid, 'code' => $code19]);
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => $leitstand('k19p')], $d['token'] ?? null, ['turnier' => $tid]);
+pruefe($s === 200 && array_column($d['angenommen'], 'id') === ['k19p-000001', 'k19p-000002'] && array_column($d['abgelehnt'] ?? [], 'id') === ['k19p-000003', 'k19p-000004'],
+    'Leitstand: Spieler mit Helferrecht trägt Start/Spielende ein, aber keine Pausen (sonst ließen sich Gegner ausbremsen)');
+$zukunft = gmdate('Y-m-d\\TH:i:s\\Z', $api->jetzt() + 3600);
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => [
+    $ev19('k19-000006', 'spieler.pause', ['spieler' => ['sp1'], 'bis' => '2099-01-01T01:00:00Z'], $zukunft),
+    $ev19('k19-000007', 'spiel.gestartet', ['konkurrenz' => 'k', 'spiel' => 'x'], '2027-01-15 10:00'),
+]], $aliTok, ['turnier' => $tid]);
+pruefe(abgelehnt($s, $d, 'ungueltig'), 'Leitstand: vordatierte Einträge und Zeiten ohne ISO/UTC abgelehnt');
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => [
+    $ev19('k19-000009', 'spiel.aufgerufen', ['konkurrenz' => 'k', 'spiel' => 'x', 'tisch' => 1], $zukunft),
+    $ev19('k19-000010', 'spieler.pause', ['spieler' => ['sp1'], 'bis' => '2026-12-01T10:00:00Z'], '2026-11-31T10:00:00Z'),
+]], $aliTok, ['turnier' => $tid]);
+pruefe(abgelehnt($s, $d, 'ungueltig'), 'Leitstand: vordatierter Spielaufruf und ungültiger Kalendertag (31. November) abgelehnt');
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => [$ev19('k19-000008', 'tisch.konkurrenz', ['tisch' => 1, 'konkurrenz' => 'k'])]], $leit, ['turnier' => $tid]);
+pruefe($s === 200 && count($d['angenommen']) === 1, 'Leitstand: Leitung ordnet einen Tisch einer Konkurrenz zu');
+[, $d] = rufe($api, 'GET', 'events', null, null, ['turnier' => $tid, 'ab' => '0']);
+$arten = array_column($d['ereignisse'], 'art');
+pruefe(in_array('spieler.pause', $arten, true) && in_array('spiel.gestartet', $arten, true) && in_array('tisch.konkurrenz', $arten, true),
+    'Leitstand: Start, Pause und Tisch-Zuordnung sehen alle (alle Geräte rechnen gleich)');
 [$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['kasse' => ['aussteller' => 'TTC Süd e. V.', 'iban' => 'DE00 1234', 'ust' => 'befreit']], $konto);
 pruefe($s === 400, 'Konto-Vorgabe Kasse: falsche IBAN abgewiesen');
 [$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['kasse' => ['aussteller' => 'TTC Süd e. V.', 'iban' => 'de89 3704 0044 0532 0130 00', 'ust' => 'befreit', 'ustSatz' => 7]], $konto);
@@ -1200,7 +1241,7 @@ $konto = $d['token'];
 [, $d] = rufe($api, 'POST', 'turnier.anlegen', ['name' => 'Herbstturnier', 'datum' => '2027-03-01'], $konto);
 $tid = $d['turnier']['id'];
 $leit = $d['token'];
-$ev10 = fn(string $id, string $art, array $daten) => ['id' => $id, 'art' => $art, 'daten' => $daten, 'zeit' => '2027-01-15T10:00:00Z', 'geraet' => 'geraet-n'];
+$ev10 = fn(string $id, string $art, array $daten) => ['id' => $id, 'art' => $art, 'daten' => $daten, 'zeit' => '2026-11-13T10:00:00Z', 'geraet' => 'geraet-n'];
 rufe($api, 'POST', 'events', ['ereignisse' => [
     $ev10('e10-0001', 'spieler.angelegt', ['id' => 'anna', 'vorname' => 'Anna', 'nachname' => 'Arm', 'verein' => 'TTC', 'jahrgang' => 2010, 'lizenz' => 'NU-12345']),
     $ev10('e10-0002', 'spieler.angelegt', ['id' => 'bert', 'vorname' => 'Bert', 'nachname' => 'Bein', 'verein' => 'TTC']),

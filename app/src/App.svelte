@@ -59,7 +59,7 @@
 {:else}
 <Kopf />
 
-<main class="inhalt">
+<main class="inhalt" class:breit={route.seite === 't' && route.rest[0] === 'leitstand'}>
   <BedingungenDialog />
   {#if app.server.art === 'bereit' && app.server.offline}
     <div class="meldung info" role="status" data-testid="offline">{T.app.offline}</div>

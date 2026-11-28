@@ -1,4 +1,4 @@
-import { alleSpiele, name, rundeVon, spielErgebnisText, type TischStand } from './abfragen';
+import { alleSpiele, name, rundeVon, spielErgebnisText, tischVon, type TischStand } from './abfragen';
 import { teileVon, zwischenstand, type TeilSpiel } from './mannschaft';
 import { spielerName, type ErgebnisEintrag, type ErgebnisStand, type Spiel } from './modell';
 import { type TurnierZustand } from './zustand';
@@ -25,6 +25,8 @@ export interface TischAnzeige {
   hinweis: TischHinweis;
   /** Laufendes Spiel (bzw. Begegnung) an diesem Tisch */
   spiel: Spiel | null;
+  /** Ab 0.19: Spiel ist aufgerufen, aber noch nicht gestartet (Spielzettel nicht ausgegeben) */
+  aufgerufen: boolean;
   /** Konkurrenz · Runde des laufenden Spiels */
   ort: string | null;
   a: TischSeite | null;
@@ -73,7 +75,7 @@ export function laufendesTeilspiel(teile: TeilSpiel[]): TeilSpiel | null {
 export function zuletztAmTisch(z: TurnierZustand, nr: number, jetzt: number): Spiel | null {
   let letztes: Spiel | null = null;
   for (const s of alleSpiele(z)) {
-    if ((s.tisch !== nr && s.tisch2 !== nr) || s.status !== 'gespielt' || !s.eintrag || s.ergebnis?.art === 'kampflos') continue;
+    if ((tischVon(s) !== nr && s.tisch2 !== nr && s.ende?.tisch2 !== nr) || s.status !== 'gespielt' || !s.eintrag || s.ergebnis?.art === 'kampflos') continue;
     if (!letztes || letztes.eintrag!.zeit < s.eintrag.zeit) letztes = s;
   }
   if (!letztes) return null;
@@ -90,7 +92,7 @@ function minutenSeit(iso: string | null | undefined, jetzt: number): number | nu
 
 export function tischAnzeige(z: TurnierZustand, t: TischStand, jetzt: number): TischAnzeige {
   const leer: TischAnzeige = {
-    nr: t.nr, zustand: t.gesperrt ? 'gesperrt' : 'frei', hinweis: null, spiel: null, ort: null, a: null, b: null,
+    nr: t.nr, zustand: t.gesperrt ? 'gesperrt' : 'frei', hinweis: null, spiel: null, aufgerufen: false, ort: null, a: null, b: null,
     teilspiel: null, aufstellungFehlt: false, minuten: null, zuletzt: null, andererTisch: null,
   };
   const s = t.spiel;
@@ -106,8 +108,9 @@ export function tischAnzeige(z: TurnierZustand, t: TischStand, jetzt: number): T
     ...leer,
     zustand: 'laeuft',
     spiel: s,
+    aufgerufen: !s.gestartet,
     ort: `${k.einst.name} · ${rundeVon(k, s)}`,
-    minuten: minutenSeit(s.aufgerufen, jetzt),
+    minuten: minutenSeit(s.gestartet ?? s.aufgerufen, jetzt),
     andererTisch: s.tisch2 ? (s.tisch === t.nr ? s.tisch2 : s.tisch) : null,
     hinweis: hinweisVon(s.stand, s.eintrag),
   };

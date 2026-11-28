@@ -10,7 +10,7 @@ namespace TtTurnier;
  */
 final class Api
 {
-    public const VERSION = '0.18.0';
+    public const VERSION = '0.19.0';
     public const PROTOKOLL = 1;
     private const MAX_EREIGNISSE = 200;
     private const MAX_JE_TURNIER = 50000;
@@ -60,14 +60,18 @@ final class Api
     private const ART_ABGESCHLOSSEN = 'turnier.abgeschlossen';
     /** shared/protokoll.ts ARTEN_SPIELER / ARTEN_HELFER */
     private const ARTEN_SPIELER = ['spiel.ergebnis', 'spiel.bestaetigt', 'spiel.angefochten', 'mannschaft.aufgestellt'];
-    private const ARTEN_HELFER = ['spiel.ergebnis', 'spiel.aufgerufen', 'spiel.aufruf_zurueck', 'mannschaft.aufgestellt'];
+    /** shared/protokoll.ts ARTEN_NICHT_FUER_SPIELER, ARTEN_MIT_ZEITPRUEFUNG (ab 0.19) */
+    private const ARTEN_NICHT_FUER_SPIELER = ['spieler.pause', 'spieler.pause_ende'];
+    private const ARTEN_MIT_ZEITPRUEFUNG = ['spiel.aufgerufen', 'spiel.aufruf_zurueck', 'spiel.gestartet', 'spiel.zettel_zurueck', 'spieler.pause', 'spieler.pause_ende', 'tisch.konkurrenz'];
+    private const ZEIT_TOLERANZ_SEKUNDEN = 600;
+    private const ARTEN_HELFER = ['spiel.ergebnis', 'spiel.aufgerufen', 'spiel.aufruf_zurueck', 'spiel.gestartet', 'spiel.zettel_zurueck', 'spieler.pause', 'spieler.pause_ende', 'mannschaft.aufgestellt'];
     private const MAX_CODES = 400;
     /** shared/protokoll.ts ALLE_AUFGABEN, HELFER_STANDARD, ARTEN_JE_AUFGABE, NUR_VOLLE_SICHT */
     private const AUFGABEN = ['ergebnisse', 'aufruf', 'kasse', 'oberschiri'];
     private const HELFER_STANDARD = ['ergebnisse', 'aufruf'];
     private const ARTEN_JE_AUFGABE = [
         'ergebnisse' => ['spiel.ergebnis', 'mannschaft.aufgestellt'],
-        'aufruf' => ['spiel.aufgerufen', 'spiel.aufruf_zurueck'],
+        'aufruf' => ['spiel.aufgerufen', 'spiel.aufruf_zurueck', 'spiel.gestartet', 'spiel.zettel_zurueck', 'spieler.pause', 'spieler.pause_ende'],
         'kasse' => ['startgeld.gebucht', 'startgeld.storniert', 'teilnehmer.eingecheckt', 'konkurrenz.checkin', 'praemie.ausgezahlt'],
         'oberschiri' => ['spiel.ergebnis', 'spiel.entschieden', 'spiel.zurueckgesetzt', 'mannschaft.aufgestellt'],
     ];
@@ -1677,7 +1681,9 @@ final class Api
         $aufgaben = $rolle === 'helfer' ? $this->aufgabenDerSitzung($s) : null;
         $erlaubt = match ($rolle) {
             // Spielerkennung mit Helferrecht darf beides
-            'spieler' => (int)($s['helfer'] ?? 0) === 1 ? array_values(array_unique([...self::ARTEN_SPIELER, ...self::ARTEN_HELFER])) : self::ARTEN_SPIELER,
+            'spieler' => (int)($s['helfer'] ?? 0) === 1
+                ? array_values(array_diff(array_unique([...self::ARTEN_SPIELER, ...self::ARTEN_HELFER]), self::ARTEN_NICHT_FUER_SPIELER))
+                : self::ARTEN_SPIELER,
             'helfer' => array_values(array_unique(array_merge([], ...array_map(static fn(string $x): array => self::ARTEN_JE_AUFGABE[$x], $aufgaben ?? [])))),
             default => null,
         };
@@ -1703,6 +1709,11 @@ final class Api
                     $abgelehnt[] = ['id' => $eid, 'fehler' => 'keine_berechtigung', 'meldung' => $rolle === 'helfer'
                         ? 'Diese Aufgabe hat deine Helferkennung nicht.'
                         : 'Mit dieser Kennung dürfen nur Ergebnisse eingetragen werden.'];
+                    continue;
+                }
+                // Neue Arten (ab 0.19): Gerätezeit ISO in UTC und nicht weit in der Zukunft (vordatierte Pausen u. Ä.)
+                if (is_array($e) && in_array($e['art'] ?? null, self::ARTEN_MIT_ZEITPRUEFUNG, true) && !$this->zeitPlausibel($e['zeit'] ?? null)) {
+                    $abgelehnt[] = ['id' => $eid, 'fehler' => 'ungueltig', 'meldung' => 'Die Uhrzeit des Geräts weicht zu stark ab. Bitte die Uhr des Geräts prüfen.'];
                     continue;
                 }
                 // Aufstellung von Helfern und Spielern: Inhalt wie die Engine prüfen (sonst ließe sich die verdeckte
@@ -1743,6 +1754,20 @@ final class Api
             $antwort['abgelehnt'] = $abgelehnt;
         }
         return $antwort;
+    }
+
+    /** Gerätezeit eines neuen Eintrags (ab 0.19): ISO in UTC und höchstens 10 Minuten nach der Serverzeit */
+    private function zeitPlausibel(mixed $zeit): bool
+    {
+        if (!is_string($zeit) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/D', $zeit)) {
+            return false;
+        }
+        // kalendarisch gültig (kein 31. November – strtotime würde stillschweigend weiterrollen)
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s', substr($zeit, 0, 19), new \DateTimeZone('UTC'));
+        if ($d === false || $d->format('Y-m-d\\TH:i:s') !== substr($zeit, 0, 19)) {
+            return false;
+        }
+        return $d->getTimestamp() <= $this->jetzt() + self::ZEIT_TOLERANZ_SEKUNDEN;
     }
 
     /**

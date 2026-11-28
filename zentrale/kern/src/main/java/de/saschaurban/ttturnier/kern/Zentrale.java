@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * Übernahme und Rückgabe von Online-Turnieren, Sicherungen über den Online-Server.
  */
 public final class Zentrale implements HttpServer.Bearbeiter {
-    public static final String VERSION = "0.18.0";
+    public static final String VERSION = "0.19.0";
     /** Platzhalter für Namen entfernter Spieler (wie PHP Api::ENTFERNT_NAME) */
     static final String ENTFERNT_NAME = "Entfernt";
     /** Platzhalter für Begleitpersonen in der Sicht der Zuschauer (wie PHP Api::BEGLEITUNG_NAME) */
@@ -52,8 +52,11 @@ public final class Zentrale implements HttpServer.Bearbeiter {
     private static final int MAX_EMPFAENGER = 3;
     private static final String ART_ABGESCHLOSSEN = "turnier.abgeschlossen";
     private static final List<String> ARTEN_SPIELER = Arrays.asList("spiel.ergebnis", "spiel.bestaetigt", "spiel.angefochten", "mannschaft.aufgestellt");
-    private static final List<String> ARTEN_HELFER = Arrays.asList("spiel.ergebnis", "spiel.aufgerufen", "spiel.aufruf_zurueck", "mannschaft.aufgestellt");
-    private static final List<String> ARTEN_SPIELER_HELFER = Arrays.asList("spiel.ergebnis", "spiel.bestaetigt", "spiel.angefochten", "spiel.aufgerufen", "spiel.aufruf_zurueck", "mannschaft.aufgestellt");
+    private static final List<String> ARTEN_HELFER = Arrays.asList("spiel.ergebnis", "spiel.aufgerufen", "spiel.aufruf_zurueck", "spiel.gestartet", "spiel.zettel_zurueck", "spieler.pause", "spieler.pause_ende", "mannschaft.aufgestellt");
+    private static final List<String> ARTEN_SPIELER_HELFER = Arrays.asList("spiel.ergebnis", "spiel.bestaetigt", "spiel.angefochten", "spiel.aufgerufen", "spiel.aufruf_zurueck", "spiel.gestartet", "spiel.zettel_zurueck", "mannschaft.aufgestellt");
+    /** shared/protokoll.ts ARTEN_MIT_ZEITPRUEFUNG, ZEIT_TOLERANZ_MINUTEN (ab 0.19): Gerätezeit ISO in UTC, höchstens 10 Minuten voraus */
+    private static final List<String> ARTEN_MIT_ZEITPRUEFUNG = Arrays.asList("spiel.aufgerufen", "spiel.aufruf_zurueck", "spiel.gestartet", "spiel.zettel_zurueck", "spieler.pause", "spieler.pause_ende", "tisch.konkurrenz");
+    private static final java.util.regex.Pattern ISO_UTC = java.util.regex.Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$");
     private static final int MAX_CODES = 400;
     private static final int MAX_POOL = 3000;
     private static final int MAX_UEBERSICHT = 60000;
@@ -78,7 +81,7 @@ public final class Zentrale implements HttpServer.Bearbeiter {
     private static final Map<String, List<String>> ARTEN_JE_AUFGABE = new HashMap<>();
     static {
         ARTEN_JE_AUFGABE.put("ergebnisse", Arrays.asList("spiel.ergebnis", "mannschaft.aufgestellt"));
-        ARTEN_JE_AUFGABE.put("aufruf", Arrays.asList("spiel.aufgerufen", "spiel.aufruf_zurueck"));
+        ARTEN_JE_AUFGABE.put("aufruf", Arrays.asList("spiel.aufgerufen", "spiel.aufruf_zurueck", "spiel.gestartet", "spiel.zettel_zurueck", "spieler.pause", "spieler.pause_ende"));
         ARTEN_JE_AUFGABE.put("kasse", Arrays.asList("startgeld.gebucht", "startgeld.storniert", "teilnehmer.eingecheckt", "konkurrenz.checkin", "praemie.ausgezahlt"));
         ARTEN_JE_AUFGABE.put("oberschiri", Arrays.asList("spiel.ergebnis", "spiel.entschieden", "spiel.zurueckgesetzt", "mannschaft.aufgestellt"));
     }
@@ -365,6 +368,16 @@ public final class Zentrale implements HttpServer.Bearbeiter {
     /* ======================================================================
      * Hilfen
      * ==================================================================== */
+
+    /** Gerätezeit eines neuen Eintrags (ab 0.19): ISO in UTC und höchstens 10 Minuten nach der Uhr der Zentrale */
+    private boolean zeitPlausibel(Object zeit) {
+        if (!(zeit instanceof String) || !ISO_UTC.matcher((String) zeit).matches()) return false;
+        try {
+            return Instant.parse((String) zeit).getEpochSecond() <= jetzt() + 10 * 60;
+        } catch (RuntimeException x) {
+            return false;
+        }
+    }
 
     private long jetzt() {
         return uhr.getAsLong();
@@ -1373,6 +1386,10 @@ public final class Zentrale implements HttpServer.Bearbeiter {
                     abgelehnt.add(Json.obj("id", eid, "fehler", "ungueltig", "meldung", f));
                     continue;
                 }
+            }
+            if (ARTEN_MIT_ZEITPRUEFUNG.contains(roh.get("art")) && !zeitPlausibel(roh.get("zeit"))) {
+                abgelehnt.add(Json.obj("id", eid, "fehler", "ungueltig", "meldung", "Die Uhrzeit des Geräts weicht zu stark ab. Bitte die Uhr des Geräts prüfen."));
+                continue;
             }
             try {
                 geprueft.add(ereignisPruefen(o));

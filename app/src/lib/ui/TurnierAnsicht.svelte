@@ -40,6 +40,8 @@
   import BegegnungDialog from './turnier/BegegnungDialog.svelte';
   import QrCode from './turnier/QrCode.svelte';
   import Tische from './turnier/Tische.svelte';
+  import Leitstand from './turnier/Leitstand.svelte';
+  import { automatik, geraetVon } from '../automatik.svelte';
   import DruckExport from './turnier/DruckExport.svelte';
   import KasseTab from './turnier/KasseTab.svelte';
   import AnmeldungTab from './turnier/AnmeldungTab.svelte';
@@ -201,12 +203,15 @@
     lokal && zustand !== null && eintrag !== null && erinnerungFaellig(lokaleSicherung(id), zustand.anzahlEreignisse, ereignisse[0]?.zeit ?? eintrag.zuletzt, jetzt),
   );
 
-  type Reiter = 'meine' | 'spiele' | 'tische' | 'tabellen' | 'teilnehmer' | 'kasse' | 'konkurrenzen' | 'zugaenge' | 'drucken' | 'pool' | 'einstellungen';
+  type Reiter = 'meine' | 'spiele' | 'leitstand' | 'tische' | 'tabellen' | 'teilnehmer' | 'kasse' | 'konkurrenzen' | 'zugaenge' | 'drucken' | 'pool' | 'einstellungen';
   /** „Tische“ erscheint, sobald eine Konkurrenz läuft */
   const mitTischen = $derived(!!zustand && Object.values(zustand.konkurrenzen).some((k) => k.gestartet.gruppen || k.gestartet.ko));
+  /** Leitstand (ab 0.19) für Leitung und Helfer mit „Spielaufruf“, sobald eine Konkurrenz läuft */
+  const mitLeitstand = $derived(mitTischen && (leitung || darfAufgabe('aufruf')));
   const reiterListe = $derived<Reiter[]>(
     leitung
       ? [
+          ...(mitLeitstand ? ['leitstand' as const] : []),
           'spiele',
           ...(mitTischen ? ['tische' as const] : []),
           'tabellen',
@@ -219,14 +224,14 @@
           'einstellungen',
         ]
       : rolle === 'spieler'
-        ? ['meine', 'spiele', ...(mitTischen ? ['tische' as const] : []), 'tabellen', ...(eintrag?.helfer ? ['drucken' as const] : [])]
+        ? ['meine', 'spiele', ...(mitTischen ? ['tische' as const] : []), ...(mitLeitstand ? ['leitstand' as const] : []), 'tabellen', ...(eintrag?.helfer ? ['drucken' as const] : [])]
         : rolle === 'helfer'
-          ? ['spiele', ...(mitTischen ? ['tische' as const] : []), 'tabellen', ...(darfAufgabe('kasse') ? ['kasse' as const] : []), 'drucken']
+          ? [...(mitLeitstand ? ['leitstand' as const] : []), 'spiele', ...(mitTischen ? ['tische' as const] : []), 'tabellen', ...(darfAufgabe('kasse') ? ['kasse' as const] : []), 'drucken']
           : ['tabellen', 'spiele', ...(mitTischen ? ['tische' as const] : [])],
   );
   /** Reiterleiste am Handy: aktiven Reiter in die Mitte rollen (Schatten an den Rändern zeigen „hier geht es weiter“) */
   let mehrOffen = $state(false);
-  const hauptReiter = new Set(['meine', 'spiele', 'tische', 'tabellen']);
+  const hauptReiter = new Set(['meine', 'leitstand', 'spiele', 'tische', 'tabellen']);
   let reiterNav = $state<HTMLElement | null>(null);
   $effect(() => {
     void aktiv;
@@ -247,20 +252,26 @@
     const meins = (t: string | null) => !!t && (t === ich || !!p[t]?.spieler.includes(ich!));
     return tnName(zustand!, meins(sp.a) ? sp.b : sp.a);
   }
+  /** Breiter Bildschirm (PC, Laptop, Tablet quer): dort ist der Leitstand der Einstieg für die Leitung */
+  const breit = typeof matchMedia === 'function' && matchMedia('(min-width: 1100px)').matches;
   const standardReiter = $derived<Reiter>(
     leitung
       ? !zustand?.spielerReihe.length
         ? 'teilnehmer'
         : !zustand.konkurrenzReihe.length
           ? 'konkurrenzen'
-          : 'spiele'
+          : breit && mitLeitstand
+            ? 'leitstand'
+            : 'spiele'
       : rolle === 'spieler'
         ? 'meine'
         : rolle === 'helfer'
           ? aufgaben.length === 1 && aufgaben[0] === 'kasse'
             ? 'kasse'
             : aufgaben.length === 1 && aufgaben[0] === 'aufruf' && mitTischen
-              ? 'tische'
+              ? breit
+                ? 'leitstand'
+                : 'tische'
               : 'spiele'
           : 'tabellen',
   );
@@ -515,6 +526,21 @@
     }
     return e;
   }
+
+  /**
+   * Freie Tische automatisch belegen (ab 0.19 unabhängig vom Reiter): läuft auf diesem Gerät für Leitung und Helfer mit
+   * „Spielaufruf“, wenn es in den Tisch-Einstellungen bzw. im Leitstand eingeschaltet ist.
+   */
+  let automatikTakt = $state(0);
+  const automatikUhr = setInterval(() => automatikTakt++, 15_000);
+  $effect(() => {
+    const z = zustand;
+    void automatikTakt;
+    if (!z || laedt || wechsel || !mitTischen || !(leitung || darfAufgabe('aufruf')) || sperre?.zentrale || sperre?.abgegeben || !geraetVon(id).automatisch) return;
+    const meinSpieler = ich;
+    untrack(() => automatik(id).schritt(z, meinSpieler, eintragen));
+  });
+  onDestroy(() => clearInterval(automatikUhr));
 
   /** Einträge zurücknehmen (zurueck = true) oder wiederherstellen – vorher prüfen, ob es gefahrlos geht */
   async function rueckgaengig(ids: string[], zurueck = true) {
@@ -906,6 +932,8 @@
       {/if}
       <MitteilungKarte z={zustand} turnierId={id} {ich} bind:einstellung={mitteilung} />
       <SpieleListe z={zustand} leitung={false} {ich} nurMeine mitSchiri={rolle !== 'zuschauer'} {oeffnen} />
+    {:else if aktiv === 'leitstand'}
+      <Leitstand z={zustand} turnierId={id} {leitung} {ich} {eintragen} {oeffnen} />
     {:else if aktiv === 'tische'}
       <Tische z={zustand} turnierId={id} {leitung} {ich} darfAufrufen={leitung || darfAufgabe('aufruf')} mitSchiri={rolle !== 'zuschauer'} {eintragen} {oeffnen} />
     {:else if aktiv === 'spiele'}

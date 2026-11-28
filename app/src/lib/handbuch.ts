@@ -287,6 +287,55 @@ export const HANDBUCH: HandbuchKapitel[] = [
     ],
   },
   {
+    id: 'leitstand',
+    titel: 'Leitstand am PC',
+    fuer: ['leitung', 'helfer'],
+    einleitung:
+      'Der Leitstand zeigt der Turnierleitung und Helfern mit der Aufgabe „Spielaufruf“ das ganze Spielgeschehen auf einer Seite – gedacht für PC, Laptop oder Tablet. Am PC öffnet er sich für die Leitung automatisch, sobald eine Konkurrenz läuft.',
+    abschnitte: [
+      {
+        titel: 'Aufbau',
+        text: [
+          'Oben die Tische als farbige Kacheln: grün = frei, gelb = aufgerufen, rot = Spiel läuft. Mit „Tischreihen 1–4“ stehen die Kacheln so wie die Tische in der Halle. Darunter die offenen Spiele je Konkurrenz und der Bereich „Ergebnisse eintragen“. Die Spielerliste steht links oder rechts und lässt sich ausblenden; am Handy und Tablet steht sie oben und wird bei Bedarf eingeblendet.',
+          'Jede Konkurrenz hat ein Kürzel (z. B. „HA“ für „Herren A“). Die App schlägt es aus dem Namen vor; ändern lässt es sich in den Einstellungen der Konkurrenz.',
+        ],
+      },
+      {
+        titel: 'Spielzettel: Aufruf, Start, Spielende',
+        text: [
+          'Ein Spiel am Griff ⠿ auf einen Tisch ziehen oder unter „Auf Tisch …“ einen Tisch wählen. Der Tisch wird gelb und zeigt, wer aufgerufen ist. Auf einen gelben Tisch gezogen, ersetzt das neue Spiel den Aufruf; das vorige geht zurück in die Liste und wird 5 Minuten nicht automatisch aufgerufen.',
+          '„Start“ drücken, sobald der Spielzettel ausgegeben ist – der Tisch wird rot. „Spielende“ drücken, wenn der Zettel zurück ist: Der Tisch ist sofort frei, das Spiel steht unter „Ergebnisse eintragen“ mit „Ergebnis fehlt“. Das Ergebnis lässt sich später in Ruhe nachtragen; für Pausen und Wartezeiten zählt das Spielende, nicht der Zeitpunkt des Eintragens.',
+          'Start und Spielende gibt es auch im Reiter „Tische“ beim Antippen eines Tisches. Wer ohne Spielzettel arbeitet, trägt wie bisher einfach das Ergebnis ein.',
+        ],
+      },
+      {
+        titel: 'Konkurrenz je Tisch',
+        text: [
+          'Die Turnierleitung kann jedem Tisch über das Feld unter der Tischnummer eine Konkurrenz zuordnen („Alle“ = jede). Die automatische Belegung nimmt an diesem Tisch dann nur Spiele dieser Konkurrenz, solange sie noch Spiele hat, die auf einen Aufruf warten. Ist sie fertig oder wartet sie nur noch auf Ergebnisse, hilft der Tisch bei den anderen Konkurrenzen aus. Von Hand lässt sich jedes Spiel an jeden Tisch rufen.',
+        ],
+      },
+      {
+        titel: 'Pause',
+        text: [
+          'In der Spielerliste Dauer wählen (10, 15 oder 30 Minuten), Spieler anhaken und „In Pause schicken“. Ihre Spiele werden rot gestrichelt markiert und weder von Hand noch automatisch aufgerufen. Wer gerade am Tisch steht, wird übersprungen. Die Pause endet von selbst oder vorher über das × am Spieler bzw. „Pause beenden“.',
+        ],
+      },
+      {
+        titel: 'Automatik und Wartezeit',
+        text: [
+          '„Freie Tische automatisch belegen“ (nur Turnierleitung im Leitstand, Helfer im Reiter „Tische“) ruft für jeden frei werdenden Tisch das nächste spielbare Spiel auf. Vorrang hat das Spiel, in dem jemand am längsten wartet – gerechnet ab dem Ende seines letzten Spiels; wer noch gar nicht gespielt hat, kommt zuerst. Wer gerade gespielt hat, kommt erst danach dran, außer niemand sonst kann spielen. Die Mindestpause aus den Tisch-Einstellungen gilt weiter.',
+          'Die Liste der offenen Spiele steht in derselben Reihenfolge und zeigt die Wartezeit. Die Automatik läuft auf dem Gerät, auf dem sie eingeschaltet ist, solange das Turnier dort geöffnet ist – egal welcher Reiter gerade zu sehen ist.',
+        ],
+      },
+      {
+        titel: 'Spielerliste',
+        text: [
+          'Sortieren nach Gruppe, Klasse, Verein oder Alphabet (Vor- oder Nachname). Die farbigen Knöpfe neben der Liste zeigen nur die Spieler eines Vereins, einer Gruppe, einer Klasse bzw. eines Anfangsbuchstabens. An jedem Spieler steht, ob er spielt, aufgerufen ist, Pause macht oder wie lange er schon wartet.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'helfer',
     titel: 'Helfer und ihre Aufgaben',
     fuer: ['leitung', 'helfer'],

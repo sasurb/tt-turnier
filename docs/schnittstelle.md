@@ -265,7 +265,7 @@ gelten sofort, ohne neue Anmeldung. Erlaubte Arten je Aufgabe (`ARTEN_JE_AUFGABE
 | Aufgabe | Arten |
 |---|---|
 | `ergebnisse` | `spiel.ergebnis` |
-| `aufruf` (Sprecher) | `spiel.aufgerufen`, `spiel.aufruf_zurueck` |
+| `aufruf` (Sprecher) | `spiel.aufgerufen`, `spiel.aufruf_zurueck`, ab 0.19 `spiel.gestartet`, `spiel.zettel_zurueck`, `spieler.pause`, `spieler.pause_ende` |
 | `kasse` | `startgeld.gebucht`, `startgeld.storniert`, `teilnehmer.eingecheckt` |
 | `oberschiri` | `spiel.ergebnis`, `spiel.entschieden`, `spiel.zurueckgesetzt` |
 
@@ -468,3 +468,20 @@ Die Leitung entscheidet mit `spiel.spaet_geprueft` und
 `{ereignis, uebernehmen}`. Ungültige Datumswerte und nach Turnierende erfasste
 Ergebnisse, Spielaufrufe und Phasenstarts werden beim Ereignisversand einzeln
 als `ungueltig` zurückgemeldet.
+
+## Leitstand (ab 0.19)
+
+Neue Ereignisarten (alle nur IDs, Zahlen und Zeiten, für alle Sichten sichtbar, damit alle Geräte gleich rechnen):
+
+| Art | Daten | Wer |
+|---|---|---|
+| `spiel.gestartet` | `{konkurrenz, spiel}` – Spielzettel ausgegeben; nur für aufgerufene Spiele, der erste Start zählt | Leitung, Helfer mit `aufruf`, Spieler mit Helferrecht (nicht eigene Spiele) |
+| `spiel.zettel_zurueck` | `{konkurrenz, spiel}` – Spielzettel zurück: Tisch frei, Spiel `ende = {zeit, tisch, tisch2}`, Ergebnis folgt später; wird nicht neu aufgerufen | wie `spiel.gestartet` |
+| `spieler.pause` | `{spieler: [IDs, ≤ 200], bis: ISO}` – höchstens 120 Minuten nach dem Eintrag; solange ruft die Engine die Spieler nicht auf (Zeit des Aufruf-Eintrags zählt) | wie `spiel.gestartet`, nicht für sich selbst |
+| `spieler.pause_ende` | `{spieler: [IDs]}` | wie `spieler.pause` |
+| `tisch.konkurrenz` | `{tisch, konkurrenz: ID \| null}` – Automatik und Zeitplan nehmen an diesem Tisch nur Spiele dieser Konkurrenz, solange sie Spiele hat, die auf einen Aufruf warten | nur Leitung |
+
+`spiel.aufruf_zurueck` setzt zusätzlich Start und Spielende zurück. Für Pausen und Wartezeiten zählt das Spielende
+(`ende.zeit`), sonst die Zeit des gültigen Ergebnisses. Die Server prüfen nur die Art je Rolle (Whitelist); Inhalt,
+Pause und eigene Spiele prüft die Engine (wie bei `spiel.aufgerufen`). Konkurrenz-Einstellungen haben `kuerzel`
+(höchstens 5 Zeichen, Buchstaben, Ziffern, `+`, `-`; leer = aus dem Namen vorgeschlagen).

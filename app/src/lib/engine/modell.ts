@@ -197,6 +197,35 @@ export interface KonkurrenzEinstellungen {
    * Eingangsdoppel oder Einzel 1 und 2.
    */
   zweiTische: boolean;
+  /**
+   * Kürzel für Leitstand und Tischkacheln (ab 0.19), höchstens 5 Zeichen, z. B. „HA“ für „Herren A“.
+   * Leer = aus dem Namen vorgeschlagen (kuerzelVon).
+   */
+  kuerzel: string;
+}
+
+export const KUERZEL_MAX = 5;
+/** Erlaubte Zeichen eines Kürzels: Buchstaben (auch Umlaute), Ziffern, Bindestrich, Plus */
+export const KUERZEL_MUSTER = /^[\p{L}0-9+-]{1,5}$/u;
+
+/**
+ * Kürzel aus dem Namen vorschlagen: Anfangsbuchstaben der Wörter („Herren A“ → „HA“, „Damen/Herren Doppel“ → „DHD“),
+ * ein einzelnes Wort mit seinen ersten drei Buchstaben („Jugend“ → „JUG“), Zahlen bleiben ganz („U15“ → „U15“).
+ */
+export function kuerzelVorschlag(name: string): string {
+  const woerter = name
+    .normalize('NFC')
+    .split(/[^\p{L}0-9+]+/u)
+    .filter(Boolean);
+  if (!woerter.length) return '?';
+  const teil = (w: string) => (/^[0-9]/.test(w) || /^[\p{L}][0-9]+$/u.test(w) ? w : w[0]!);
+  const k = woerter.length === 1 ? (/[0-9]/.test(woerter[0]!) ? woerter[0]! : woerter[0]!.slice(0, 3)) : woerter.map(teil).join('');
+  return k.toUpperCase().slice(0, KUERZEL_MAX);
+}
+
+/** Kürzel einer Konkurrenz (eingestellt oder vorgeschlagen) */
+export function kuerzelVon(einst: Pick<KonkurrenzEinstellungen, 'name' | 'kuerzel'>): string {
+  return einst.kuerzel || kuerzelVorschlag(einst.name);
 }
 
 export function standardEinstellungen(name = ''): KonkurrenzEinstellungen {
@@ -240,6 +269,7 @@ export function standardEinstellungen(name = ''): KonkurrenzEinstellungen {
     mannschaft: null,
     endrunde: null,
     zweiTische: false,
+    kuerzel: '',
   };
 }
 
@@ -436,6 +466,13 @@ export interface Spiel {
   schiri: Schiedsrichter | null;
   /** Vorplanung der Leitung (Ereignis spiel.geplant): Tisch und/oder Uhrzeit „HH:MM“ */
   plan: SpielPlan | null;
+  /** Ab 0.19 (Leitstand): Spielzettel ausgegeben, das Spiel läuft (Zeit von spiel.gestartet) */
+  gestartet?: string | null;
+  /**
+   * Ab 0.19: Spielzettel abgegeben (spiel.zettel_zurueck) – Tisch ist frei, das Ergebnis wird später eingetragen.
+   * tisch = Tisch, an dem gespielt wurde; zeit = Spielende (zählt für Pausen und Wartezeit).
+   */
+  ende?: { zeit: string; tisch: number; tisch2: number | null } | null;
 }
 
 export interface SpielPlan {

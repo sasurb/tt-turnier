@@ -8,6 +8,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -514,7 +515,7 @@ public final class KernTest {
         z.setzePort(8080);
         String konto = rufe(z, "POST", "zentrale.anmelden", Json.obj(), null, null, true).t("token");
         A a = rufe(z, "GET", "info", null, null);
-        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.18.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
+        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.19.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Kassencup", "datum", "2027-02-01"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");
@@ -577,6 +578,37 @@ public final class KernTest {
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("k-0000008", "teilnehmer.eingecheckt", Json.obj("spieler", "sp1", "da", false)))), leit, q("turnier", tid), false);
         a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", String.valueOf(hoechste)), false);
         pruefe(a.l("ereignisse").isEmpty() && zahlAus(a.g("bis")) == hoechste + 1 && Boolean.FALSE.equals(a.g("mehr")), "nur gefilterte Einträge: bis rückt vor");
+        // 0.19 Leitstand: Start, Spielende, Pause für Helfer mit „Spielaufruf“; Tisch-Konkurrenz nur Leitung
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(
+            ev("k-0000101", "spiel.gestartet", Json.obj("konkurrenz", "k", "spiel", "x")),
+            ev("k-0000102", "spiel.zettel_zurueck", Json.obj("konkurrenz", "k", "spiel", "x")),
+            ev("k-0000103", "spieler.pause", Json.obj("spieler", liste("sp1"), "bis", "2027-01-15T10:10:00Z")),
+            ev("k-0000104", "spieler.pause_ende", Json.obj("spieler", liste("sp1"))),
+            ev("k-0000105", "tisch.konkurrenz", Json.obj("tisch", 1L, "konkurrenz", "k")))), ali, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").size() == 4 && a.l("abgelehnt").size() == 1 && "k-0000105".equals(Json.alsObjekt(a.l("abgelehnt").get(0)).get("id")),
+            "Leitstand: Helfer trägt Start, Spielende und Pausen ein, Tisch-Zuordnung nicht");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(
+            ev("k-0000106", "spiel.gestartet", Json.obj("konkurrenz", "k", "spiel", "x")),
+            ev("k-0000107", "spieler.pause", Json.obj("spieler", liste("sp1"), "bis", "2027-01-15T10:10:00Z")))), kasse, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").isEmpty() && a.l("abgelehnt").size() == 2, "Leitstand: Kasse ohne „Spielaufruf“ abgelehnt");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("k-0000108", "spiel.gestartet", Json.obj("konkurrenz", "k", "spiel", "x")))), sp, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").isEmpty(), "Leitstand: Spielerkennung ohne Helferrecht abgelehnt");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("k-0000109", "tisch.konkurrenz", Json.obj("tisch", 1L, "konkurrenz", "k")))), leit, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").size() == 1, "Leitstand: Leitung ordnet Tisch zu");
+        Map<String, Object> vor = ev("k-0000110", "spieler.pause", Json.obj("spieler", liste("sp1"), "bis", "2099-01-01T01:00:00Z"));
+        vor.put("zeit", Instant.now().plusSeconds(3600).toString());
+        Map<String, Object> ohneZone = ev("k-0000111", "spiel.gestartet", Json.obj("konkurrenz", "k", "spiel", "x"));
+        ohneZone.put("zeit", "2026-11-13 10:00");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(vor, ohneZone)), ali, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").isEmpty() && a.l("abgelehnt").size() == 2, "Leitstand: vordatierte Einträge und Zeiten ohne ISO/UTC abgelehnt");
+        rufe(z, "POST", "code.helfer", Json.obj("turnier", tid, "bezug", "sp1", "helfer", true), leit);
+        String spH = rufe(z, "POST", "turnier.zugang", Json.obj("turnier", tid, "code", c.get("sp1").get("code")), null).t("token");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(
+            ev("k-0000112", "spiel.gestartet", Json.obj("konkurrenz", "k", "spiel", "x")),
+            ev("k-0000113", "spieler.pause", Json.obj("spieler", liste("sp2"), "bis", "2026-11-13T10:10:00Z")))), spH, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").size() == 1 && "k-0000113".equals(Json.alsObjekt(a.l("abgelehnt").get(0)).get("id")),
+            "Leitstand: Spieler mit Helferrecht startet Spiele, vergibt aber keine Pausen");
+        rufe(z, "POST", "code.helfer", Json.obj("turnier", tid, "bezug", "sp1", "helfer", false), leit);
         a = rufe(z, "POST", "konto.einstellungen", Json.obj("kasse", Json.obj("aussteller", "TTC", "iban", "DE00123")), konto);
         pruefe(a.s == 400, "Kasse im Konto: falsche IBAN abgewiesen");
         a = rufe(z, "POST", "konto.einstellungen", Json.obj("kasse", Json.obj("aussteller", "TTC", "iban", "de89 3704 0044 0532 0130 00", "ust", "enthalten", "ustSatz", 7L)), konto);

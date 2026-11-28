@@ -265,13 +265,13 @@ export function koAktualisieren(k: KonkurrenzZustand, zurueck: Set<string>, opt?
   }
 }
 
-/** Spiele, deren Besetzung vom Ausgang dieses Spiels abhängt und die schon ein Ergebnis haben */
+/** Spiele, deren Besetzung vom Ausgang dieses Spiels abhängt und die schon ein Ergebnis haben bzw. laufen oder gespielt sind (ab 0.19) */
 export function abhaengigeMitErgebnis(k: KonkurrenzZustand, s: Spiel): Spiel[] {
   const l: Spiel[] = [];
   for (const w of [s.weiter, s.verliererWeiter]) {
     const f = w ? k.spiele[w.spiel] : undefined;
     // Mannschaften: schon ein einzelnes gespieltes Teilspiel zählt
-    if (f && (f.eintrag || Object.keys(k.begegnungen?.[f.id]?.teile ?? {}).length > 0)) l.push(f);
+    if (f && (f.eintrag || f.ende || f.gestartet || Object.keys(k.begegnungen?.[f.id]?.teile ?? {}).length > 0)) l.push(f);
   }
   return l;
 }

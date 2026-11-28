@@ -25,7 +25,7 @@ import { ergebnisText } from './ergebnis';
 import { istRundenModus, rundenPlatzierungen } from './runden';
 import { mischen, zufallAus } from './zufall';
 import { systemVon } from './mannschaft';
-import { alleOffenenAufgerufenen, begonnen, erstePhase, gruppenTabelleVon, spielerVon, teilnehmerVon, vorrundenGruppen, zurueckgezogen, type TurnierZustand } from './zustand';
+import { alleOffenenAufgerufenen, begonnen, inPause, erstePhase, gruppenTabelleVon, spielerVon, teilnehmerVon, vorrundenGruppen, zurueckgezogen, type TurnierZustand } from './zustand';
 
 /** Abfragen für die Oberfläche (rechnen nur, ändern nichts). */
 
@@ -408,8 +408,15 @@ export interface Anstehend {
   wartetAuf: string[];
   /** Spieler, die noch in der Mindestpause sind */
   inPause: string[];
+  /** Ab 0.19: Spieler, die die Leitung bzw. ein Helfer in Pause geschickt hat (spieler.pause) */
+  pausiert: string[];
   /** Geplant oder Konkurrenz beginnt erst um diese Uhrzeit („HH:MM“), sonst null */
   ab: string | null;
+  /**
+   * Ab 0.19: Wartezeit in Minuten des am längsten wartenden Beteiligten (seit Ende seines letzten Spiels);
+   * null = noch niemand hat gespielt (wartet seit Turnierbeginn).
+   */
+  wartet: number | null;
 }
 
 /** Frühester Beginn eines Spiels: Vorplanung oder Beginn der Konkurrenz (Uhrzeit „HH:MM“) */
@@ -420,66 +427,131 @@ export function fruehestensUm(k: KonkurrenzZustand, s: Spiel): string | null {
   return a ?? b;
 }
 
+/** Spiel wartet auf einen Aufruf: offen, ohne Ergebnis, nicht am Tisch, nicht schon gespielt (Zettel abgegeben) */
+export function aufrufbar(s: Spiel): boolean {
+  return s.status === 'offen' && !s.eintrag && s.tisch === null && !s.gesperrt && !s.ende;
+}
+
+/** Offene Spiele je Spieler (noch nicht gespielt, inkl. aufgerufener) – für den Vorrang bei gleicher Wartezeit */
+function offeneJeSpieler(z: TurnierZustand): Map<string, number> {
+  const aus = new Map<string, number>();
+  for (const s of alleSpiele(z)) {
+    if (s.status !== 'offen' || s.eintrag || s.ende) continue;
+    const k = z.konkurrenzen[s.konkurrenz]!;
+    for (const id of [...spielerVon(k, s.a), ...spielerVon(k, s.b)]) aus.set(id, (aus.get(id) ?? 0) + 1);
+  }
+  return aus;
+}
+
 /**
- * Offene, noch nicht aufgerufene Spiele in sinnvoller Reihenfolge: zuerst fällige vorgeplante Spiele
- * (nach Uhrzeit), dann Runde für Runde über alle Konkurrenzen hinweg (damit keine Konkurrenz
- * hinterherhinkt), innerhalb der Runde in Spielfolge. Spiele, deren Teilnehmer gerade spielen oder
- * pfeifen oder die erst später beginnen dürfen, stehen hinten.
+ * Offene, noch nicht aufgerufene Spiele in sinnvoller Reihenfolge. Zuerst die bereiten Spiele:
+ * fällige vorgeplante (nach Uhrzeit), dann nach Wartezeit (ab 0.19, Wunsch 28.11.): Vorrang hat das Spiel, in dem
+ * jemand am längsten wartet (seit dem Ende seines letzten Spiels; wer noch nicht gespielt hat, wartet am längsten),
+ * bei Gleichstand das, dessen kürzer Wartender länger wartet, dann wer die meisten offenen Spiele hat; danach Runde
+ * für Runde über alle Konkurrenzen hinweg (damit keine Konkurrenz hinterherhinkt), innerhalb der Runde in Spielfolge.
+ * Spiele, deren Teilnehmer gerade spielen, pfeifen, Pause machen oder die erst später beginnen dürfen, stehen hinten.
  */
 export function anstehendeSpiele(z: TurnierZustand, jetzt = Date.now()): Anstehend[] {
   const b = beschaeftigt(z);
-  const ende = z.pause > 0 ? letztesSpielEnde(z) : new Map<string, string>();
+  const ende = letztesSpielEnde(z);
+  const offen = offeneJeSpieler(z);
   const liste: { s: Spiel; kIndex: number; pos: number; ab: string | null }[] = [];
   z.konkurrenzReihe.forEach((kid, kIndex) => {
     const k = z.konkurrenzen[kid]!;
     k.reihenfolge.forEach((id, pos) => {
       const s = k.spiele[id]!;
-      if (s.status === 'offen' && !s.eintrag && s.tisch === null && !s.gesperrt) liste.push({ s, kIndex, pos, ab: fruehestensUm(k, s) });
+      if (aufrufbar(s)) liste.push({ s, kIndex, pos, ab: fruehestensUm(k, s) });
     });
   });
   const phaseRang = (s: Spiel) => (s.phase === 'gruppen' ? 0 : 1);
   const faellig = (x: { ab: string | null; s: Spiel }) => !!x.s.plan?.zeit && uhrzeitMs(x.s.plan.zeit, jetzt) <= jetzt;
-  liste.sort(
-    (x, y) =>
-      Number(faellig(y)) - Number(faellig(x)) ||
-      (faellig(x) && faellig(y) ? (x.s.plan!.zeit! < y.s.plan!.zeit! ? -1 : x.s.plan!.zeit! > y.s.plan!.zeit! ? 1 : 0) : 0) ||
-      phaseRang(x.s) - phaseRang(y.s) ||
-      x.s.runde - y.s.runde ||
-      x.kIndex - y.kIndex ||
-      x.pos - y.pos,
-  );
-  const aus = liste.map(({ s, ab }) => {
-    const k = z.konkurrenzen[s.konkurrenz]!;
-    const beteiligt = [...spielerVon(k, s.a), ...spielerVon(k, s.b)];
+  /** Wartezeit in ms (Infinity = noch nicht gespielt) */
+  const warte = (id: string) => {
+    const t = ende.get(id);
+    // ganze Sekunden: exakter (transitiver) Vergleich, kleine Uhrunterschiede spielen keine Rolle
+    return t ? Math.floor(Math.max(0, jetzt - Date.parse(t)) / 1000) * 1000 : Infinity;
+  };
+  const daten = liste.map((x) => {
+    const k = z.konkurrenzen[x.s.konkurrenz]!;
+    const beteiligt = [...spielerVon(k, x.s.a), ...spielerVon(k, x.s.b)];
+    const w = beteiligt.map(warte);
+    const lang = w.length ? Math.max(...w) : Infinity;
+    const kurz = w.length ? Math.min(...w) : Infinity;
+    const meiste = beteiligt.reduce((m, id) => Math.max(m, offen.get(id) ?? 0), 0);
     const wartetAuf = beteiligt.filter((id) => b.has(id));
-    const inPause = beteiligt.filter((id) => !b.has(id) && (pauseMinuten(ende, id, jetzt) ?? Infinity) < z.pause);
-    const spaeter = ab !== null && uhrzeitMs(ab, jetzt) > jetzt;
-    return { spiel: s, bereit: wartetAuf.length === 0 && inPause.length === 0 && !spaeter, wartetAuf, inPause, ab: spaeter ? ab : null };
+    const pausiert = beteiligt.filter((id) => !b.has(id) && inPause(z, id, jetzt));
+    const inMindestpause = z.pause > 0 ? beteiligt.filter((id) => !b.has(id) && !pausiert.includes(id) && (pauseMinuten(ende, id, jetzt) ?? Infinity) < z.pause) : [];
+    const spaeter = x.ab !== null && uhrzeitMs(x.ab, jetzt) > jetzt;
+    const bereit = wartetAuf.length === 0 && inMindestpause.length === 0 && pausiert.length === 0 && !spaeter;
+    return { ...x, beteiligt, lang, kurz, meiste, wartetAuf, pausiert, inMindestpause, spaeter, bereit };
   });
-  return [...aus.filter((a) => a.bereit), ...aus.filter((a) => !a.bereit)];
+  const gleich = (a: number, c: number) => a === c;
+  const reihe = (x: (typeof daten)[number], y: (typeof daten)[number]) =>
+    phaseRang(x.s) - phaseRang(y.s) || x.s.runde - y.s.runde || x.kIndex - y.kIndex || x.pos - y.pos;
+  daten.sort((x, y) => {
+    if (x.bereit !== y.bereit) return x.bereit ? -1 : 1;
+    if (!x.bereit) return reihe(x, y);
+    const fx = faellig(x);
+    const fy = faellig(y);
+    if (fx !== fy) return fx ? -1 : 1;
+    if (fx && fy && x.s.plan!.zeit !== y.s.plan!.zeit) return x.s.plan!.zeit! < y.s.plan!.zeit! ? -1 : 1;
+    if (!gleich(x.lang, y.lang)) return y.lang - x.lang > 0 ? 1 : -1;
+    if (!gleich(x.kurz, y.kurz)) return y.kurz - x.kurz > 0 ? 1 : -1;
+    return y.meiste - x.meiste || reihe(x, y);
+  });
+  return daten.map((x) => ({
+    spiel: x.s,
+    bereit: x.bereit,
+    wartetAuf: x.wartetAuf,
+    inPause: x.inMindestpause,
+    pausiert: x.pausiert,
+    ab: x.spaeter ? x.ab : null,
+    wartet: x.lang === Infinity ? null : Math.floor(x.lang / 60_000),
+  }));
+}
+
+/** Ab 0.19: Wartezeit je Spieler in Minuten seit dem Ende seines letzten Spiels (fehlt = noch nicht gespielt) */
+export function wartezeiten(z: TurnierZustand, jetzt: number): Map<string, number> {
+  const aus = new Map<string, number>();
+  for (const [id, t] of letztesSpielEnde(z)) aus.set(id, Math.max(0, Math.floor((jetzt - Date.parse(t)) / 60_000)));
+  return aus;
+}
+
+/** Tisch, an dem ein Spiel steht bzw. zuletzt stand (nach abgegebenem Spielzettel) */
+export function tischVon(s: Spiel): number | null {
+  return s.tisch ?? s.ende?.tisch ?? null;
 }
 
 /**
  * Verlierer des zuletzt beendeten Spiels an diesem Tisch (üblich als nächster Schiedsrichter).
  * Doppel: der erste Spieler des unterlegenen Paares. Nur wer gerade frei ist.
  */
-export function verliererAmTisch(z: TurnierZustand, nr: number, ausser: string[] = []): string | null {
+export function verliererAmTisch(z: TurnierZustand, nr: number, ausser: string[] = [], jetzt = Date.now()): string | null {
   let letztes: Spiel | null = null;
   for (const s of alleSpiele(z)) {
-    if ((s.tisch !== nr && s.tisch2 !== nr) || s.status !== 'gespielt' || !s.eintrag || !s.gewinner || s.ergebnis?.art === 'kampflos') continue;
+    if ((tischVon(s) !== nr && s.tisch2 !== nr && s.ende?.tisch2 !== nr) || s.status !== 'gespielt' || !s.eintrag || !s.gewinner || s.ergebnis?.art === 'kampflos') continue;
     if (!letztes || letztes.eintrag!.zeit < s.eintrag.zeit) letztes = s;
   }
   if (!letztes) return null;
   const k = z.konkurrenzen[letztes.konkurrenz]!;
   const b = beschaeftigt(z);
-  const verlierer = spielerVon(k, letztes.gewinner === 'a' ? letztes.b : letztes.a).find((id) => !b.has(id) && !ausser.includes(id) && z.spieler[id]);
+  const verlierer = spielerVon(k, letztes.gewinner === 'a' ? letztes.b : letztes.a).find((id) => !b.has(id) && !ausser.includes(id) && z.spieler[id] && !inPause(z, id, jetzt));
   return verlierer ?? null;
+}
+
+/** Ab 0.19: Konkurrenz, der ein Tisch zugeordnet ist (nur bestehende Konkurrenzen), sonst null */
+export function tischKonkurrenzVon(z: TurnierZustand, nr: number): string | null {
+  const k = z.tischKonkurrenz[String(nr)];
+  return k && z.konkurrenzen[k] ? k : null;
 }
 
 /**
  * Freie Tische automatisch belegen: je freiem Tisch das nächste bereite Spiel (niemand spielt,
- * pfeift oder ist in der Mindestpause). Ein für einen Tisch vorgeplantes Spiel kommt nur an diesen
- * Tisch – und dort vor allen anderen. Liefert die Aufrufe; die Oberfläche trägt sie ein.
+ * pfeift oder ist in der Pause) in der Reihenfolge von anstehendeSpiele (Wartezeit zuerst). Ein für einen Tisch
+ * vorgeplantes Spiel kommt nur an diesen Tisch – und dort vor allen anderen. Ist der Tisch einer Konkurrenz
+ * zugeordnet (ab 0.19), nimmt er nur deren Spiele, solange sie noch Spiele hat, die auf einen Aufruf warten; hat sie
+ * keine mehr (fertig oder nur Spiele, die auf Ergebnisse warten), hilft der Tisch bei den übrigen Konkurrenzen aus.
+ * Liefert die Aufrufe; die Oberfläche trägt sie ein.
  */
 export function automatischeAufrufe(
   z: TurnierZustand,
@@ -495,35 +567,61 @@ export function automatischeAufrufe(
   const aus: { spiel: Spiel; tisch: number; tisch2: number | null; schiri: string | null }[] = [];
   const tischWeg = new Set<number>();
   const vergeben = new Set<string>();
-  const kandidaten = anstehendeSpiele(z, jetzt).filter((a) => {
+  const alle = anstehendeSpiele(z, jetzt);
+  // Konkurrenzen mit Spielen, die noch auf einen Aufruf warten (auch wenn die Spieler gerade beschäftigt sind)
+  const nochAnstehend = new Set(alle.map((a) => a.spiel.konkurrenz));
+  const kandidaten = alle.filter((a) => {
     if (!a.bereit) return false;
     const k = z.konkurrenzen[a.spiel.konkurrenz]!;
     const beteiligt = [...spielerVon(k, a.spiel.a), ...spielerVon(k, a.spiel.b)];
     return !(ich && beteiligt.includes(ich)) && !zurueckgestellt.has(`${a.spiel.konkurrenz}/${a.spiel.id}`);
   });
   const genommen = new Set<Spiel>();
-  for (const tisch of frei) {
+  // Tische mit eigener Konkurrenz zuerst: Sie nehmen deren dringendstes Spiel, die übrigen Tische danach den Rest
+  const reihe = [...frei].sort((x, y) => Number(!tischKonkurrenzVon(z, x)) - Number(!tischKonkurrenzVon(z, y)) || x - y);
+  for (const tisch of reihe) {
     if (tischWeg.has(tisch)) continue;
+    const nur = tischKonkurrenzVon(z, tisch);
+    const fremdErlaubt = !nur || !nochAnstehend.has(nur);
     const passt = (a: Anstehend) => {
       if (genommen.has(a.spiel)) return false;
+      if (nur && a.spiel.konkurrenz !== nur && !fremdErlaubt) return false;
       const k = z.konkurrenzen[a.spiel.konkurrenz]!;
       return ![...spielerVon(k, a.spiel.a), ...spielerVon(k, a.spiel.b)].some((id) => vergeben.has(id)); // ein Spieler nie an zwei Tischen
     };
-    const a = kandidaten.find((x) => x.spiel.plan?.tisch === tisch && passt(x)) ?? kandidaten.find((x) => (x.spiel.plan?.tisch ?? null) === null && passt(x));
+    const ohnePlan = (x: Anstehend) => (x.spiel.plan?.tisch ?? null) === null && passt(x);
+    const a =
+      kandidaten.find((x) => x.spiel.plan?.tisch === tisch && passt(x)) ??
+      (nur ? kandidaten.find((x) => x.spiel.konkurrenz === nur && ohnePlan(x)) : undefined) ??
+      kandidaten.find((x) => ohnePlan(x));
     if (!a) continue;
     genommen.add(a.spiel);
     const k = z.konkurrenzen[a.spiel.konkurrenz]!;
     const beteiligt = [...spielerVon(k, a.spiel.a), ...spielerVon(k, a.spiel.b)];
-    const schiri = schiriVerlierer ? verliererAmTisch(z, tisch, [...beteiligt, ...vergeben]) : null;
+    const schiri = schiriVerlierer ? verliererAmTisch(z, tisch, [...beteiligt, ...vergeben], jetzt) : null;
     for (const id of beteiligt) vergeben.add(id);
     if (schiri) vergeben.add(schiri);
     tischWeg.add(tisch);
     // Mannschaft mit zwei Tischen: nächsten freien Tisch dazunehmen (sonst spielt sie an einem)
-    const tisch2 = k.einst.art === 'mannschaft' && k.einst.zweiTische ? (frei.find((t) => t !== tisch && !tischWeg.has(t)) ?? null) : null;
+    const tisch2 = k.einst.art === 'mannschaft' && k.einst.zweiTische ? (frei.find((t) => t !== tisch && !tischWeg.has(t) && (tischKonkurrenzVon(z, t) ?? k.id) === k.id) ?? null) : null;
     if (tisch2 !== null) tischWeg.add(tisch2);
     aus.push({ spiel: a.spiel, tisch, tisch2, schiri });
   }
   return aus;
+}
+
+/** Ab 0.19: Gespielte Spiele, deren Ergebnis noch fehlt (Spielzettel abgegeben), ältestes zuerst */
+export function ergebnisFehlt(z: TurnierZustand): Spiel[] {
+  return alleSpiele(z)
+    .filter((s) => s.status === 'offen' && !!s.ende && !s.eintrag)
+    .sort((a, b) => (a.ende!.zeit < b.ende!.zeit ? -1 : a.ende!.zeit > b.ende!.zeit ? 1 : 0));
+}
+
+/** Ab 0.19: Beendete Spiele mit Ergebnis (Leitstand „Ergebnisse eintragen“), zuletzt beendete zuerst */
+export function beendeteSpiele(z: TurnierZustand): Spiel[] {
+  return alleSpiele(z)
+    .filter((s) => s.status === 'gespielt' && !!s.eintrag && !!s.a && !!s.b && !s.aFrei && !s.bFrei)
+    .sort((a, b) => ((a.ende?.zeit ?? a.eintrag!.zeit) < (b.ende?.zeit ?? b.eintrag!.zeit) ? 1 : -1));
 }
 
 /** Erster freier, nicht gesperrter Tisch */
@@ -592,15 +690,19 @@ export function oeffentlich(z: TurnierZustand): TurnierZustand {
 
 /* ---------- Pausen ---------- */
 
-/** Ende des letzten gespielten Spiels je Spieler (ISO-Zeit des gültigen Ergebnisses) */
+/** Ende des letzten gespielten Spiels je Spieler (ISO-Zeit des Spielendes bzw. des gültigen Ergebnisses) */
 export function letztesSpielEnde(z: TurnierZustand): Map<string, string> {
   const aus = new Map<string, string>();
   for (const s of alleSpiele(z)) {
-    if (!s.eintrag || s.status !== 'gespielt' || s.ergebnis?.art === 'kampflos') continue;
+    // Ab 0.19 zählt das Spielende laut Spielzettel (spiel.zettel_zurueck), auch wenn das Ergebnis noch fehlt
+    const gespielt = !!s.eintrag && s.status === 'gespielt' && s.ergebnis?.art !== 'kampflos';
+    const zettel = !!s.ende && s.status === 'offen';
+    if (!gespielt && !zettel) continue;
+    const zeit = s.ende?.zeit ?? s.eintrag!.zeit;
     const k = z.konkurrenzen[s.konkurrenz]!;
     for (const id of [...spielerVon(k, s.a), ...spielerVon(k, s.b)]) {
       const bisher = aus.get(id);
-      if (!bisher || bisher < s.eintrag.zeit) aus.set(id, s.eintrag.zeit);
+      if (!bisher || bisher < zeit) aus.set(id, zeit);
     }
   }
   return aus;

@@ -22,7 +22,9 @@
     leerText?: string | null;
   } = $props();
 
-  const zeitText = $derived(a.minuten === null ? '' : a.zuletzt ? T.tische.vorMinuten(a.minuten) : T.tische.minuten(a.minuten));
+  const zeitText = $derived(
+    a.minuten === null ? '' : a.zuletzt ? T.tische.vorMinuten(a.minuten) : a.spiel && !a.aufgerufen ? T.tische.gestartetSeit(a.minuten) : T.tische.minuten(a.minuten),
+  );
   const seiten = $derived(a.a && a.b ? [a.a, a.b] : null);
   const unten = $derived(
     a.teilspiel ? [a.teilspiel.a, a.teilspiel.b] : a.aufstellungFehlt ? [T.tische.aufstellungFehlt, ''] : null,
@@ -47,11 +49,11 @@
 {/snippet}
 
 {#if aktion}
-  <button type="button" class="tt" class:frei={a.zustand === 'frei'} class:gesperrt={a.zustand === 'gesperrt'} class:strittig={a.hinweis === 'strittig'} class:bestaetigen={a.hinweis === 'zu_bestaetigen'} onclick={aktion} aria-label={label} data-testid="tischflaeche">
+  <button type="button" class="tt" class:frei={a.zustand === 'frei'} class:gesperrt={a.zustand === 'gesperrt'} class:aufgerufen={a.zustand === 'laeuft' && a.aufgerufen} class:strittig={a.hinweis === 'strittig'} class:bestaetigen={a.hinweis === 'zu_bestaetigen'} onclick={aktion} aria-label={label} data-testid="tischflaeche">
     {@render inhalt()}
   </button>
 {:else}
-  <div class="tt" class:frei={a.zustand === 'frei'} class:gesperrt={a.zustand === 'gesperrt'} class:strittig={a.hinweis === 'strittig'} class:bestaetigen={a.hinweis === 'zu_bestaetigen'} role="img" aria-label={label} data-testid="tischflaeche">
+  <div class="tt" class:frei={a.zustand === 'frei'} class:gesperrt={a.zustand === 'gesperrt'} class:aufgerufen={a.zustand === 'laeuft' && a.aufgerufen} class:strittig={a.hinweis === 'strittig'} class:bestaetigen={a.hinweis === 'zu_bestaetigen'} role="img" aria-label={label} data-testid="tischflaeche">
     {@render inhalt()}
   </div>
 {/if}
@@ -107,10 +109,13 @@
   .tt.frei .mitte { color: var(--blau); }
   .tt.gesperrt { --tt-flaeche: var(--grund); --tt-linie: var(--linie); --tt-linie-halb: var(--linie); --tt-schrift: var(--leise); --tt-schrift-leise: var(--leise); }
   .tt.gesperrt .nr { color: var(--leise); }
+  /* Aufgerufen, Spielzettel noch nicht ausgegeben (ab 0.19): gelb mit dunkler Schrift wie im Leitstand */
+  .tt.aufgerufen { --tt-flaeche: #facc15; --tt-linie: #713f12; --tt-linie-halb: rgb(113 63 18 / 40%); --tt-schrift: #1c1917; --tt-schrift-leise: #422006; }
   .tt.bestaetigen { --tt-kante: var(--orange); border-width: 0.24em; }
   .tt.strittig { --tt-kante: var(--rot); border-width: 0.24em; }
 
   @media (prefers-color-scheme: dark) {
     .tt { --tt-flaeche: #194766; --tt-linie: #e8edf3; --tt-linie-halb: rgb(232 237 243 / 45%); --tt-schrift: #f3f6fa; --tt-schrift-leise: #c6d6e6; }
+    .tt.aufgerufen { --tt-flaeche: #facc15; --tt-linie: #713f12; --tt-linie-halb: rgb(113 63 18 / 40%); --tt-schrift: #1c1917; --tt-schrift-leise: #422006; }
   }
 </style>

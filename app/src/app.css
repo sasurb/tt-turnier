@@ -50,6 +50,8 @@ p { margin: 0 0 12px; }
 a { color: var(--blau); }
 
 .inhalt { max-width: 44rem; margin: 0 auto; padding: var(--abstand); padding-bottom: 48px; }
+/* Leitstand (ab 0.19): volle Breite am PC */
+.inhalt.breit { max-width: 120rem; }
 
 .karte {
   background: var(--flaeche);

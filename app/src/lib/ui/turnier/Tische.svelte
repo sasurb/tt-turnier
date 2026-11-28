@@ -2,11 +2,12 @@
   import { onDestroy, untrack } from 'svelte';
   import { ART } from '@shared/protokoll';
   import { T } from '../../texte';
-  import { anstehendeSpiele, automatischeAufrufe, beschaeftigt, freierTisch, name, rundeVon, tische, verliererAmTisch } from '../../engine/abfragen';
+  import { anstehendeSpiele, beschaeftigt, freierTisch, name, rundeVon, tische, verliererAmTisch } from '../../engine/abfragen';
+  import { autoNochAmTisch, autoSchreiben, geraetAendern, geraetVon } from '../../automatik.svelte';
   import { spielerName, uhrzeitText, type Spiel } from '../../engine/modell';
   import { gelernteSatzMinuten, zeitplanGedrosselt, zeitplanSofort } from '../../engine/zeitplan';
   import { spielerVon, type TurnierZustand } from '../../engine/zustand';
-  import { Ansager, ansageText, aufrufeVon, aufrufGeraet, neueAufrufe, setzeAufrufGeraet, type AufrufGeraet } from '../../ansage';
+  import { Ansager, ansageText, aufrufeVon, neueAufrufe, type AufrufGeraet } from '../../ansage';
   import { tischAnzeige, zuletztText, type TischAnzeige } from '../../engine/tischanzeige';
   import Hilfe from '../Hilfe.svelte';
   import TischFlaeche from './TischFlaeche.svelte';
@@ -93,49 +94,16 @@
     return darfAufrufen && naechste.length ? T.tische.aufrufTitel : '';
   }
 
-  /* ---------- Automatisch aufgerufene Spiele merken (zum Zurücknehmen nach versehentlichem Einschalten) ---------- */
-  // svelte-ignore state_referenced_locally
-  const AUTO_SCHLUESSEL = `tt-auto-aufrufe-${turnierId}`;
-  function autoLesen(): string[] {
-    try {
-      const x = JSON.parse(localStorage.getItem(AUTO_SCHLUESSEL) ?? '[]');
-      return Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string').slice(-200) : [];
-    } catch {
-      return [];
-    }
-  }
-  function autoSchreiben(liste: string[]) {
-    try {
-      if (liste.length) localStorage.setItem(AUTO_SCHLUESSEL, JSON.stringify(liste.slice(-200)));
-      else localStorage.removeItem(AUTO_SCHLUESSEL);
-    } catch {
-      /* ohne Speicher geht es auch – dann gibt es nach dem Neuladen keine Rückfrage */
-    }
-  }
-  function autoMerken(schluessel: string) {
-    const l = autoLesen();
-    if (!l.includes(schluessel)) autoSchreiben([...l, schluessel]);
-  }
-  /** Automatisch aufgerufene Spiele, die noch am Tisch stehen und kein Ergebnis haben */
-  function autoNochAmTisch(): Spiel[] {
-    const aus: Spiel[] = [];
-    for (const k of autoLesen()) {
-      const [kid, sid] = k.split('/');
-      const s = z.konkurrenzen[kid!]?.spiele[sid!];
-      if (s && s.tisch !== null && s.status === 'offen' && !s.eintrag && !s.stand) aus.push(s);
-    }
-    return aus;
-  }
   let autoFrage = $state<Spiel[]>([]);
   let autoHinweis = $state('');
   function autoVergessen() {
     autoFrage = [];
-    autoSchreiben([]);
+    autoSchreiben(turnierId, []);
   }
   async function autoZuruecknehmen() {
     const liste = autoFrage;
     autoFrage = [];
-    autoSchreiben([]);
+    autoSchreiben(turnierId, []);
     for (const s of liste) await eintragen(ART.spielAufrufZurueck, { konkurrenz: s.konkurrenz, spiel: s.id });
     autoHinweis = T.tische.autoZurueckGemacht(liste.length);
   }
@@ -193,22 +161,20 @@
   }
 
   /* ---------- Einstellungen am Gerät: Ansage und automatisch belegen ---------- */
-  // svelte-ignore state_referenced_locally
-  let geraet = $state<AufrufGeraet>(aufrufGeraet(turnierId));
+  const geraet = $derived(geraetVon(turnierId));
   function geraetSetzen(neu: Partial<AufrufGeraet>) {
     const vorher = geraet.automatisch;
-    geraet = { ...geraet, ...neu };
-    setzeAufrufGeraet(turnierId, geraet);
+    geraetAendern(turnierId, neu);
     // Automatik aus: Laufende Spiele bleiben, es kommen nur keine neuen. Versehentlich eingeschaltet? Dann
     // lassen sich die automatisch aufgerufenen Spiele ohne Ergebnis hier wieder zurücknehmen.
     if (vorher && neu.automatisch === false) {
       autoHinweis = '';
-      autoFrage = autoNochAmTisch();
-      if (!autoFrage.length) autoSchreiben([]);
+      autoFrage = autoNochAmTisch(turnierId, z);
+      if (!autoFrage.length) autoSchreiben(turnierId, []);
     } else if (!vorher && neu.automatisch === true) {
       autoHinweis = '';
       autoFrage = [];
-      autoSchreiben([]);
+      autoSchreiben(turnierId, []);
     }
   }
 
@@ -237,41 +203,6 @@
     if (a) ansager.sagen(ansageText(z, a));
   }
 
-  /**
-   * Gerade gesendete automatische Aufrufe (Spiel → Tisch, Zeit), damit nichts doppelt rausgeht. Zeigt der
-   * Stand einen Aufruf nach 10 s nicht (abgelehnt, z. B. weil ein anderes Gerät schneller war), wird das
-   * Spiel 5 Minuten zurückgestellt – so entsteht keine Schleife aus abgelehnten Einträgen.
-   */
-  const unterwegs = new Map<string, { tisch: number; seit: number }>();
-  const zurueckgestellt = new Map<string, number>();
-  $effect(() => {
-    if (!darfAufrufen || !geraet.automatisch) return;
-    const zStand = z;
-    void jetzt;
-    untrack(() => {
-      const t = Date.now();
-      for (const [k, u] of unterwegs) {
-        const [kid, sid] = k.split('/');
-        const s = zStand.konkurrenzen[kid!]?.spiele[sid!];
-        if (s && s.tisch === u.tisch && s.aufgerufen) unterwegs.delete(k);
-        else if (t - u.seit > 10_000) {
-          unterwegs.delete(k);
-          zurueckgestellt.set(k, t + 5 * 60_000);
-        }
-      }
-      for (const [k, bis] of zurueckgestellt) if (bis < t) zurueckgestellt.delete(k);
-      const sperre = new Set([...zurueckgestellt.keys(), ...unterwegs.keys()]);
-      const tischeUnterwegs = new Set([...unterwegs.values()].map((u) => u.tisch));
-      for (const p of automatischeAufrufe(zStand, t, geraet.schiriVerlierer, ich, sperre)) {
-        if (tischeUnterwegs.has(p.tisch)) continue;
-        unterwegs.set(`${p.spiel.konkurrenz}/${p.spiel.id}`, { tisch: p.tisch, seit: t });
-        autoMerken(`${p.spiel.konkurrenz}/${p.spiel.id}`);
-        tischeUnterwegs.add(p.tisch);
-        if (p.tisch2 !== null) tischeUnterwegs.add(p.tisch2);
-        void eintragen(ART.spielAufgerufen, { konkurrenz: p.spiel.konkurrenz, spiel: p.spiel.id, tisch: p.tisch, ...(p.tisch2 !== null ? { tisch2: p.tisch2 } : {}), ...(p.schiri ? { schiri: { spieler: p.schiri } } : {}) }, { still: true }).catch(() => undefined);
-      }
-    });
-  });
   onDestroy(() => ansager.stoppen());
 
   /* ---------- Zeitplan ---------- */
@@ -411,6 +342,7 @@
             {:else if a.hinweis === 'zu_bestaetigen'}<span class="marke offen">{T.tische.zuBestaetigen}</span>{/if}
             {#if a.zustand === 'gesperrt'}<span class="marke">{T.tische.gesperrt}</span>
             {:else if a.zustand === 'frei'}<span class="marke frei">{T.tische.frei}</span>
+            {:else if a.aufgerufen}<span class="marke aufgerufen">{T.tische.aufgerufen}</span>
             {:else}<span class="marke laeuft">{T.tische.laeuft}</span>{/if}
           </span>
         </div>
@@ -449,6 +381,11 @@
     </div>
     <div class="dknoepfe">
       {#if s}
+        {#if !s.gestartet}
+          <button class="zweit" onclick={() => { const sp = s; schliessen(); void eintragen(ART.spielGestartet, { konkurrenz: sp.konkurrenz, spiel: sp.id }); }} data-testid="tisch-start">▶ {T.tische.starten}</button>
+        {:else}
+          <button class="zweit" onclick={() => { const sp = s; schliessen(); void eintragen(ART.spielZettelZurueck, { konkurrenz: sp.konkurrenz, spiel: sp.id }); }} data-testid="tisch-ende">■ {T.tische.spielende}</button>
+        {/if}
         <button onclick={() => { const sp = s; schliessen(); oeffnen(sp); }}>{T.tische.ergebnis}</button>
         {#if freieTische.length}
           <label class="leise klein" for="tisch-wechsel">{T.tische.wechseln}</label>
@@ -650,6 +587,7 @@
   .ort { min-width: 0; font-size: 0.85rem; color: var(--leise); overflow-wrap: anywhere; }
   .zustaende { display: flex; gap: 4px; flex: none; }
   .marke.laeuft { color: var(--gruen); border-color: var(--gruen); }
+  .marke.aufgerufen { color: #1c1917; background: #facc15; border-color: #ca8a04; }
   .marke.offen { color: var(--orange-text); border-color: var(--orange); }
   .marke.strittig { color: var(--rot); border-color: var(--rot); }
   dialog { width: min(30rem, calc(100vw - 24px)); max-height: 100dvh; border: 0; border-radius: var(--radius); padding: var(--abstand); background: var(--flaeche); color: var(--text); box-shadow: 0 10px 40px rgb(0 0 0 / 30%); }

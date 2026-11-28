@@ -52,7 +52,7 @@ export const HELFER_STANDARD: readonly Aufgabe[] = ['ergebnisse', 'aufruf'];
 /** Ereignis-Arten je Aufgabe (Server-Whitelist und Prüfung in der Engine) */
 export const ARTEN_JE_AUFGABE: Record<Aufgabe, readonly string[]> = {
   ergebnisse: ['spiel.ergebnis', 'mannschaft.aufgestellt'],
-  aufruf: ['spiel.aufgerufen', 'spiel.aufruf_zurueck'],
+  aufruf: ['spiel.aufgerufen', 'spiel.aufruf_zurueck', 'spiel.gestartet', 'spiel.zettel_zurueck', 'spieler.pause', 'spieler.pause_ende'],
   kasse: ['startgeld.gebucht', 'startgeld.storniert', 'teilnehmer.eingecheckt', 'konkurrenz.checkin', 'praemie.ausgezahlt'],
   oberschiri: ['spiel.ergebnis', 'spiel.entschieden', 'spiel.zurueckgesetzt', 'mannschaft.aufgestellt'],
 };
@@ -599,14 +599,27 @@ export interface CodeAufgabenAnfrage {
   aufgaben: Aufgabe[];
 }
 export const MAX_CODES_JE_TURNIER = 400;
+/** Ab 0.19: Pause je Eintrag höchstens so lange und für so viele Spieler (spieler.pause) */
+export const PAUSE_MAX_MINUTEN = 120;
+export const PAUSE_MAX_SPIELER = 200;
+/** Ab 0.19: Wählbare Pausen im Leitstand (Minuten) */
+export const PAUSE_WAHL = [10, 15, 30] as const;
 
 /**
  * Arten, die mit Spieler- bzw. Helfer-Kennung gesendet werden dürfen. Alles andere nur die Leitung.
  * Eine Spielerkennung mit Helferrecht darf beides. Ab 0.11 richtet sich eine Helferkennung nach ihren
  * Aufgaben (ARTEN_JE_AUFGABE); ARTEN_HELFER entspricht HELFER_STANDARD.
  */
+/** Ab 0.19: Diese Helfer-Arten darf eine Spielerkennung mit Helferrecht nicht senden (Pausen nur durch Leitung/Helferkennung) */
+export const ARTEN_NICHT_FUER_SPIELER = ['spieler.pause', 'spieler.pause_ende'] as const;
+/** Ab 0.19: Neue Arten, deren Gerätezeit die Server prüfen (höchstens ZEIT_TOLERANZ_MINUTEN in der Zukunft, ISO in UTC) */
+export const ARTEN_MIT_ZEITPRUEFUNG = ['spiel.aufgerufen', 'spiel.aufruf_zurueck', 'spiel.gestartet', 'spiel.zettel_zurueck', 'spieler.pause', 'spieler.pause_ende', 'tisch.konkurrenz'] as const;
+export const ZEIT_TOLERANZ_MINUTEN = 10;
 export const ARTEN_SPIELER = ['spiel.ergebnis', 'spiel.bestaetigt', 'spiel.angefochten', 'mannschaft.aufgestellt'] as const;
-export const ARTEN_HELFER = ['spiel.ergebnis', 'spiel.aufgerufen', 'spiel.aufruf_zurueck', 'mannschaft.aufgestellt'] as const;
+export const ARTEN_HELFER = [
+  'spiel.ergebnis', 'spiel.aufgerufen', 'spiel.aufruf_zurueck', 'spiel.gestartet', 'spiel.zettel_zurueck', 'spieler.pause', 'spieler.pause_ende',
+  'mannschaft.aufgestellt',
+] as const;
 
 /* ---------- Einstellungen des Kontos (ab 0.6) ---------- */
 /** GET konto.einstellungen / POST konto.einstellungen – eigenes Konto */
@@ -783,6 +796,28 @@ export const ART = {
   spielAufrufZurueck: 'spiel.aufruf_zurueck',
   /** Tisch sperren/freigeben (Daten: { nr, gesperrt }) */
   tischGesperrt: 'tisch.gesperrt',
+  /**
+   * Ab 0.19 (Leitstand): Spielzettel ausgegeben – das aufgerufene Spiel läuft (Daten: { konkurrenz, spiel }).
+   * Leitung und Helfer mit Aufgabe „Spielaufruf“; Spieler mit Helferrecht nicht für eigene Spiele.
+   */
+  spielGestartet: 'spiel.gestartet',
+  /**
+   * Ab 0.19: Spielzettel abgegeben – der Tisch ist frei, das Ergebnis kommt später (Daten: { konkurrenz, spiel }).
+   * Rechte wie spiel.gestartet. Das Spiel steht danach unter „Ergebnis fehlt“ und wird nicht wieder aufgerufen.
+   */
+  spielZettelZurueck: 'spiel.zettel_zurueck',
+  /**
+   * Ab 0.19: Spieler in Pause schicken (Daten: { spieler: [IDs, ≤ 200], bis: ISO-Zeit, höchstens 120 Minuten nach
+   * dem Eintrag }). Bis dahin ruft niemand ihre Spiele auf (Engine). Rechte wie spiel.gestartet, nicht für sich selbst.
+   */
+  spielerPause: 'spieler.pause',
+  /** Ab 0.19: Pause vorzeitig beenden (Daten: { spieler: [IDs] }) */
+  spielerPauseEnde: 'spieler.pause_ende',
+  /**
+   * Ab 0.19: Tisch einer Konkurrenz zuordnen (Daten: { tisch, konkurrenz: ID | null }) – nur Leitung. Das automatische
+   * Belegen nimmt an diesem Tisch nur Spiele dieser Konkurrenz, solange sie noch anstehende Spiele hat.
+   */
+  tischKonkurrenz: 'tisch.konkurrenz',
   /**
    * Ab 0.10: Spiel vorplanen – Tisch und/oder Uhrzeit (Daten: { konkurrenz, spiel, tisch: Zahl|null, zeit: "HH:MM"|null }).
    * Nur Leitung. Der Zeitplan und das automatische Belegen halten sich daran.
