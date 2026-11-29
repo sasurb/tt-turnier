@@ -317,7 +317,7 @@
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
       <div class="reihe knoepfe">
         <button type="submit" disabled={laeuft} data-testid="assistent-weiter">{T.neu.weiter}</button>
-        <button type="button" class="zweit" disabled={laeuft} onclick={() => anlegen(false)}>{T.neu.anlegen}</button>
+        <button type="button" class="zweit ok" disabled={laeuft} onclick={() => anlegen(false)}>{T.neu.anlegen}</button>
       </div>
       <p class="leise klein">{T.neu.schnell}</p>
     </form>
@@ -407,10 +407,10 @@
 
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
     <div class="reihe knoepfe">
-      <button type="button" class="zweit" onclick={zurueck}>{T.assistent.zurueck}</button>
+      <button type="button" class="zweit neutral" onclick={zurueck}>{T.assistent.zurueck}</button>
       {#if schritt < SCHRITTE - 1}
         <button type="button" onclick={weiter} data-testid="assistent-weiter">{T.assistent.weiter}</button>
-        <button type="button" class="zweit" disabled={laeuft || !!auswahlFehler} onclick={() => anlegen(true)}>{T.assistent.ueberspringen}</button>
+        <button type="button" class="zweit ok" disabled={laeuft || !!auswahlFehler} onclick={() => anlegen(true)}>{T.assistent.ueberspringen}</button>
       {:else}
         <button type="button" class="start" disabled={laeuft} onclick={() => anlegen(true)} data-testid="assistent-anlegen">{T.neu.anlegen}</button>
       {/if}
@@ -447,7 +447,7 @@
     .zf { grid-template-columns: 1fr; gap: 0; }
     .zf dd { margin-bottom: 8px; }
   }
-  .start { background: var(--gruen); }
+  .start { background: var(--k-ok); color: var(--k-ok-text); }
   .wunsch { font-family: ui-monospace, monospace; font-size: 1.2rem; letter-spacing: 0.08em; text-transform: uppercase; max-width: 16ch; margin-top: 8px; }
   legend { display: flex; align-items: center; }
 </style>

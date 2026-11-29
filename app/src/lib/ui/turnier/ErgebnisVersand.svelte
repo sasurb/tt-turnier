@@ -38,7 +38,7 @@
       <summary>{T.ergebnisMail.vorschau}</summary>
       <pre class="vorschau">{n.liste}</pre>
     </details>
-    <button onclick={senden} disabled={laeuft || gesperrt} data-testid="ergebnis-senden">{T.ergebnisMail.knopf}</button>
+    <button class="ok" onclick={senden} disabled={laeuft || gesperrt} data-testid="ergebnis-senden">{T.ergebnisMail.knopf}</button>
   {/if}
   {#if meldung}<div class="meldung" class:ok={meldung.ok} class:fehler={!meldung.ok} role="status">{meldung.text}</div>{/if}
 </section>

@@ -88,7 +88,8 @@
   <p class="leise">{T.admin.hinweis}</p>
   {#if meldung}<div class="meldung" class:ok={meldung.ok} class:fehler={!meldung.ok}>{meldung.text}</div>{/if}
 
-  <section class="karte">
+  <div class="kacheln-pc">
+  <section class="karte voll">
     <h2>{T.admin.konten} <span class="leise">({konten.length})</span></h2>
     <ul class="liste">
       {#each konten as k (k.id)}
@@ -101,7 +102,7 @@
             <br /><span class="leise">{T.admin.zuletztAktiv}: {wann(k.zuletztAktiv ?? k.letzteAnmeldung)} · {T.admin.turniere}: {k.turniere ?? 0}</span>
           </div>
           {#if k.id !== sitzung.konto.id}
-            <button class="klein" class:gefahr={!k.gesperrt} class:zweit={k.gesperrt} onclick={() => umschalten(k)}>
+            <button class="klein warn" class:gefahr={!k.gesperrt} class:zweit={k.gesperrt} onclick={() => umschalten(k)}>
               {k.gesperrt ? T.admin.entsperren : T.admin.sperren}
             </button>
           {/if}
@@ -161,9 +162,10 @@
       <input id="ke" type="email" bind:value={email} required autocomplete="off" />
       <label for="kp">{T.admin.passwort}</label>
       <PasswortFeld id="kp" bind:wert={passwort} neu min={8} />
-      <button type="submit" style="margin-top:12px" disabled={laeuft}>{T.admin.anlegen}</button>
+      <button class="ok" type="submit" style="margin-top:12px" disabled={laeuft}>{T.admin.anlegen}</button>
     </form>
   </details>
+  </div>
 {/if}
 
 <style>

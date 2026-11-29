@@ -4,6 +4,7 @@
   import { T } from '../texte';
   import { amGeraetDerZentrale, istZentrale } from '../zentrale.svelte';
   import { meineSparten, spartenMoeglich } from '../sparte.svelte';
+  import Symbol from './Symbol.svelte';
 
   let offen = $state(false);
   let wurzel: HTMLDivElement | undefined = $state();
@@ -30,6 +31,16 @@
   </a>
 
   {#if app.sitzung}
+    <!-- Schnellzugriff am PC (ab 0.20); am Handy stehen dieselben Punkte im Konto-Menü -->
+    <nav class="schnell nur-pc" aria-label={T.kopf.schnellzugriff}>
+      {#if !spartenMoeglich() || meineSparten().length}
+        <a href={linkZu('turniere')} aria-current={route.seite === 'turniere' ? 'page' : undefined}><Symbol name="turniere" />{T.kopf.turniere}</a>
+        <a href={linkZu('pool')} aria-current={route.seite === 'pool' ? 'page' : undefined}><Symbol name="pool" />{T.pool.titel}</a>
+      {/if}
+      {#if spartenMoeglich() && meineSparten().length}
+        <a href={linkZu('sparte')} aria-current={route.seite === 'sparte' ? 'page' : undefined}><Symbol name="sparte" />{T.sparte.titel}</a>
+      {/if}
+    </nav>
     <div class="konto" bind:this={wurzel}>
       <button
         class="konto-knopf"
@@ -86,7 +97,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    background: var(--blau);
+    background: var(--kopf);
     color: #fff;
     padding: calc(env(safe-area-inset-top) + 8px) 12px 8px 16px;
   }
@@ -107,6 +118,20 @@
     .kurz { display: inline; }
   }
   .konto { position: relative; }
+  .schnell { display: flex; gap: 4px; margin-left: auto; }
+  .schnell a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .schnell a:hover { background: #ffffff1f; }
+  .schnell a[aria-current='page'] { background: #ffffff2e; box-shadow: inset 0 -3px 0 #fff; }
   .konto-knopf, .anmelden {
     display: inline-flex;
     align-items: center;
@@ -129,7 +154,7 @@
     height: 34px;
     border-radius: 50%;
     background: #fff;
-    color: var(--blau);
+    color: var(--kopf);
     font-weight: 700;
   }
   .name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

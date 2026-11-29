@@ -264,7 +264,7 @@
     {/if}
 
     {#if !stufeMitErgebnis}
-      <div class="reihe" style="margin-top:16px"><button class="zweit klein" onclick={zuruecknehmen}>{T.konk.zurueck}</button></div>
+      <div class="reihe" style="margin-top:16px"><button class="zweit klein warn" onclick={zuruecknehmen}>{T.konk.zurueck}</button></div>
     {/if}
   {/if}
 </details>
@@ -279,5 +279,5 @@
   .knoepfe { margin: 12px 0; }
   .aendern { margin-top: 16px; }
   .aendern summary { font-weight: 700; }
-  .start { margin-top: 16px; background: var(--gruen); }
+  .start { margin-top: 16px; background: var(--k-ok); color: var(--k-ok-text); }
 </style>

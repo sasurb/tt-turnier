@@ -254,7 +254,7 @@
     <h3>{T.anm.liste} <span class="leise">({liste.length})</span></h3>
     {#if plan.schritte.length}
       <div class="meldung info uebernahme">
-        <button disabled={sendet} onclick={uebernehmen} data-testid="anmeldung-uebernehmen">{T.anm.uebernehmen(plan.schritte.length)}</button>
+        <button class="ok" disabled={sendet} onclick={uebernehmen} data-testid="anmeldung-uebernehmen">{T.anm.uebernehmen(plan.schritte.length)}</button>
         <Hilfe text={T.anm.uebernehmenHilfe} />
       </div>
     {:else if liste.some((a) => a.bestaetigt)}
@@ -296,14 +296,14 @@
                       {#if k.partner}<span class="leise"> · {T.anm.partner(k.partner)}</span>{/if}
                       {#if k.partnerStatus}<span class="marke" class:offen={k.partnerStatus !== 'bestaetigt'} data-testid="partner-status">{T.meldung.partnerStatus[k.partnerStatus]}</span>{/if}
                     </span>
-                    {#if k.status !== 'platz'}<button class="zweit klein" onclick={() => status(a, k.id, 'platz', k.eintrag)}>{T.anm.platzGeben}</button>{/if}
-                    {#if k.status === 'platz'}<button class="zweit klein" onclick={() => status(a, k.id, 'warteliste', k.eintrag)}>{T.anm.aufWarteliste}</button>{/if}
+                    {#if k.status !== 'platz'}<button class="zweit klein ok" onclick={() => status(a, k.id, 'platz', k.eintrag)}>{T.anm.platzGeben}</button>{/if}
+                    {#if k.status === 'platz'}<button class="zweit klein warn" onclick={() => status(a, k.id, 'warteliste', k.eintrag)}>{T.anm.aufWarteliste}</button>{/if}
                     {#if k.status !== 'abgemeldet'}<button class="gefahr klein" onclick={() => status(a, k.id, 'abgemeldet', k.eintrag)}>{T.anm.streichen}</button>{/if}
                   </li>
                 {/each}
               </ul>
             {/if}
-            <button class="zweit klein" onclick={() => loeschen(a)}>{T.anm.loeschen}</button>
+            <button class="klein gefahr" onclick={() => loeschen(a)}>{T.anm.loeschen}</button>
           </li>
         {/each}
       </ul>
@@ -368,10 +368,10 @@
     {/if}
     <div class="reihe">
       {#if einst?.offen}
-        <button disabled={sendet} onclick={() => speichern(true)}>{T.anm.speichern}</button>
-        <button class="zweit" disabled={sendet} onclick={() => speichern(false)} data-testid="anmeldung-schliessen">{T.anm.schliessen}</button>
+        <button class="ok" disabled={sendet} onclick={() => speichern(true)}>{T.anm.speichern}</button>
+        <button class="zweit warn" disabled={sendet} onclick={() => speichern(false)} data-testid="anmeldung-schliessen">{T.anm.schliessen}</button>
       {:else}
-        <button disabled={sendet || !z.datum || !z.konkurrenzReihe.length || (freigabe !== null && !freigabe.erlaubt)} onclick={() => speichern(true)} data-testid="anmeldung-oeffnen">{T.anm.oeffnen}</button>
+        <button class="ok" disabled={sendet || !z.datum || !z.konkurrenzReihe.length || (freigabe !== null && !freigabe.erlaubt)} onclick={() => speichern(true)} data-testid="anmeldung-oeffnen">{T.anm.oeffnen}</button>
       {/if}
     </div>
     </details>
@@ -388,7 +388,7 @@
   .marke.offen { color: var(--orange-text); }
   .einrichten { margin-top: 16px; border-top: 1px solid var(--linie); padding-top: 8px; }
   .einrichten > summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
-  .marke.neu { background: var(--orange); color: #fff; }
+  .marke.neu { background: var(--k-warn); color: var(--k-warn-text); }
   fieldset { border: 0; padding: 0; margin: 12px 0; }
   legend { font-weight: 700; display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; min-height: 44px; }

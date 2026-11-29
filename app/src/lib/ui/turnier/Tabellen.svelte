@@ -58,6 +58,7 @@
     {#if istRundenModus(k.einst.modus) && zeige.tabellen}
       <RundenTabelle {z} {k} />
     {/if}
+    <div class="gruppen-raster">
     {#each zeige.tabellen && !istRundenModus(k.einst.modus) ? k.gruppen : [] as g (g.nr)}
       {@const t = tabelle(k, g.nr)}
       {@const ms = k.einst.art === 'mannschaft'}
@@ -65,6 +66,7 @@
       {#if k.einst.modus === 'gruppen_platz' && (g.nr === 0 || (platzGruppe && typeof k.gruppen[g.nr - 1]?.platzAb !== 'number'))}
         <h3 class="stufe">{platzGruppe ? T.konk.platzRunde : T.konk.vorrunde}</h3>
       {/if}
+      <div class="gruppe">
       <h3>{platzGruppe || k.gruppen.length > 1 ? gruppeTitel(k, g.nr) : T.konk.modi.jgj}{#if gruppeVorlaeufig(k, g.nr)} <span class="marke">{T.druck.vorlaeufig}</span>{/if}{#if klassen[g.nr]}<span class="marke klasse">{klassen[g.nr]}</span>{/if}<Hilfe text={ms ? T.mannschaft.systemHilfe : T.wertung.kurz[k.einst.wertung] + '. ' + T.wertung[k.einst.wertung]} /></h3>
       <div class="rollen">
         <table data-testid="tabelle-{gruppenName(g.nr)}">
@@ -111,10 +113,12 @@
       {#if t.losGruppen.length && t.fertig}
         <div class="meldung info reihe">
           <span class="wachsen">* {T.tab.los}</span>
-          {#if leitung}<button class="klein" onclick={() => los(g.nr, t.losGruppen)}>{T.tab.losZiehen}</button>{/if}
+          {#if leitung}<button class="klein ok" onclick={() => los(g.nr, t.losGruppen)}>{T.tab.losZiehen}</button>{/if}
         </div>
       {/if}
+      </div>
     {/each}
+    </div>
     {#if k.gruppen.length && zeige.tabellen && !istRundenModus(k.einst.modus) && k.einst.art !== 'mannschaft'}<WertungInfo aktiv={k.einst.wertung} />{/if}
 
     {#if k.einst.modus === 'gruppen_ko' && !k.gestartet.ko}
@@ -172,8 +176,13 @@
 <style>
   .wahl-konk { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
   .wahl-konk button { min-height: 44px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); white-space: nowrap; }
-  .wahl-konk button.aktiv { background: var(--blau); color: #fff; border-color: var(--blau); }
+  .wahl-konk button.aktiv { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); }
   h3 { margin-top: 16px; display: flex; align-items: center; gap: 8px; }
+  @media (min-width: 1100px) {
+    .gruppen-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: 0 28px; align-items: start; }
+    .gruppen-raster > h3.stufe { grid-column: 1 / -1; }
+    .wahl-konk { flex-wrap: wrap; overflow-x: visible; }
+  }
   h3.stufe { font-size: 1.15rem; border-bottom: 2px solid var(--linie); padding-bottom: 4px; margin-top: 22px; }
   .klasse { font-weight: 500; }
   .rollen { overflow-x: auto; }

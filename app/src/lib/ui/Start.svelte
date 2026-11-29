@@ -97,12 +97,13 @@
 {/if}
 
 {#if darfAnlegen}
-  <a class="knopf gross" href={linkZu('neu')} data-testid="neues-turnier">
+  <a class="knopf gross ok" href={linkZu('neu')} data-testid="neues-turnier">
     <span aria-hidden="true" class="plus">+</span>
     {T.start.neuesTurnier}
   </a>
 {/if}
 
+<div class="einstiege">
 <section class="karte einstieg">
   <h2>⚡ {T.schnell.titel}</h2>
   <p class="leise">{T.schnell.startText}</p>
@@ -126,6 +127,9 @@
     <p class="leise">{zentrale && !zentralGeraet ? T.start.zentraleBeitreten : T.start.beitretenHinweis}</p>
     <a class="knopf" class:zweit={angemeldet} href={linkZu('beitreten')} data-testid="beitreten">{T.start.beitreten}</a>
   </section>
+{/if}
+</div>
+{#if bereit}
   <p class="hilfe-link">
     <a href={linkZu('hilfe')} data-testid="start-hilfe">{T.start.hilfe}</a>
     {#if SPENDENWEGE.length}<a href={linkZu('spenden')}>{T.spenden.fuss}</a>{/if}
@@ -138,7 +142,7 @@
     {#if konto.length === 0}
       <p class="leise">{T.start.keineTurniere}</p>
     {:else}
-      <ul class="liste">
+      <ul class="liste turnierliste">
         {#each konto as t (t.id)}
           <li>
             <button class="zeile" onclick={() => kontoTurnierOeffnen(t)}>
@@ -156,7 +160,7 @@
 {#if nurGeraet.length > 0}
   <section class="karte">
     <h2>{T.start.aufDiesemGeraet}</h2>
-    <ul class="liste">
+    <ul class="liste turnierliste">
       {#each nurGeraet as t (t.id)}
         <li class="reihe">
           <a class="wachsen zeile" href={linkZu('t/' + t.id)}>
@@ -178,6 +182,15 @@
 {/if}
 
 <style>
+  /* PC: Einstiege nebeneinander, Turnierlisten in Spalten (ab 0.20) */
+  @media (min-width: 1100px) {
+    .einstiege { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 var(--abstand); align-items: stretch; }
+    .einstiege .karte { display: flex; flex-direction: column; align-items: flex-start; }
+    .einstiege .karte p { flex: 1; }
+    .einstiege .karte .knopf, .einstiege .karte .reihe { margin-top: auto; }
+    ul.turnierliste { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 0 24px; }
+    ul.turnierliste > li, ul.turnierliste > li:first-child { border-top: 1px solid var(--linie); padding: 8px 0; }
+  }
   .gruss { font-size: 1.15rem; font-weight: 600; margin-bottom: 14px; }
   .willkommen { margin-bottom: 14px; }
   .zentrale { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--text); border-left: 4px solid var(--blau); }

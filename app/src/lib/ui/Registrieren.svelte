@@ -104,7 +104,7 @@
     {T.registrieren.datenschutzVor} <a href={linkZu('datenschutz')}>{T.registrieren.datenschutzLink}</a>{T.registrieren.datenschutzNach}
   </p>
   {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-  <button type="submit" class="breit" disabled={laeuft || (!!nachweis && (!volljaehrig || !bedingungen))}>{nachweis ? T.registrieren.knopf : 'Bestätigungslink anfordern'}</button>
+  <button type="submit" class="breit ok" disabled={laeuft || (!!nachweis && (!volljaehrig || !bedingungen))}>{nachweis ? T.registrieren.knopf : 'Bestätigungslink anfordern'}</button>
 </form>
 
 <section class="karte neu">

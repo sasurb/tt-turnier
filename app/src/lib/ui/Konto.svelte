@@ -78,6 +78,7 @@
 
 {#if sitzung}
   <h1>{T.konto.titel}</h1>
+  <div class="kacheln-pc">
 
   <section class="karte">
     <p><strong>{sitzung.konto.name}</strong><br /><span class="leise">{sitzung.konto.email}</span></p>
@@ -116,13 +117,13 @@
     {:else}
       <ul class="klassen">
         {#each klassen.liste as k (k)}
-          <li><span>{k}</span><button class="zweit klein" aria-label="{k}: {T.app.entfernen}" onclick={() => klasseWeg(k)}>✕</button></li>
+          <li><span>{k}</span><button class="klein gefahr" aria-label="{k}: {T.app.entfernen}" onclick={() => klasseWeg(k)}>✕</button></li>
         {/each}
       </ul>
     {/if}
     <form class="reihe" onsubmit={klasseHinzu}>
       <input class="wachsen" bind:value={neueKlasse} placeholder={T.konto.klassenPlatzhalter} aria-label={T.konto.klassenNeu} maxlength="40" autocomplete="off" />
-      <button type="submit" class="zweit" disabled={!neueKlasse.trim()}>{T.konto.klassenNeu}</button>
+      <button type="submit" class="zweit ok" disabled={!neueKlasse.trim()}>{T.konto.klassenNeu}</button>
     </form>
     {#if klassenMeldung}<div class="meldung fehler" role="alert">{klassenMeldung}</div>{/if}
   </details>
@@ -140,7 +141,7 @@
       <label for="pn">{T.konto.passwortNeu}</label>
       <PasswortFeld id="pn" bind:wert={pwNeu} neu min={8} />
       {#if pwMeldung}<div class="meldung" class:ok={pwMeldung.ok} class:fehler={!pwMeldung.ok}>{pwMeldung.text}</div>{/if}
-      <button type="submit" style="margin-top:12px">{T.app.speichern}</button>
+      <button class="ok" type="submit" style="margin-top:12px">{T.app.speichern}</button>
     </form>
   </details>
 
@@ -158,10 +159,11 @@
         <label for="lp">{T.konto.loeschenPasswort}</label>
         <PasswortFeld id="lp" bind:wert={loeschPw} />
         {#if loeschFehler}<div class="meldung fehler" role="alert">{loeschFehler}</div>{/if}
-        <button type="submit" class="gefahr" style="margin-top:12px">{T.konto.loeschenKnopf}</button>
+        <button type="submit" class="gefahr voll" style="margin-top:12px">{T.konto.loeschenKnopf}</button>
       </form>
     </details>
   {/if}
+  </div>
 {/if}
 
 <style>

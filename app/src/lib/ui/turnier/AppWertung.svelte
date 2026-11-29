@@ -65,7 +65,7 @@
       {/each}
     </ul>
     {#if geplant.length}
-      <button onclick={uebernehmen} disabled={laeuft} data-testid="appwertung-uebernehmen">{T.appwertung.uebernehmen(geplant.length)}</button>
+      <button class="ok" onclick={uebernehmen} disabled={laeuft} data-testid="appwertung-uebernehmen">{T.appwertung.uebernehmen(geplant.length)}</button>
     {:else if z.wertungUebernommen}
       <p class="leise">{T.appwertung.schonUebernommen}</p>
     {/if}

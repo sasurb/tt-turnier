@@ -39,8 +39,8 @@
     <label class="haken"><input type="checkbox" bind:checked={zustimmung} /> <span>{T.registrieren.bedingungenVor} {T.registrieren.bedingungenLink} {T.registrieren.bedingungenNach}</span></label>
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
     <div class="reihe">
-      <button onclick={zustimmen} disabled={!volljaehrig || !zustimmung}>{T.bedingungen.zustimmen}</button>
-      <button class="zweit" onclick={abmelden}>{T.bedingungen.spaeter}</button>
+      <button class="ok" onclick={zustimmen} disabled={!volljaehrig || !zustimmung}>{T.bedingungen.zustimmen}</button>
+      <button class="zweit neutral" onclick={abmelden}>{T.bedingungen.spaeter}</button>
     </div>
   </div>
 {/if}

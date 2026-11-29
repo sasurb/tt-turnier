@@ -505,8 +505,8 @@
               {/each}
             </div>
             <div class="reihe">
-              <button class="wachsen" onclick={pauseVergeben} data-testid="ls-pause">{T.leitstand.inPauseSchicken(ausgewaehlt.length)}</button>
-              <button class="zweit" onclick={() => pauseBeenden(ausgewaehlt)}>{T.leitstand.pauseBeenden}</button>
+              <button class="wachsen warn" onclick={pauseVergeben} data-testid="ls-pause">{T.leitstand.inPauseSchicken(ausgewaehlt.length)}</button>
+              <button class="zweit warn" onclick={() => pauseBeenden(ausgewaehlt)}>{T.leitstand.pauseBeenden}</button>
             </div>
           </div>
           {/if}
@@ -627,7 +627,7 @@
                     {#if !s.gestartet}
                       <div class="knoepfe">
                         <button class="start" aria-label={T.leitstand.startLabel(t.nr)} onclick={() => starten(s)} data-testid="ls-start-{t.nr}">{T.leitstand.start}</button>
-                        <button class="zweit" aria-label={T.leitstand.zurueckLabel(t.nr)} title={T.leitstand.zurueckLabel(t.nr)} onclick={() => aufrufZurueck(s)} data-testid="ls-zurueck-{t.nr}">{T.leitstand.zurueck}</button>
+                        <button class="zweit warn" aria-label={T.leitstand.zurueckLabel(t.nr)} title={T.leitstand.zurueckLabel(t.nr)} onclick={() => aufrufZurueck(s)} data-testid="ls-zurueck-{t.nr}">{T.leitstand.zurueck}</button>
                       </div>
                     {:else}
                       <button class="ende" aria-label={T.leitstand.endeLabel(t.nr)} onclick={() => spielende(s)} data-testid="ls-ende-{t.nr}">{T.leitstand.spielende}</button>
@@ -730,7 +730,7 @@
                   <span class="chip ok">{T.leitstand.eingetragen}</span>
                 </div>
                 <span class="erg-text">{s.ergebnis ? spielErgebnisText(z, s, s.ergebnis) : ''}</span>
-                <button class="zweit" onclick={() => oeffnen(s)}>{T.leitstand.aendern}</button>
+                <button class="zweit ok" onclick={() => oeffnen(s)}>{T.leitstand.aendern}</button>
               </li>
             {/each}
             {#if !fehlt.length && !beendet.length}<li class="leer">{T.leitstand.keineBeendeten}</li>{/if}

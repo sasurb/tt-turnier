@@ -55,7 +55,7 @@
     <p class="leise">{T.einladung.fuer(info.email)}</p>
     {#if app.sitzung}
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-      <button class="breit" onclick={annehmen} disabled={laeuft}>{T.einladung.annehmen}</button>
+      <button class="breit ok" onclick={annehmen} disabled={laeuft}>{T.einladung.annehmen}</button>
     {/if}
   </section>
   {#if !app.sitzung}

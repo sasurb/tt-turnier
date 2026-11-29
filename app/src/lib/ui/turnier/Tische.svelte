@@ -306,27 +306,10 @@
   }
 </script>
 
-{#if darfAufrufen}
-  <details class="karte geraet" data-testid="aufruf-einstellungen">
-    <summary>{T.tische.einstellungen}{#if geraet.automatisch}<span class="marke an">{T.tische.automatischAn}</span>{/if}{#if geraet.ansage && tonBereit}<span class="marke an">🔊</span>{/if}</summary>
-    <label class="haken"><input type="checkbox" checked={geraet.automatisch} onchange={(e) => geraetSetzen({ automatisch: e.currentTarget.checked })} data-testid="automatisch" /> <span>{T.tische.automatisch}<Hilfe text={T.tische.automatischHilfe} /></span></label>
-    {#if geraet.automatisch}
-      <label class="haken eingerueckt"><input type="checkbox" checked={geraet.schiriVerlierer} onchange={(e) => geraetSetzen({ schiriVerlierer: e.currentTarget.checked })} /> {T.tische.schiriVerlierer}</label>
-    {/if}
-    <label class="haken"><input type="checkbox" checked={geraet.ansage} onchange={(e) => ansageEin(e.currentTarget.checked)} data-testid="ansage" /> <span>{T.tische.ansage}<Hilfe text={T.tische.ansageHilfe} /></span></label>
-    {#if geraet.ansage && !tonBereit && !keineStimme}
-      <button class="zweit klein eingerueckt" onclick={() => ansageEin(true)}>{T.tische.tonAn}</button>
-    {/if}
-    {#if keineStimme}<p class="meldung info">{T.tische.keineStimme}</p>{/if}
-    {#if leitung}
-      <div class="label-zeile"><label for="pause">{T.tische.pause}</label><Hilfe text={T.tische.pauseHilfe} /></div>
-      <select id="pause" value={z.pause} onchange={(e) => pauseSetzen(Number(e.currentTarget.value))} data-testid="pause">
-        {#each PAUSEN.includes(z.pause) ? PAUSEN : [...PAUSEN, z.pause].sort((a, b) => a - b) as p (p)}<option value={p}>{p === 0 ? T.tische.pauseAus : T.tische.pauseMin(p)}</option>{/each}
-      </select>
-    {/if}
-  </details>
-{/if}
 
+
+<div class="tische-raster">
+<div class="o2">
 <section class="karte">
   <h2>{T.tische.titel}<Hilfe text={T.tische.tischHilfe} /></h2>
   <p class="leise">{darfAufrufen ? T.tische.text : T.tische.tippenSpieler}</p>
@@ -359,61 +342,16 @@
     <div class="meldung info" role="status" data-testid="auto-zurueck">
       <p>{T.tische.autoAusFrage(autoFrage.length)}</p>
       <div class="reihe">
-        <button class="klein" onclick={autoZuruecknehmen}>{T.tische.autoZurueck(autoFrage.length)}</button>
+        <button class="klein warn" onclick={autoZuruecknehmen}>{T.tische.autoZurueck(autoFrage.length)}</button>
         <button class="zweit klein" onclick={() => autoVergessen()}>{T.tische.autoBehalten}</button>
       </div>
     </div>
   {/if}
   {#if autoHinweis}<p class="meldung ok" role="status">{autoHinweis}</p>{/if}
 </section>
-
-{#if gewaehlt}
-  {@const a = gewaehlt}
-  {@const s = a.spiel}
-  <dialog bind:this={auswahlDialog} onclose={() => (auswahl = null)} aria-labelledby="tisch-auswahl-titel" data-testid="tisch-auswahl">
-    <div class="dkopf">
-      <div>
-        <div class="leise klein">{a.ort ?? T.tische.funktionen}</div>
-        <h2 id="tisch-auswahl-titel">{T.tische.tisch(a.nr)}{#if s}: {name(z, s.a)} – {name(z, s.b)}{/if}</h2>
-        {#if s && mitSchiri && s.schiri}<div class="leise klein">{T.spiele.schiri(s.schiri.name)}</div>{/if}
-      </div>
-      <button class="zweit klein" onclick={schliessen} aria-label={T.app.schliessen}>✕</button>
-    </div>
-    <div class="dknoepfe">
-      {#if s}
-        {#if !s.gestartet}
-          <button class="zweit" onclick={() => { const sp = s; schliessen(); void eintragen(ART.spielGestartet, { konkurrenz: sp.konkurrenz, spiel: sp.id }); }} data-testid="tisch-start">▶ {T.tische.starten}</button>
-        {:else}
-          <button class="zweit" onclick={() => { const sp = s; schliessen(); void eintragen(ART.spielZettelZurueck, { konkurrenz: sp.konkurrenz, spiel: sp.id }); }} data-testid="tisch-ende">■ {T.tische.spielende}</button>
-        {/if}
-        <button onclick={() => { const sp = s; schliessen(); oeffnen(sp); }}>{T.tische.ergebnis}</button>
-        {#if freieTische.length}
-          <label class="leise klein" for="tisch-wechsel">{T.tische.wechseln}</label>
-          <select id="tisch-wechsel" aria-label={T.tische.wechselnLabel(a.nr)} onchange={(e) => { const nr = Number(e.currentTarget.value); const sp = s, bisher = a.nr; if (nr) { schliessen(); void wechseln(sp, bisher, nr); } }}>
-            <option value="">{T.tische.wechselnAuf}</option>
-            {#each freieTische as nr (nr)}<option value={nr}>{T.tische.tisch(nr)}</option>{/each}
-          </select>
-        {/if}
-        {#if tonBereit && geraet.ansage}<button class="zweit" onclick={() => wiederholen(s)}>🔊 {T.tische.wiederholen}</button>{/if}
-        <button class="gefahr" onclick={() => { const sp = s; schliessen(); void zurueck(sp); }}>{T.tische.zurueck}</button>
-      {:else}
-        {#if a.zustand === 'frei' && naechste.length}
-          {@const n = naechste[0]!.spiel}
-          <button onclick={() => { const sp = n, nr = a.nr; schliessen(); vorbereiten(sp, nr); }} data-testid="tisch-belegen">{T.tische.naechstesAufrufen(`${name(z, n.a)} – ${name(z, n.b)}`)}</button>
-        {/if}
-        {#if a.zuletzt}
-          {@const l = a.zuletzt}
-          <button class="zweit" onclick={() => { const sp = l; schliessen(); oeffnen(sp); }}>{T.tische.letztesAnsehen}</button>
-        {/if}
-        {#if leitung}
-          <button class="zweit" onclick={() => { const nr = a.nr, sperre = a.zustand !== 'gesperrt'; schliessen(); void sperren(nr, sperre); }} title={T.tische.sperrenHilfe}>{a.zustand === 'gesperrt' ? T.tische.freigeben : T.tische.sperren}</button>
-        {/if}
-        {#if a.zustand !== 'frei' ? !leitung : !naechste.length && !a.zuletzt && !leitung}<p class="leise">{T.tische.keineFunktion}</p>{/if}
-      {/if}
-    </div>
-  </dialog>
-{/if}
-
+</div>
+<div class="links">
+<div class="o3">
 {#if aufruf}
   <form class="karte aufruf" onsubmit={aufrufen} data-testid="aufruf">
     <h2>{T.tische.aufrufTitel}</h2>
@@ -446,12 +384,40 @@
     {/if}
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
     <div class="reihe" style="margin-top:12px">
-      <button type="submit" disabled={!aufruf.tisch} data-testid="aufrufen">{T.tische.aufrufen}</button>
-      <button type="button" class="zweit" onclick={() => (aufruf = null)}>{T.app.abbrechen}</button>
+      <button class="ok" type="submit" disabled={!aufruf.tisch} data-testid="aufrufen">{T.tische.aufrufen}</button>
+      <button type="button" class="zweit neutral" onclick={() => (aufruf = null)}>{T.app.abbrechen}</button>
     </div>
   </form>
 {/if}
-
+</div>
+<div class="o5">
+{#if planen}
+  <form class="karte aufruf" onsubmit={planSpeichern} data-testid="planen-form">
+    <h2>{T.tische.planenTitel}</h2>
+    <p><strong>{name(z, planen.spiel.a)} – {name(z, planen.spiel.b)}</strong><br /><span class="leise">{ort(planen.spiel)}</span></p>
+    <p class="leise">{T.tische.planenText}</p>
+    <div class="raster">
+      <div>
+        <label for="pt">{T.tische.planenTisch}</label>
+        <select id="pt" bind:value={planen.tisch}>
+          <option value="">{T.tische.planenTischEgal}</option>
+          {#each liste.filter((t) => !t.gesperrt) as t (t.nr)}<option value={String(t.nr)}>{T.tische.tisch(t.nr)}</option>{/each}
+        </select>
+      </div>
+      <div>
+        <label for="pz">{T.tische.planenZeit}</label>
+        <input id="pz" type="time" bind:value={planen.zeit} />
+      </div>
+    </div>
+    <div class="reihe" style="margin-top:12px">
+      <button class="ok" type="submit" data-testid="planen-speichern">{T.tische.planenSpeichern}</button>
+      {#if planen.spiel.plan}<button type="button" class="zweit" onclick={planAufheben}>{T.tische.planenAufheben}</button>{/if}
+      <button type="button" class="zweit neutral" onclick={() => (planen = null)}>{T.app.abbrechen}</button>
+    </div>
+  </form>
+{/if}
+</div>
+<div class="o4">
 <section class="karte">
   <h2>{T.tische.naechste}<Hilfe text={T.tische.naechsteText} /></h2>
   {#if naechste.length === 0}
@@ -484,7 +450,7 @@
           {#if darfAufrufen}
             <div class="aktionen">
               {#if leitung}<button class="zweit klein" onclick={() => planenOeffnen(a.spiel)} data-testid="planen">{T.tische.planen}</button>{/if}
-              <button class="klein" class:zweit={!a.bereit || !frei} onclick={() => vorbereiten(a.spiel)} disabled={!frei}>{frei ? T.tische.aufrufenAn(frei) : T.tische.aufrufen}</button>
+              <button class="klein ok" class:zweit={!a.bereit || !frei} onclick={() => vorbereiten(a.spiel)} disabled={!frei}>{frei ? T.tische.aufrufenAn(frei) : T.tische.aufrufen}</button>
             </div>
           {/if}
         </li>
@@ -494,33 +460,32 @@
     {#if ablageHinweis}<p class="meldung ok" role="status">{ablageHinweis}</p>{/if}
   {/if}
 </section>
-
-{#if planen}
-  <form class="karte aufruf" onsubmit={planSpeichern} data-testid="planen-form">
-    <h2>{T.tische.planenTitel}</h2>
-    <p><strong>{name(z, planen.spiel.a)} – {name(z, planen.spiel.b)}</strong><br /><span class="leise">{ort(planen.spiel)}</span></p>
-    <p class="leise">{T.tische.planenText}</p>
-    <div class="raster">
-      <div>
-        <label for="pt">{T.tische.planenTisch}</label>
-        <select id="pt" bind:value={planen.tisch}>
-          <option value="">{T.tische.planenTischEgal}</option>
-          {#each liste.filter((t) => !t.gesperrt) as t (t.nr)}<option value={String(t.nr)}>{T.tische.tisch(t.nr)}</option>{/each}
-        </select>
-      </div>
-      <div>
-        <label for="pz">{T.tische.planenZeit}</label>
-        <input id="pz" type="time" bind:value={planen.zeit} />
-      </div>
-    </div>
-    <div class="reihe" style="margin-top:12px">
-      <button type="submit" data-testid="planen-speichern">{T.tische.planenSpeichern}</button>
-      {#if planen.spiel.plan}<button type="button" class="zweit" onclick={planAufheben}>{T.tische.planenAufheben}</button>{/if}
-      <button type="button" class="zweit" onclick={() => (planen = null)}>{T.app.abbrechen}</button>
-    </div>
-  </form>
+</div>
+</div>
+<div class="rechts">
+<div class="o1">
+{#if darfAufrufen}
+  <details class="karte geraet" data-testid="aufruf-einstellungen">
+    <summary>{T.tische.einstellungen}{#if geraet.automatisch}<span class="marke an">{T.tische.automatischAn}</span>{/if}{#if geraet.ansage && tonBereit}<span class="marke an">🔊</span>{/if}</summary>
+    <label class="haken"><input type="checkbox" checked={geraet.automatisch} onchange={(e) => geraetSetzen({ automatisch: e.currentTarget.checked })} data-testid="automatisch" /> <span>{T.tische.automatisch}<Hilfe text={T.tische.automatischHilfe} /></span></label>
+    {#if geraet.automatisch}
+      <label class="haken eingerueckt"><input type="checkbox" checked={geraet.schiriVerlierer} onchange={(e) => geraetSetzen({ schiriVerlierer: e.currentTarget.checked })} /> {T.tische.schiriVerlierer}</label>
+    {/if}
+    <label class="haken"><input type="checkbox" checked={geraet.ansage} onchange={(e) => ansageEin(e.currentTarget.checked)} data-testid="ansage" /> <span>{T.tische.ansage}<Hilfe text={T.tische.ansageHilfe} /></span></label>
+    {#if geraet.ansage && !tonBereit && !keineStimme}
+      <button class="zweit klein eingerueckt" onclick={() => ansageEin(true)}>{T.tische.tonAn}</button>
+    {/if}
+    {#if keineStimme}<p class="meldung info">{T.tische.keineStimme}</p>{/if}
+    {#if leitung}
+      <div class="label-zeile"><label for="pause">{T.tische.pause}</label><Hilfe text={T.tische.pauseHilfe} /></div>
+      <select id="pause" value={z.pause} onchange={(e) => pauseSetzen(Number(e.currentTarget.value))} data-testid="pause">
+        {#each PAUSEN.includes(z.pause) ? PAUSEN : [...PAUSEN, z.pause].sort((a, b) => a - b) as p (p)}<option value={p}>{p === 0 ? T.tische.pauseAus : T.tische.pauseMin(p)}</option>{/each}
+      </select>
+    {/if}
+  </details>
 {/if}
-
+</div>
+<div class="o6">
 <details class="karte zeitplan" data-testid="zeitplan" open>
   <summary>{T.tische.zeitplan}<Hilfe text={T.tische.zeitplanHilfe} /></summary>
   {#if plan.ende === null}
@@ -567,12 +532,78 @@
     </details>
   {/if}
 </details>
+</div>
+</div>
+</div>
+
+{#if gewaehlt}
+  {@const a = gewaehlt}
+  {@const s = a.spiel}
+  <dialog bind:this={auswahlDialog} onclose={() => (auswahl = null)} aria-labelledby="tisch-auswahl-titel" data-testid="tisch-auswahl">
+    <div class="dkopf">
+      <div>
+        <div class="leise klein">{a.ort ?? T.tische.funktionen}</div>
+        <h2 id="tisch-auswahl-titel">{T.tische.tisch(a.nr)}{#if s}: {name(z, s.a)} – {name(z, s.b)}{/if}</h2>
+        {#if s && mitSchiri && s.schiri}<div class="leise klein">{T.spiele.schiri(s.schiri.name)}</div>{/if}
+      </div>
+      <button class="zweit klein neutral" onclick={schliessen} aria-label={T.app.schliessen}>✕</button>
+    </div>
+    <div class="dknoepfe">
+      {#if s}
+        {#if !s.gestartet}
+          <button class="zweit ok" onclick={() => { const sp = s; schliessen(); void eintragen(ART.spielGestartet, { konkurrenz: sp.konkurrenz, spiel: sp.id }); }} data-testid="tisch-start">▶ {T.tische.starten}</button>
+        {:else}
+          <button class="zweit ok" onclick={() => { const sp = s; schliessen(); void eintragen(ART.spielZettelZurueck, { konkurrenz: sp.konkurrenz, spiel: sp.id }); }} data-testid="tisch-ende">■ {T.tische.spielende}</button>
+        {/if}
+        <button class="ok" onclick={() => { const sp = s; schliessen(); oeffnen(sp); }}>{T.tische.ergebnis}</button>
+        {#if freieTische.length}
+          <label class="leise klein" for="tisch-wechsel">{T.tische.wechseln}</label>
+          <select id="tisch-wechsel" aria-label={T.tische.wechselnLabel(a.nr)} onchange={(e) => { const nr = Number(e.currentTarget.value); const sp = s, bisher = a.nr; if (nr) { schliessen(); void wechseln(sp, bisher, nr); } }}>
+            <option value="">{T.tische.wechselnAuf}</option>
+            {#each freieTische as nr (nr)}<option value={nr}>{T.tische.tisch(nr)}</option>{/each}
+          </select>
+        {/if}
+        {#if tonBereit && geraet.ansage}<button class="zweit" onclick={() => wiederholen(s)}>🔊 {T.tische.wiederholen}</button>{/if}
+        <button class="gefahr" onclick={() => { const sp = s; schliessen(); void zurueck(sp); }}>{T.tische.zurueck}</button>
+      {:else}
+        {#if a.zustand === 'frei' && naechste.length}
+          {@const n = naechste[0]!.spiel}
+          <button onclick={() => { const sp = n, nr = a.nr; schliessen(); vorbereiten(sp, nr); }} data-testid="tisch-belegen">{T.tische.naechstesAufrufen(`${name(z, n.a)} – ${name(z, n.b)}`)}</button>
+        {/if}
+        {#if a.zuletzt}
+          {@const l = a.zuletzt}
+          <button class="zweit" onclick={() => { const sp = l; schliessen(); oeffnen(sp); }}>{T.tische.letztesAnsehen}</button>
+        {/if}
+        {#if leitung}
+          <button class="zweit warn" onclick={() => { const nr = a.nr, sperre = a.zustand !== 'gesperrt'; schliessen(); void sperren(nr, sperre); }} title={T.tische.sperrenHilfe}>{a.zustand === 'gesperrt' ? T.tische.freigeben : T.tische.sperren}</button>
+        {/if}
+        {#if a.zustand !== 'frei' ? !leitung : !naechste.length && !a.zuletzt && !leitung}<p class="leise">{T.tische.keineFunktion}</p>{/if}
+      {/if}
+    </div>
+  </dialog>
+{/if}
+
+
+
+
 
 {#if ziehen}
   <div class="geist" style="left:{ziehen.x}px; top:{ziehen.y}px" aria-hidden="true">{name(z, ziehen.spiel.a)} – {name(z, ziehen.spiel.b)}</div>
 {/if}
 
 <style>
+  /* Handy/Tablet: Reihenfolge wie bisher untereinander; PC: Tische oben über die ganze Breite, darunter nächste Spiele links, Gerät und Zeitplan rechts */
+  .tische-raster { display: flex; flex-direction: column; }
+  .links, .rechts { display: contents; }
+  .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; }
+  .o1:empty, .o3:empty, .o5:empty { display: none; }
+  @media (min-width: 1100px) {
+    .tische-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr); gap: 0 var(--abstand); align-items: start; }
+    .o2 { grid-column: 1 / -1; grid-row: 1; }
+    .links { grid-column: 1; grid-row: 2; }
+    .rechts { grid-column: 2; grid-row: 2; }
+    .links, .rechts { display: block; min-width: 0; }
+  }
   h2 { display: flex; align-items: center; }
   .geraet summary .marke { margin-left: 8px; }
   .marke.an { color: var(--gruen); border-color: var(--gruen); }

@@ -96,9 +96,9 @@
       </fieldset>
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
       <div class="reihe">
-        <button type="submit" data-testid="praemie-speichern">{T.praemie.speichern}</button>
+        <button class="ok" type="submit" data-testid="praemie-speichern">{T.praemie.speichern}</button>
         {#if k.einst.praemie}<button type="button" class="zweit" onclick={aus}>{T.praemie.aus}</button>{/if}
-        <button type="button" class="zweit" onclick={() => (bearbeiten = false)}>{T.app.abbrechen}</button>
+        <button type="button" class="zweit neutral" onclick={() => (bearbeiten = false)}>{T.app.abbrechen}</button>
       </div>
     </form>
   {/if}
@@ -116,7 +116,7 @@
             {#if e.ausgezahlt >= e.betrag}
               <span class="marke">✓ {euro(e.ausgezahlt)} {T.praemie.ausgezahlt}</span>
             {:else}
-              <button class="klein" onclick={() => auszahlen(e.teilnehmer, e.platz, e.betrag - e.ausgezahlt)} data-testid="praemie-auszahlen">{T.praemie.auszahlen(euro(e.betrag - e.ausgezahlt))}</button>
+              <button class="klein ok" onclick={() => auszahlen(e.teilnehmer, e.platz, e.betrag - e.ausgezahlt)} data-testid="praemie-auszahlen">{T.praemie.auszahlen(euro(e.betrag - e.ausgezahlt))}</button>
             {/if}
           </li>
         {/each}
@@ -126,7 +126,7 @@
     {#if meineAuszahlungen.length}
       <div class="reihe">
         <a class="knopf zweit klein" href={linkZu(`druck/${turnierId}/praemien`)}>{T.praemie.belege}</a>
-        {#if leitung}{#each meineAuszahlungen as a (a.id)}<button class="zweit klein" onclick={() => stornieren(a.id)} aria-label="{T.praemie.stornieren} {nameLang(z, a.teilnehmer, k)}">{T.praemie.stornieren}: {nameLang(z, a.teilnehmer, k)}</button>{/each}{/if}
+        {#if leitung}{#each meineAuszahlungen as a (a.id)}<button class="klein gefahr" onclick={() => stornieren(a.id)} aria-label="{T.praemie.stornieren} {nameLang(z, a.teilnehmer, k)}">{T.praemie.stornieren}: {nameLang(z, a.teilnehmer, k)}</button>{/each}{/if}
       </div>
     {/if}
   {/if}

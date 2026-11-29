@@ -15,6 +15,37 @@
   --radius: 12px;
   --abstand: 16px;
   --schatten: 0 1px 2px rgb(0 0 0 / 6%), 0 2px 8px rgb(0 0 0 / 5%);
+  /* Knopffarben (ab 0.20): Fläche + Schrift, Kontrast ≥ 4,5:1 (geprüft in farben.test.ts) */
+  --k-primaer: #1f5aa6;
+  --k-primaer-text: #ffffff;
+  --k-ok: #17733f;
+  --k-ok-text: #ffffff;
+  --k-warn: #f5b341;
+  --k-warn-text: #2a1a00;
+  --k-gefahr: #b3261e;
+  --k-gefahr-text: #ffffff;
+  /* Schriftfarben für umrandete Knöpfe auf Fläche und Grund */
+  --t-ok: #17733f;
+  --t-warn: #8a4600;
+  --t-gefahr: #b3261e;
+  --t-neutral: #3b4654;
+  /* Bereichsfarben der Reiter (Navigation): Fläche mit --auf-bereich als Schrift */
+  --auf-bereich: #ffffff;
+  --b-leitstand: #3b3fb5;
+  --b-meine: #1f5aa6;
+  --b-spiele: #1f5aa6;
+  --b-tische: #17733f;
+  --b-tabellen: #6a3db0;
+  --b-teilnehmer: #0e6b75;
+  --b-kasse: #8a5300;
+  --b-konkurrenzen: #a8326e;
+  --b-zugaenge: #6b4e2e;
+  --b-drucken: #475569;
+  --b-pool: #56651a;
+  --b-einstellungen: #374151;
+  --b-live: #3b3fb5;
+  /* Kopfzeile: in beiden Modi dunkles Blau mit weißer Schrift */
+  --kopf: #163f75;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 17px;
@@ -35,6 +66,32 @@
     --rot: #ef6b5b;
     --orange-text: #f5a35c;
     --schatten: none;
+    --k-primaer: #7fb2f0;
+    --k-primaer-text: #0b1626;
+    --k-ok: #5fcf8f;
+    --k-ok-text: #06200f;
+    --k-warn: #f5b341;
+    --k-warn-text: #2a1a00;
+    --k-gefahr: #f28b80;
+    --k-gefahr-text: #2a0705;
+    --t-ok: #5fcf8f;
+    --t-warn: #f5b341;
+    --t-gefahr: #f28b80;
+    --t-neutral: #c3ccd8;
+    --auf-bereich: #0d1218;
+    --b-leitstand: #a9adff;
+    --b-meine: #7fb2f0;
+    --b-spiele: #7fb2f0;
+    --b-tische: #5fcf8f;
+    --b-tabellen: #c3a2f5;
+    --b-teilnehmer: #5cc6d0;
+    --b-kasse: #f0b45a;
+    --b-konkurrenzen: #f08cc0;
+    --b-zugaenge: #d9b089;
+    --b-drucken: #aebbcc;
+    --b-pool: #bccf6e;
+    --b-einstellungen: #c3ccd8;
+    --b-live: #a9adff;
   }
 }
 
@@ -51,6 +108,15 @@ a { color: var(--blau); }
 
 .inhalt { max-width: 44rem; margin: 0 auto; padding: var(--abstand); padding-bottom: 48px; }
 /* Leitstand (ab 0.19): volle Breite am PC */
+/* Tablet: Turnierseiten nutzen die ganze Breite (Reiterleiste in zwei Zeilen) */
+@media (min-width: 700px) {
+  .inhalt.turnierseite { max-width: none; }
+}
+@media (min-width: 1100px) {
+  .inhalt { padding: 20px 24px 56px; }
+  .inhalt.weit { max-width: 76rem; }
+  .inhalt.turnierseite { max-width: 104rem; }
+}
 .inhalt.breit { max-width: 120rem; }
 
 .karte {
@@ -92,17 +158,33 @@ button, .knopf {
   padding: 10px 18px;
   border-radius: 10px;
   border: 1px solid transparent;
-  background: var(--blau);
-  color: #fff;
+  background: var(--k-primaer);
+  color: var(--k-primaer-text);
   cursor: pointer;
   text-decoration: none;
   touch-action: manipulation;
 }
-button:hover, .knopf:hover { background: var(--blau-dunkel); }
+/* Abdunkeln beim Darüberfahren ohne eigene Farbe je Art (im Dunkelmodus aufhellen) */
+button:hover:not(:disabled), .knopf:hover { box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 12%); }
+@media (prefers-color-scheme: dark) {
+  button:hover:not(:disabled), .knopf:hover { box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 14%); }
+}
 button:disabled { opacity: 0.55; cursor: not-allowed; }
-button.zweit, .knopf.zweit { background: transparent; color: var(--blau); border-color: var(--linie); }
-button.zweit:hover, .knopf.zweit:hover { background: var(--grund); }
-button.gefahr { background: transparent; color: var(--rot); border-color: var(--linie); }
+/* Farbige Knöpfe nach Bedeutung (ab 0.20):
+   blau = weiter/öffnen, grün = speichern/anlegen/bestätigen, gelb = Pause/zurücknehmen, rot = löschen/entfernen */
+button.ok, .knopf.ok { background: var(--k-ok); color: var(--k-ok-text); }
+button.warn, .knopf.warn { background: var(--k-warn); color: var(--k-warn-text); }
+button.gefahr.voll, .knopf.gefahr.voll { background: var(--k-gefahr); color: var(--k-gefahr-text); border-color: transparent; }
+/* Umrandete Zweitknöpfe: leicht getönt, damit sie als Knopf erkennbar bleiben */
+button.zweit, .knopf.zweit {
+  background: color-mix(in srgb, var(--blau) 7%, var(--flaeche));
+  color: var(--blau);
+  border-color: color-mix(in srgb, var(--blau) 40%, var(--linie));
+}
+button.zweit.ok, .knopf.zweit.ok { background: color-mix(in srgb, var(--t-ok) 9%, var(--flaeche)); color: var(--t-ok); border-color: color-mix(in srgb, var(--t-ok) 50%, var(--linie)); }
+button.zweit.warn, .knopf.zweit.warn { background: color-mix(in srgb, var(--k-warn) 16%, var(--flaeche)); color: var(--t-warn); border-color: color-mix(in srgb, var(--k-warn) 70%, var(--linie)); }
+button.zweit.neutral, .knopf.zweit.neutral { background: var(--flaeche); color: var(--t-neutral); border-color: var(--linie); }
+button.gefahr, .knopf.gefahr { background: color-mix(in srgb, var(--t-gefahr) 7%, var(--flaeche)); color: var(--t-gefahr); border-color: color-mix(in srgb, var(--t-gefahr) 45%, var(--linie)); }
 button.breit, .knopf.breit { width: 100%; }
 button.klein, .knopf.klein { min-height: 44px; padding: 6px 12px; font-size: 0.92rem; }
 
@@ -193,3 +275,39 @@ textarea { min-height: 120px; line-height: 1.4; }
 /* Häkchen mit Text (ab 0.17 global; Seiten dürfen eigene Abstände setzen) */
 label.haken { display: flex; gap: 10px; align-items: center; font-weight: 400; min-height: 44px; }
 label.haken input[type='checkbox'] { width: 22px; height: 22px; min-height: 0; flex: none; }
+
+/* Auswahl-Chips (ab 0.20 einheitlich) */
+.chip { min-height: 44px; padding: 6px 14px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); font-weight: 600; }
+.chip.aktiv, .chip[aria-checked='true'] { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); }
+
+/* Bereichsfarbe als Merkmal: data-bereich setzt --bereich (Reiter, Überschriften, Rahmen) */
+[data-bereich='leitstand'] { --bereich: var(--b-leitstand); }
+[data-bereich='meine'] { --bereich: var(--b-meine); }
+[data-bereich='spiele'] { --bereich: var(--b-spiele); }
+[data-bereich='tische'] { --bereich: var(--b-tische); }
+[data-bereich='tabellen'] { --bereich: var(--b-tabellen); }
+[data-bereich='teilnehmer'] { --bereich: var(--b-teilnehmer); }
+[data-bereich='kasse'] { --bereich: var(--b-kasse); }
+[data-bereich='konkurrenzen'] { --bereich: var(--b-konkurrenzen); }
+[data-bereich='zugaenge'] { --bereich: var(--b-zugaenge); }
+[data-bereich='drucken'] { --bereich: var(--b-drucken); }
+[data-bereich='pool'] { --bereich: var(--b-pool); }
+[data-bereich='einstellungen'] { --bereich: var(--b-einstellungen); }
+[data-bereich='live'] { --bereich: var(--b-live); }
+
+/* PC und Laptop (ab 1100 px): Karten nebeneinander statt untereinander */
+@media (min-width: 1100px) {
+  .raster-pc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--spalte, 24rem)), 1fr)); gap: 0 var(--abstand); align-items: start; }
+  .spalten-pc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--abstand); align-items: start; }
+  .spalten-pc.links-breit { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .spalten-pc > .spalte { min-width: 0; }
+  .nur-handy { display: none !important; }
+  /* Karten-Kacheln für Übersichtsseiten (Sparte, Konto, Hilfe …) und Listen in Spalten */
+  .kacheln-pc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: 0 var(--abstand); align-items: start; }
+  .kacheln-pc > .voll { grid-column: 1 / -1; }
+  ul.liste.liste-pc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 28px; }
+  ul.liste.liste-pc > li, ul.liste.liste-pc > li:first-child { border-top: 1px solid var(--linie); padding: 12px 0; }
+}
+@media (max-width: 1099.98px) {
+  .nur-pc { display: none !important; }
+}

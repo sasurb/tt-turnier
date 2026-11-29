@@ -43,5 +43,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    // farben.test.ts liest app.css als Text (Kontrastprüfung)
+    css: { include: [/app\.css/] },
   },
 });

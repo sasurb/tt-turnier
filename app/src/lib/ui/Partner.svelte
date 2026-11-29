@@ -48,8 +48,8 @@
       </div>
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
       <div class="reihe">
-        <button onclick={() => antworten('ja')} disabled={laeuft || !volljaehrig}>{T.partner.ja}</button>
-        <button class="zweit" onclick={() => antworten('nein')} disabled={laeuft}>{T.partner.nein}</button>
+        <button class="ok" onclick={() => antworten('ja')} disabled={laeuft || !volljaehrig}>{T.partner.ja}</button>
+        <button class="gefahr" onclick={() => antworten('nein')} disabled={laeuft}>{T.partner.nein}</button>
       </div>
     {/if}
     <p class="leise">{T.partner.datenschutz} <a href={linkZu('datenschutz')}>{T.fuss.datenschutz}</a></p>

@@ -290,6 +290,7 @@
 
 <details class="karte einstellungen" id="einstellungen" open>
   <summary>{T.einstellungen.titel}</summary>
+  <div class="abschnitte">
 
   <section>
     <h3>{T.einstellungen.kopfTitel}</h3>
@@ -300,7 +301,7 @@
       <div class="label-zeile"><label for="te-ende">{T.turnierDatum.ende}</label><Hilfe text={T.turnierDatum.endeHilfe} /></div>
       <input id="te-ende" type="date" min={tDatum} bind:value={tEnde} />
       {#if !tEnde}<small class="leise">{T.turnierDatum.offen}</small>{/if}
-      <button type="submit" class="zweit" disabled={tName.trim().length < 2}>{T.app.speichern}</button>
+      <button type="submit" class="zweit ok" disabled={tName.trim().length < 2}>{T.app.speichern}</button>
     </form>
     {@render hinweis('kopf')}
   </section>
@@ -315,7 +316,7 @@
     <label class="haken"><input type="checkbox" checked={z.veroeffentlichung.tabellen} onchange={(e) => veroeffentlichung(e.currentTarget.checked, z.veroeffentlichung.ko)} /> {T.einstellungen.veroeffTabellen}</label>
     <label class="haken"><input type="checkbox" checked={z.veroeffentlichung.ko} onchange={(e) => veroeffentlichung(z.veroeffentlichung.tabellen, e.currentTarget.checked)} /> {T.einstellungen.veroeffKo}</label>
     {#if !z.veroeffentlichung.tabellen || !z.veroeffentlichung.ko || abweichend.length}
-      <button class="zweit" style="margin-top:8px" onclick={allesVeroeffentlichen} data-testid="alles-veroeffentlichen">{T.einstellungen.veroeffentlichen}</button>
+      <button class="zweit ok" style="margin-top:8px" onclick={allesVeroeffentlichen} data-testid="alles-veroeffentlichen">{T.einstellungen.veroeffentlichen}</button>
     {/if}
     {@render hinweis('veroeff')}
   </section>
@@ -397,7 +398,7 @@
           <p class="leise">{T.einstellungen.ohneKontakt}</p>
           <p class="leise">{T.einstellungen.letzte}: {zeit(einst.letzteSicherung)}</p>
           <div class="reihe">
-            <button type="submit">{T.app.speichern}</button>
+            <button class="ok" type="submit">{T.app.speichern}</button>
             <button type="button" class="zweit" onclick={jetztSichern}>{T.einstellungen.jetzt}</button>
           </div>
         </form>
@@ -409,7 +410,7 @@
   <section>
     <h3>{T.kasseEinst.titel}<Hilfe text={T.kasseEinst.hilfe} /></h3>
     <form onsubmit={kasseSpeichern} class="kasse-form" data-testid="kasse-einstellungen">
-      {#if kontoDa}<button type="button" class="zweit klein" onclick={kasseAusKonto}>{T.kasseEinst.ausKonto}</button>{/if}
+      {#if kontoDa}<button type="button" class="zweit klein ok" onclick={kasseAusKonto}>{T.kasseEinst.ausKonto}</button>{/if}
       <label>{T.kasseEinst.aussteller} <span class="leise">{T.kasseEinst.pflichtQuittung}</span><input bind:value={kasse.aussteller} maxlength="160" autocomplete="organization" /></label>
       <label>{T.kasseEinst.anschrift} <span class="leise">{T.kasseEinst.pflichtQuittung}</span><textarea bind:value={kasse.anschrift} maxlength="300" rows="2"></textarea></label>
       <label>{T.kasseEinst.ust}
@@ -427,7 +428,7 @@
       <p class="leise" data-testid="iban-hinweis">{T.kasseEinst.ibanHinweis}</p>
       <label>{T.kasseEinst.bic}<input bind:value={kasse.bic} maxlength="11" autocapitalize="characters" autocomplete="off" spellcheck="false" /></label>
       {#if kontoDa && (!app.server.art || app.server.art !== 'bereit' || !app.server.info.sparten || aktiveSparte()?.rolle === 'spartenleitung')}<label class="haken"><input type="checkbox" bind:checked={alsVorgabe} /> {T.kasseEinst.alsVorgabe}</label>{/if}
-      <button type="submit">{T.app.speichern}</button>
+      <button class="ok" type="submit">{T.app.speichern}</button>
     </form>
     {@render hinweis('kasse')}
   </section>
@@ -454,12 +455,12 @@
     {#if konflikte.length}
       <p class="meldung info">{T.einstellungen.strittigAbschluss}: {konflikte.join(', ')}</p>
     {/if}
-    <button class="zweit" onclick={abschliessen} disabled={!abgeschlossen && konflikte.length > 0}>{abgeschlossen ? T.einstellungen.wiedereroeffnen : T.einstellungen.abschliessen}</button>
+    <button class="zweit warn" onclick={abschliessen} disabled={!abgeschlossen && konflikte.length > 0}>{abgeschlossen ? T.einstellungen.wiedereroeffnen : T.einstellungen.abschliessen}</button>
   </section>
   {#if lokal && app.sitzung && app.server.art === 'bereit' && !app.server.info.zentrale}
     <section data-testid="in-sparte">
       <h3>{T.schnell.uebernehmen}<Hilfe text={T.schnell.uebernehmenHilfe} /></h3>
-      <button class="zweit" disabled={hochladen} onclick={inSparte} data-testid="in-sparte-knopf">{T.schnell.uebernehmen}</button>
+      <button class="zweit ok" disabled={hochladen} onclick={inSparte} data-testid="in-sparte-knopf">{T.schnell.uebernehmen}</button>
     </section>
   {/if}
   {#if abgeschlossen && !lokal && token && app.server.art === 'bereit' && app.server.info.nachrichten && !app.server.info.zentrale}
@@ -475,19 +476,20 @@
           <label for="lpw">{T.einstellungen.loeschenPasswort}</label>
           <PasswortFeld id="lpw" bind:wert={loeschPw} />
         {/if}
-        <button type="submit" class="gefahr" style="margin-top:8px" disabled={onlineLoeschbar && !loeschPw} data-testid="turnier-loeschen">{T.einstellungen.loeschenKnopf}</button>
+        <button type="submit" class="gefahr voll" style="margin-top:8px" disabled={onlineLoeschbar && !loeschPw} data-testid="turnier-loeschen">{T.einstellungen.loeschenKnopf}</button>
       </form>
       {@render hinweis('loeschen')}
     </section>
   {/if}
 
-  <section>
+  <section class="voll">
     <details class="protokoll">
       <summary>{T.einstellungen.protokollTitel} <span class="leise">({anzahl})</span></summary>
       <p class="leise">{T.einstellungen.protokollText}</p>
       {@render protokoll()}
     </details>
   </section>
+  </div>
 </details>
 
 <style>
@@ -498,6 +500,12 @@
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 8px 0; }
   .haken input { width: 22px; height: 22px; min-height: 0; flex: none; }
   .protokoll summary { font-size: 1.05rem; font-weight: 700; }
+  /* PC: Abschnitte als Kacheln in zwei Spalten, Protokoll über die ganze Breite (ab 0.20) */
+  @media (min-width: 1100px) {
+    .abschnitte { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--abstand); align-items: start; }
+    .einstellungen .abschnitte > section, .einstellungen .abschnitte > section:first-of-type { margin: 0; padding: 14px 16px; border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); min-width: 0; }
+    .abschnitte > .voll { grid-column: 1 / -1; }
+  }
   .kasse-form, .kopf-form { display: flex; flex-direction: column; gap: 8px; }
   .kasse-form textarea { width: 100%; }
 </style>

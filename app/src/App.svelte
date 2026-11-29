@@ -40,6 +40,9 @@
   import SchnellesSpiel from './lib/ui/SchnellesSpiel.svelte';
   import { turnierIdNorm } from './lib/code';
 
+  /** Seiten mit Listen und Übersichten: am PC breiter (ab 0.20); Formulare bleiben schmal und gut lesbar */
+  const WEITE_SEITEN = new Set(['', 'turniere', 'pool', 'sparte', 'ausschuss', 'verwaltung', 'konto', 'hilfe', 'zentrale']);
+
   /** Turnierkennungen aus Links ohne Groß/klein (ab 0.17) */
   const tid = $derived(route.param ? turnierIdNorm(route.param) : null);
 
@@ -59,7 +62,7 @@
 {:else}
 <Kopf />
 
-<main class="inhalt" class:breit={route.seite === 't' && route.rest[0] === 'leitstand'}>
+<main class="inhalt" class:breit={route.seite === 't' && route.rest[0] === 'leitstand'} class:turnierseite={route.seite === 't' || route.seite === 'c'} class:weit={WEITE_SEITEN.has(route.seite)}>
   <BedingungenDialog />
   {#if app.server.art === 'bereit' && app.server.offline}
     <div class="meldung info" role="status" data-testid="offline">{T.app.offline}</div>

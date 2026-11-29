@@ -64,8 +64,8 @@
     {#if k.checkinFertig}
       <button class="zweit klein" onclick={oeffnen}>{T.checkin.oeffnen}</button>
     {:else}
-      {#if st.fehlend.length}<button class="zweit" onclick={alleDa} data-testid="checkin-alle">{T.checkin.alleDa}</button>{/if}
-      <button onclick={abschliessen} data-testid="checkin-abschliessen">{T.checkin.abschliessen}</button>
+      {#if st.fehlend.length}<button class="zweit ok" onclick={alleDa} data-testid="checkin-alle">{T.checkin.alleDa}</button>{/if}
+      <button class="ok" onclick={abschliessen} data-testid="checkin-abschliessen">{T.checkin.abschliessen}</button>
     {/if}
   </div>
 </div>

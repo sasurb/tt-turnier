@@ -62,7 +62,7 @@
     {#if daten.konten.length}
       <ul class="liste">
         {#each daten.konten as k (k.konto)}
-          <li><span>{k.name}</span><button class="zweit klein" onclick={() => entfernen(k.konto, k.name)}>{T.app.entfernen}</button></li>
+          <li><span>{k.name}</span><button class="klein gefahr" onclick={() => entfernen(k.konto, k.name)}>{T.app.entfernen}</button></li>
         {/each}
       </ul>
     {/if}
@@ -74,7 +74,7 @@
       <div class="reihe">
         <input class="wachsen" bind:value={name} placeholder={T.sparte.einladungName} aria-label={T.sparte.einladungName} minlength="2" maxlength="120" required autocomplete="off" />
         <input class="wachsen" type="email" bind:value={email} placeholder={T.sparte.einladungEmail} aria-label={T.sparte.einladungEmail} required autocomplete="off" inputmode="email" autocapitalize="off" />
-        <button type="submit" class="zweit">{T.kontoZugang.einladen}</button>
+        <button type="submit" class="zweit ok">{T.kontoZugang.einladen}</button>
       </div>
     </form>
     {/if}

@@ -243,7 +243,7 @@
       <p class="leise">{T.sparte.deineRolle(T.sparte.rolle[kurz.rolle] ?? '', kurz.anlegen && kurz.rolle !== 'spartenleitung')} <Hilfe text={T.sparte.rolleHilfe} /></p>
       {#if !leitung}
         <p class="leise">{T.sparte.keineLeitung}</p>
-        <button class="zweit" onclick={() => entfernen(sitzung.konto.id, sitzung.konto.name, true)}>{T.sparte.austreten}</button>
+        <button class="gefahr" onclick={() => entfernen(sitzung.konto.id, sitzung.konto.name, true)}>{T.sparte.austreten}</button>
       {/if}
     </section>
   {/if}
@@ -252,8 +252,9 @@
   {#if meldung}<div class="meldung ok" role="status">{meldung}</div>{/if}
 
   {#if daten && leitung}
+  <div class="kacheln-pc">
     {#if !daten.sparte.avv}
-      <div class="meldung info">{T.sparte.avvFehlt} <button class="klein" onclick={avvZustimmen}>{T.sparte.avvZustimmen}</button></div>
+      <div class="meldung info voll">{T.sparte.avvFehlt} <button class="klein" onclick={avvZustimmen}>{T.sparte.avvZustimmen}</button></div>
     {/if}
 
     <details class="karte">
@@ -264,7 +265,7 @@
         <label for="sn">{T.sparte.sparteName}</label>
         <input id="sn" bind:value={sparteWert} minlength="2" maxlength="120" required />
         {#if daten.sparte.avv}<p class="leise">{T.sparte.avv(datum(daten.sparte.avv))}</p>{/if}
-        <button type="submit" style="margin-top:12px">{T.app.speichern}</button>
+        <button class="ok" type="submit" style="margin-top:12px">{T.app.speichern}</button>
       </form>
     </details>
 
@@ -291,7 +292,7 @@
               {:else}
                 <button class="zweit klein" onclick={() => rolleSetzen(m.konto, 'turnierleitung')}>{T.sparte.zurTurnierleitung}</button>
               {/if}
-              <button class="zweit klein" onclick={() => entfernen(m.konto, m.name, m.ich)}>{m.ich ? T.sparte.austreten : T.sparte.entfernen}</button>
+              <button class="klein gefahr" onclick={() => entfernen(m.konto, m.name, m.ich)}>{m.ich ? T.sparte.austreten : T.sparte.entfernen}</button>
             </div>
           </li>
         {/each}
@@ -303,7 +304,7 @@
           {#each daten.einladungen as e (e.id)}
             <li>
               <div><strong>{e.name}</strong> <span class="leise umbruch">{e.email}</span><br /><span class="leise">{e.art === 'turnier' ? `${T.sparte.rolle.turnierleitung} (${e.ziel})` : T.sparte.rolle[e.rolle]} · {T.sparte.bis(datum(e.ablauf))}</span></div>
-              <button class="zweit klein" onclick={() => zurueckziehen(e)}>{T.sparte.zurueckziehen}</button>
+              <button class="klein gefahr" onclick={() => zurueckziehen(e)}>{T.sparte.zurueckziehen}</button>
             </li>
           {/each}
         </ul>
@@ -325,7 +326,7 @@
           {#if einRolle === 'turnierleitung'}
             <label class="haken"><input type="checkbox" bind:checked={einAnlegen} /> {T.sparte.anlegenRecht}</label>
           {/if}
-          <button type="submit" style="margin-top:12px">{T.sparte.einladungSenden}</button>
+          <button class="ok" type="submit" style="margin-top:12px">{T.sparte.einladungSenden}</button>
         </form>
         {#if link}
           <p class="leise">{T.sparte.einladungLink}</p>
@@ -346,7 +347,7 @@
       {/if}
       <form class="reihe" onsubmit={ausschussAnlegen}>
         <input class="wachsen" bind:value={ausName} placeholder={T.sparte.ausschussName} aria-label={T.sparte.ausschussName} minlength="2" maxlength="120" required />
-        <button type="submit" class="zweit">{T.sparte.ausschussAnlegen}</button>
+        <button type="submit" class="zweit ok">{T.sparte.ausschussAnlegen}</button>
       </form>
     </section>
 
@@ -363,7 +364,7 @@
             <li>
               <div><strong>{v.name}</strong>{#if v.datum} <span class="leise">{datum(v.datum)}</span>{/if}
                 {#if v.ausschuss}<br /><span class="leise">{daten.ausschuesse.find((a) => a.id === v.ausschuss)?.name ?? ''}</span>{/if}</div>
-              <button class="zweit klein" aria-label="{v.name}: {T.app.entfernen}" onclick={() => veranstaltungLoeschen(v.id)}>✕</button>
+              <button class="klein gefahr" aria-label="{v.name}: {T.app.entfernen}" onclick={() => veranstaltungLoeschen(v.id)}>✕</button>
             </li>
           {/each}
         </ul>
@@ -380,7 +381,7 @@
           <option value="">{T.sparte.kein}</option>
           {#each daten.ausschuesse as a (a.id)}<option value={String(a.id)}>{a.name}</option>{/each}
         </select>
-        <button type="submit" class="zweit" style="margin-top:12px">{T.sparte.veranstaltungAnlegen}</button>
+        <button type="submit" class="zweit ok" style="margin-top:12px">{T.sparte.veranstaltungAnlegen}</button>
       </form>
     </details>
 
@@ -403,9 +404,10 @@
       <form onsubmit={sparteLoeschen}>
         <label for="sl">{T.sparte.loeschenPasswort}</label>
         <PasswortFeld id="sl" bind:wert={loeschPw} />
-        <button type="submit" class="gefahr" style="margin-top:12px">{T.sparte.loeschenKnopf}</button>
+        <button type="submit" class="gefahr voll" style="margin-top:12px">{T.sparte.loeschenKnopf}</button>
       </form>
     </details>
+  </div>
   {/if}
 {/if}
 

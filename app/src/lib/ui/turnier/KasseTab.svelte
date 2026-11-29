@@ -136,9 +136,14 @@
   function zeit(iso: string) {
     return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   }
+  /** PC: rechte Spalte nur, wenn sie etwas zeigt */
+  const mitNeben = $derived(
+    (z.checkinPflicht && offeneKonkurrenzen.length > 0) || (mitStartgeld && (leitung || z.konkurrenzReihe.some((id) => z.konkurrenzen[id]!.einst.praemie))) || mannschaften.length > 0,
+  );
 </script>
 
-<section class="karte">
+<div class="kasse-raster" class:ohneNeben={!mitNeben}>
+<section class="karte uebersicht">
   <h2>{T.kasse.titel}<Hilfe text={T.kasse.hilfe} /></h2>
   <p class="leise" data-testid="kasse-checkin">{T.kasse.summeText(summe.da, summe.gemeldet)}</p>
   {#if mitStartgeld}
@@ -153,7 +158,7 @@
   <div class="reihe">
     <a class="knopf zweit" href={linkZu(`druck/${turnierId}/kasse`)}>{T.kasse.kassenliste}</a>
     {#if leitung}
-      <button class="zweit" onclick={streichen} data-testid="kasse-streichen">{T.kasse.streichen}</button>
+      <button class="gefahr" onclick={streichen} data-testid="kasse-streichen">{T.kasse.streichen}</button>
       <Hilfe text={T.kasse.streichenHilfe} />
     {/if}
   </div>
@@ -163,6 +168,7 @@
   {/if}
 </section>
 
+<div class="neben">
 {#if z.checkinPflicht && offeneKonkurrenzen.length}
   <section class="karte" data-testid="checkin-konkurrenzen">
     <h2>{T.checkin.konkurrenzen}</h2>
@@ -193,7 +199,7 @@
         <li class="reihe">
           <span class="wachsen"><strong>{m.name}</strong> <span class="leise">· {k.einst.name}</span><br /><span class="leise" class:warn={a.da < a.min}>{T.checkin.mannschaftStand(a.da, m.spieler.length)}{a.da < a.min ? ` – ${T.mannschaft.unterbesetzt(a.da, a.min)}` : ''}</span></span>
           {#if a.da < m.spieler.length || offen > 0}
-            <button class="zweit klein" onclick={() => mannschaftDa(m.spieler, m.name)} data-testid="mannschaft-da">{T.checkin.mannschaftDa(mitStartgeld && offen > 0 ? euro(offen) : '')}</button>
+            <button class="zweit klein ok" onclick={() => mannschaftDa(m.spieler, m.name)} data-testid="mannschaft-da">{T.checkin.mannschaftDa(mitStartgeld && offen > 0 ? euro(offen) : '')}</button>
           {:else}
             <span class="marke">✓ {T.kasse.da}</span>
           {/if}
@@ -203,9 +209,14 @@
   </section>
 {/if}
 
+</div>
+
+<div class="hinweise">
 {#if hinweis}<div class="meldung ok" role="status">{hinweis}</div>{/if}
 {#if fehler && !offen}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
+</div>
 
+<div class="haupt">
 {#if !z.spielerReihe.length}
   <p class="leise">{T.kasse.keineSpieler}</p>
 {:else}
@@ -252,7 +263,7 @@
             </div>
             {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
             <div class="reihe">
-              <button onclick={() => buchen(x)} data-testid="kasse-buchen">{T.kasse.buchen}</button>
+              <button class="ok" onclick={() => buchen(x)} data-testid="kasse-buchen">{T.kasse.buchen}</button>
               {#if z.kasse?.iban}<button class="zweit" onclick={() => (giro = giro ? null : giroFuer(x))}>{T.kasse.giroCode}</button>{/if}
             </div>
             {#if giro}
@@ -276,6 +287,8 @@
     {/each}
   </ul>
 {/if}
+</div>
+</div>
 
 <style>
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; min-height: 44px; margin: 0; }
@@ -290,14 +303,26 @@
   .rot { color: var(--rot, #b00020); font-weight: 700; }
   .werkzeug { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { min-height: 44px; border-radius: 999px; padding: 0 14px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); }
-  .chip.aktiv { background: var(--blau); color: #fff; border-color: var(--blau); }
+  .chip { border-radius: 999px; padding: 0 14px; }
   .zeile .oben { display: flex; gap: 10px; align-items: center; }
   .name { min-width: 0; overflow-wrap: anywhere; }
   .checkin { flex: none; min-width: 6.5rem; min-height: 48px; font-weight: 700; background: var(--flaeche); color: var(--text); border: 2px solid var(--linie); }
-  .checkin.an { background: var(--gruen); color: #fff; border-color: var(--gruen); }
+  .checkin.an { background: var(--k-ok); color: var(--k-ok-text); border-color: var(--k-ok); }
   .kassieren { margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--grund); display: flex; flex-direction: column; gap: 8px; }
   .buchungen { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
   .buchungen li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .buchungen li.storniert .wachsen { text-decoration: line-through; color: var(--leise); }
+  /* PC: Check-in-Liste links groß, Check-in je Konkurrenz, Prämien und Mannschaften rechts (ab 0.20) */
+  @media (min-width: 1100px) {
+    .kasse-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); grid-template-rows: auto auto 1fr; gap: 0 var(--abstand); align-items: start; }
+    .uebersicht { grid-column: 1; grid-row: 1; }
+    .neben { grid-column: 2; grid-row: 1 / 4; min-width: 0; }
+    .hinweise { grid-column: 1; grid-row: 2; }
+    .haupt { grid-column: 1; grid-row: 3; min-width: 0; }
+    .werkzeug { flex-direction: row; align-items: center; flex-wrap: wrap; }
+    .werkzeug input { flex: 1 1 18rem; width: auto; }
+    .kasse-raster.ohneNeben { grid-template-columns: minmax(0, 1fr); }
+    .kasse-raster.ohneNeben ul[data-testid='kasse-liste'] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0 24px; }
+    .kasse-raster.ohneNeben ul[data-testid='kasse-liste'] > li:first-child { border-top: 1px solid var(--linie); padding-top: 12px; }
+  }
 </style>

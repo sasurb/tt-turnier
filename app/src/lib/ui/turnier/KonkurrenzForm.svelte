@@ -426,9 +426,9 @@
   {#if gestartet}<p class="leise">{T.konk.festNachStart}</p>{/if}
   {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
   <div class="reihe" style="margin-top:12px">
-    <button type="submit" disabled={sendet || !e.name.trim()}>{knopf}</button>
-    <button type="button" class="zweit" onclick={abbrechen}>{T.app.abbrechen}</button>
-    {#if alsFavorit}<button type="submit" class="zweit" data-favorit="1" disabled={sendet || !e.name.trim()} data-testid="als-favorit">☆ {T.favoriten.speichern}</button>{/if}
+    <button class="ok" type="submit" disabled={sendet || !e.name.trim()}>{knopf}</button>
+    <button type="button" class="zweit neutral" onclick={abbrechen}>{T.app.abbrechen}</button>
+    {#if alsFavorit}<button type="submit" class="zweit ok" data-favorit="1" disabled={sendet || !e.name.trim()} data-testid="als-favorit">☆ {T.favoriten.speichern}</button>{/if}
   </div>
 </form>
 

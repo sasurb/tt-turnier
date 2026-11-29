@@ -19,7 +19,8 @@
   }
 </script>
 
-<section class="karte">
+<div class="druck-raster">
+<section class="karte vorlagen-karte">
   <h2>{T.druck.reiterTitel}</h2>
   <p class="leise">{T.druck.reiterText}</p>
   <ul class="vorlagen">
@@ -54,8 +55,13 @@
     <p class="leise">{T.druck.nurLeitungCsv}</p>
   {/if}
 </section>
+</div>
 
 <style>
+  @media (min-width: 1100px) {
+    .druck-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--abstand); align-items: start; }
+    .vorlagen-karte { grid-column: 1 / -1; }
+  }
   .vorlagen { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 10px; }
   .vorlage { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 10px; text-decoration: none; color: var(--text); background: var(--grund); height: 100%; }
   .vorlage:hover { border-color: var(--blau); }

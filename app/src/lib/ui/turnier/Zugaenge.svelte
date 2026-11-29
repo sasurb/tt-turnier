@@ -187,8 +187,8 @@
       <div class="reihe knoepfe">
         <button class="zweit klein" aria-expanded={qrOffen === c.code} onclick={() => (qrOffen = qrOffen === c.code ? null : c.code)}>{T.codes.qr}</button>
         <button class="zweit klein" onclick={() => kopieren(c.code)}>{kopiert === c.code ? T.codes.kopiert : T.codes.kopieren}</button>
-        <button class="zweit klein" onclick={() => neu(c.rolle, c.bezug)}>{T.codes.neu}</button>
-        <button class="zweit klein" disabled={c.rolle === 'leitung' && !c.gesperrt && letzteLeitung} title={c.rolle === 'leitung' && letzteLeitung ? T.codes.leitungLetzte : undefined} onclick={() => sperren(c)}>{c.gesperrt ? T.codes.entsperren : T.codes.sperren}</button>
+        <button class="zweit klein warn" onclick={() => neu(c.rolle, c.bezug)}>{T.codes.neu}</button>
+        <button class="zweit klein warn" disabled={c.rolle === 'leitung' && !c.gesperrt && letzteLeitung} title={c.rolle === 'leitung' && letzteLeitung ? T.codes.leitungLetzte : undefined} onclick={() => sperren(c)}>{c.gesperrt ? T.codes.entsperren : T.codes.sperren}</button>
         {#if entfernbar}<button class="gefahr klein" disabled={c.rolle === 'leitung' && letzteLeitung} onclick={() => entfernen(c)}>{T.codes.entfernen}</button>{/if}
         {#if c.rolle === 'spieler' && c.helfer}<button class="gefahr klein" onclick={() => helferRecht(c.bezug, false)}>{T.codes.helferRechtEntfernen}</button>{/if}
       </div>
@@ -224,7 +224,7 @@
     </ul>
     <form class="reihe" onsubmit={(e) => (e.preventDefault(), anlegen('leitung', leitungName))}>
       <input class="wachsen" bind:value={leitungName} placeholder={T.codes.leitungName} aria-label={T.codes.leitungName} maxlength="120" autocomplete="off" />
-      <button type="submit" class="zweit" disabled={!leitungName.trim()}>{T.codes.leitungAnlegen}</button>
+      <button type="submit" class="zweit ok" disabled={!leitungName.trim()}>{T.codes.leitungAnlegen}</button>
     </form>
     {#if leitungen.length}<button class="zweit klein drucken" onclick={() => drucken('leitung')}>{T.codes.drucken}</button>{/if}
     <KontoZugaenge {id} />
@@ -251,7 +251,7 @@
         <select bind:value={spielerWahl} aria-label={T.codes.spielerWahl} size={Math.min(6, Math.max(2, spielerOhneHelfer.length))}>
           {#each spielerOhneHelfer as s (s.sid)}<option value={s.sid}>{s.name}</option>{/each}
         </select>
-        <button class="zweit" disabled={!spielerWahl || !codes.some((c) => c.rolle === 'spieler' && c.bezug === spielerWahl)} onclick={() => helferRecht(spielerWahl, true)}>{T.codes.helferAnlegen}</button>
+        <button class="zweit ok" disabled={!spielerWahl || !codes.some((c) => c.rolle === 'spieler' && c.bezug === spielerWahl)} onclick={() => helferRecht(spielerWahl, true)}>{T.codes.helferAnlegen}</button>
       </div>
     {:else}
       <form class="reihe" onsubmit={(e) => (e.preventDefault(), anlegen('helfer', helferName))}>
@@ -259,7 +259,7 @@
         <select bind:value={vorlage} aria-label={T.aufgaben.vorlage} data-testid="helfer-vorlage">
           {#each T.aufgaben.vorlagen as v, i (v.name)}<option value={i}>{v.name}</option>{/each}
         </select>
-        <button type="submit" class="zweit" disabled={!helferName.trim()}>{T.codes.helferAnlegen}</button>
+        <button type="submit" class="zweit ok" disabled={!helferName.trim()}>{T.codes.helferAnlegen}</button>
       </form>
     {/if}
     {#if helfer.length || spielerHelfer.length}<button class="zweit klein drucken" onclick={() => drucken('helfer')}>{T.codes.drucken}</button>{/if}
@@ -310,7 +310,7 @@
   .knoepfe { margin-top: 8px; }
   .aufgaben { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
   .chip { min-height: 44px; border-radius: 999px; padding: 0 12px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); font-weight: 600; }
-  .chip.aktiv { background: var(--blau); color: #fff; border-color: var(--blau); }
+  .chip.aktiv { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); }
   .qr-gross { margin-top: 10px; }
   .drucken { margin-top: 10px; }
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 12px 0 6px; }

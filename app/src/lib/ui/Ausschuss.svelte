@@ -135,7 +135,7 @@
       <label for="nt">{T.ausschuss.schreiben}</label>
       <textarea id="nt" bind:value={text} rows="3" maxlength={AUSSCHUSS_MAX_NACHRICHT}></textarea>
       <div class="reihe">
-        <button type="submit" disabled={!text.trim()}>{T.ausschuss.senden}</button>
+        <button class="ok" type="submit" disabled={!text.trim()}>{T.ausschuss.senden}</button>
         <button type="button" class="zweit" onclick={laden}>{T.ausschuss.aktualisieren}</button>
       </div>
     </form>
@@ -148,7 +148,7 @@
         <li>
           <span>{m.name}{#if m.ich} <span class="leise">({T.sparte.ich})</span>{/if}{#if m.gesperrt} <span class="marke gesperrt">{T.ausschuss.gesperrt}</span>{/if}</span>
           {#if !m.ich}
-            <button class="zweit klein" onclick={() => sperren(m.konto, m.name, !m.gesperrt)}>{m.gesperrt ? T.ausschuss.entsperren : T.ausschuss.sperren}</button>
+            <button class="zweit klein warn" onclick={() => sperren(m.konto, m.name, !m.gesperrt)}>{m.gesperrt ? T.ausschuss.entsperren : T.ausschuss.sperren}</button>
           {/if}
         </li>
       {/each}
@@ -167,7 +167,7 @@
         <input id="an" bind:value={einName} minlength="2" maxlength="120" required autocomplete="off" />
         <label for="am">{T.sparte.einladungEmail}</label>
         <input id="am" type="email" bind:value={einMail} required autocomplete="off" inputmode="email" autocapitalize="off" />
-        <button type="submit" style="margin-top:12px">{T.sparte.einladungSenden}</button>
+        <button class="ok" type="submit" style="margin-top:12px">{T.sparte.einladungSenden}</button>
       </form>
       {#if link}
         <p class="leise">{T.sparte.einladungLink}</p>
@@ -178,7 +178,7 @@
 
   <section class="karte reihe">
     {#if daten.leitung}<a class="knopf zweit" href={linkZu(`sparte/${daten.ausschuss.sparte}`)}>{T.ausschuss.zurSparte}</a>{/if}
-    <button class="zweit" onclick={verlassen}>{T.ausschuss.verlassen}</button>
+    <button class="gefahr" onclick={verlassen}>{T.ausschuss.verlassen}</button>
     {#if daten.leitung}<button class="gefahr" onclick={loeschen}>{T.ausschuss.loeschen}</button>{/if}
   </section>
 {/if}

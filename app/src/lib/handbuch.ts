@@ -57,6 +57,24 @@ export const HANDBUCH: HandbuchKapitel[] = [
           'In Hallen ohne Netz übernimmt ein Android-Handy oder -Tablet als „Zentrale“ die Rolle des Servers (Kapitel „Zentrale ohne Internet“).',
         ],
       },
+      {
+        titel: 'Bedienung am PC und Laptop',
+        text: [
+          'Ab einer Fensterbreite von etwa 1100 Pixeln stehen die Bereiche eines Turniers in einer Leiste links; die Inhalte nutzen die ganze Breite und stehen nebeneinander (z. B. Spiele in zwei Spalten, Teilnehmer neben „Teilnehmer je Konkurrenz“, Tische oben und die nächsten Spiele darunter).',
+          'Unten in der Leiste klappt „Leiste einklappen“ sie auf Symbole zusammen – im Leitstand passiert das von selbst. Die Wahl merkt sich das Gerät. Oben in der Kopfzeile führen „Meine Turniere“, „Spielerpool“ und „Sparte“ direkt zu den Übersichten.',
+        ],
+      },
+      {
+        titel: 'Farben helfen beim Finden',
+        text: [
+          'Jeder Bereich hat eine eigene Farbe und ein Symbol – in der Leiste und als farbiger Streifen oben an den Karten. So sieht man auch beim Rollen, wo man gerade ist.',
+          '• Grün: speichern, anlegen, bestätigen, aufrufen.',
+          '• Blau: weiter, öffnen, ansehen.',
+          '• Gelb: Pause, zurücknehmen, rückgängig, sperren.',
+          '• Rot: löschen, entfernen, zurückziehen. Endgültiges Löschen ist voll rot.',
+          '• Grau umrandet: abbrechen und schließen.',
+        ],
+      },
     ],
   },
   {

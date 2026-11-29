@@ -41,7 +41,7 @@
 
 <h1>{T.start.meineTurniere}</h1>
 {#if darfAnlegen()}
-  <a class="knopf" href={linkZu('neu')} data-testid="neues-turnier">+ {T.start.neuesTurnier}</a>
+  <a class="knopf ok" href={linkZu('neu')} data-testid="neues-turnier">+ {T.start.neuesTurnier}</a>
 {/if}
 
 <section class="karte">
@@ -55,7 +55,7 @@
     {#if liste.length > 6}
       <input bind:value={suche} placeholder={T.tspieler.suchen} aria-label={T.tspieler.suchen} autocomplete="off" />
     {/if}
-    <ul class="liste">
+    <ul class="liste liste-pc">
       {#each gefiltert as t (t.id)}
         <li>
           <button class="zeile" onclick={() => kontoTurnierOeffnen(t)}>

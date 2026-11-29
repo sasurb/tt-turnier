@@ -132,8 +132,8 @@
         {#if !folgen.entfernen.length && !folgen.umstellen.length && !folgen.gesperrt.length}<li class="leise">{T.auswahl.nichts}</li>{/if}
       </ul>
       <div class="reihe">
-        <button disabled={laeuft || !!fehler || folgen.gesperrt.length > 0} onclick={uebernehmen} data-testid="auswahl-uebernehmen">{T.auswahl.speichern}</button>
-        <button class="zweit" onclick={zuruecksetzen}>{T.app.abbrechen}</button>
+        <button class="ok" disabled={laeuft || !!fehler || folgen.gesperrt.length > 0} onclick={uebernehmen} data-testid="auswahl-uebernehmen">{T.auswahl.speichern}</button>
+        <button class="zweit neutral" onclick={zuruecksetzen}>{T.app.abbrechen}</button>
       </div>
     </div>
   {/if}

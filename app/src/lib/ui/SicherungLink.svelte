@@ -31,7 +31,7 @@
 {#if ok === null}
   <section class="karte">
     <p>{T.sicherungLink.frage}</p>
-    <button class="breit" onclick={bestaetigen} disabled={laeuft} data-testid="sicherung-bestaetigen">{T.sicherungLink.knopf}</button>
+    <button class="breit ok" onclick={bestaetigen} disabled={laeuft} data-testid="sicherung-bestaetigen">{T.sicherungLink.knopf}</button>
     <p class="leise">{T.sicherungLink.nicht}</p>
   </section>
 {:else}

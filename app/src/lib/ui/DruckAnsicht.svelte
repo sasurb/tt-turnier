@@ -336,7 +336,7 @@
           <div class="label-zeile"><label for="dl">{T.druck.logo}</label><Hilfe text={T.druck.logoHilfe} /></div>
           <div class="reihe">
             <input id="dl" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={logoWaehlen} />
-            {#if e.logo}<button class="zweit klein" onclick={() => einstellen({ logo: '' })}>{T.druck.logoWeg}</button>{/if}
+            {#if e.logo}<button class="klein gefahr" onclick={() => einstellen({ logo: '' })}>{T.druck.logoWeg}</button>{/if}
           </div>
           {#if logoFehler}<p class="meldung fehler">{logoFehler}</p>{/if}
         </div>

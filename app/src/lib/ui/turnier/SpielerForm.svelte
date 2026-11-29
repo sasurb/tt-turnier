@@ -137,8 +137,8 @@
   <div class="haken-zeile"><label class="haken"><input type="checkbox" bind:checked={d.begleitung} data-testid="begleitung" /> {T.tspieler.begleitung}</label><Hilfe text={T.tspieler.begleitungHilfe} /></div>
   {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
   <div class="reihe">
-    <button type="submit" disabled={sendet || (!d.vorname.trim() && !d.nachname.trim())}>{knopf}</button>
-    <button type="button" class="zweit" onclick={abbrechen}>{T.app.abbrechen}</button>
+    <button class="ok" type="submit" disabled={sendet || (!d.vorname.trim() && !d.nachname.trim())}>{knopf}</button>
+    <button type="button" class="zweit neutral" onclick={abbrechen}>{T.app.abbrechen}</button>
   </div>
 </form>
 

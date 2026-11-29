@@ -509,7 +509,7 @@
           <button onclick={vollbild}>{T.live.vollbild}</button>
           <button class="zweit" onclick={() => blaettern(1)}>{T.live.weiter}</button>
           <a class="knopf zweit" href={linkZu(`t/${id}`)}>{T.live.verlassen}</a>
-          <button class="zweit" onclick={() => (menue = false)}>{T.app.schliessen}</button>
+          <button class="zweit neutral" onclick={() => (menue = false)}>{T.app.schliessen}</button>
         </div>
       </div>
     {/if}

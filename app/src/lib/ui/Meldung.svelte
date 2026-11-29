@@ -163,7 +163,7 @@
   {#if !stand.bestaetigt}
     <div class="meldung info" role="status">{T.meldung.bitteBestaetigen}</div>
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-    <button class="breit" disabled={sendet} onclick={bestaetigen} data-testid="meldung-jetzt-bestaetigen">{T.meldung.jetztBestaetigen}</button>
+    <button class="breit ok" disabled={sendet} onclick={bestaetigen} data-testid="meldung-jetzt-bestaetigen">{T.meldung.jetztBestaetigen}</button>
   {:else}
     <div class="meldung ok" role="status" data-testid="meldung-bestaetigt">{abgemeldet ? T.meldung.abgemeldetText : T.meldung.bestaetigt}</div>
   {/if}
@@ -175,7 +175,7 @@
         <li class="reihe zwischen">
           <span class="wachsen">{k.name}{#if k.partner} <span class="leise">({T.meldung.mit(k.partner)}{k.partnerStatus ? ` · ${T.meldung.partnerStatus[k.partnerStatus]}` : ''})</span>{/if}: <strong class="st-{k.status}">{k.status === null ? T.meldung.unbestaetigt : k.status === 'platz' ? T.meldung.platzSicher : k.status === 'warteliste' ? T.meldung.warteliste(k.position) : T.meldung.abgemeldet}</strong></span>
           {#if stand.bestaetigt && stand.abmeldbar && k.status !== 'abgemeldet' && stand.konkurrenzen.filter((x) => x.status !== 'abgemeldet').length > 1}
-            <button class="zweit klein" disabled={sendet} onclick={() => abmelden(k.id)}>{T.meldung.abmelden}</button>
+            <button class="klein gefahr" disabled={sendet} onclick={() => abmelden(k.id)}>{T.meldung.abmelden}</button>
           {/if}
         </li>
       {/each}
@@ -290,7 +290,7 @@
       </div>
       <div class="fang" aria-hidden="true"><label for="mw">Website</label><input id="mw" bind:value={website} tabindex="-1" autocomplete="off" /></div>
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-      <button type="submit" class="breit" disabled={sendet || !vollstaendig} data-testid="meldung-senden">{T.meldung.senden}</button>
+      <button type="submit" class="breit ok" disabled={sendet || !vollstaendig} data-testid="meldung-senden">{T.meldung.senden}</button>
     </form>
     {/if}
   {/if}

@@ -37,7 +37,7 @@
       <p class="titel" data-testid="einstufung-ergebnis">{T.einstufung.ergebnis(ergebnis.stufe.name, ergebnis.wert)}</p>
       <p class="text" data-testid="einstufung-text">{T.einstufung.ergebnisTexte[ergebnis.stufe.id]}</p>
     </div>
-    {#if !sofort}<button type="button" class="zweit" onclick={() => uebernehmen(ergebnis.wert, ergebnis.stufe)}>{T.einstufung.uebernehmen}</button>{/if}
+    {#if !sofort}<button type="button" class="zweit ok" onclick={() => uebernehmen(ergebnis.wert, ergebnis.stufe)}>{T.einstufung.uebernehmen}</button>{/if}
   {:else}
     <p class="leise">{T.einstufung.offen(offen)}</p>
   {/if}

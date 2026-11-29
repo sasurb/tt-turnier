@@ -95,7 +95,7 @@
     <label class="haken"><input type="checkbox" bind:checked={datenschutz} /> <span>{T.verteiler.datenschutz} <a href={linkZu('datenschutz')} target="_blank" rel="noopener">{T.meldung.datenschutzLink}</a></span></label>
     <div class="fang" aria-hidden="true"><label for="vw">Website</label><input id="vw" bind:value={website} tabindex="-1" autocomplete="off" /></div>
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-    <button type="submit" class="breit" disabled={laeuft || name.trim().length < 2 || !email.includes('@') || !alter || !datenschutz} data-testid="verteiler-eintragen">{T.verteiler.eintragen}</button>
+    <button type="submit" class="breit ok" disabled={laeuft || name.trim().length < 2 || !email.includes('@') || !alter || !datenschutz} data-testid="verteiler-eintragen">{T.verteiler.eintragen}</button>
   </form>
 {/if}
 <p><a href={linkZu('')}>{T.app.zurStart}</a></p>

@@ -53,6 +53,6 @@
     <label for="p">{T.einrichtung.passwort}</label>
     <input id="p" type="password" bind:value={passwort} autocomplete="new-password" minlength="8" required />
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-    <button type="submit" style="margin-top:16px" disabled={laeuft}>{T.einrichtung.knopf}</button>
+    <button class="ok" type="submit" style="margin-top:16px" disabled={laeuft}>{T.einrichtung.knopf}</button>
   </form>
 {/if}

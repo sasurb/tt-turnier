@@ -42,7 +42,7 @@
       <div><label for="tische">{T.tspieler.tische}</label><input id="tische" bind:value={tische} inputmode="numeric" maxlength="3" /></div>
     </div>
     <div class="reihe" style="margin-top:12px">
-      <button type="submit">{T.app.speichern}</button>
+      <button class="ok" type="submit">{T.app.speichern}</button>
       {#if gespeichert}<span class="leise">{T.app.gespeichert}</span>{/if}
     </div>
   </form>

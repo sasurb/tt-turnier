@@ -171,7 +171,7 @@
       <h2 id="beg-titel">{name(z, spiel.a, k)} <span class="leise">–</span> {name(z, spiel.b, k)}</h2>
       <p class="stand" data-testid="begegnung-stand"><strong>{T.mannschaft.stand(st.siegeA, st.siegeB)}</strong>{#if spiel.ergebnis} · {ergebnisText(spiel.ergebnis)}{/if}</p>
     </div>
-    <button class="zweit klein" onclick={() => dialog?.close()} aria-label={T.app.schliessen}>✕</button>
+    <button class="zweit klein neutral" onclick={() => dialog?.close()} aria-label={T.app.schliessen}>✕</button>
   </div>
   {#if hinweis}<div class="meldung ok" role="status">{hinweis}</div>{/if}
 
@@ -191,7 +191,7 @@
           </ol>
         {/if}
         {#if darfAufstellen(s) && form !== s}
-          <button class="zweit klein" onclick={() => formOeffnen(s)} data-testid="aufstellen-{s}">{a ? T.mannschaft.aendern : T.mannschaft.abgeben}</button>
+          <button class="zweit klein ok" onclick={() => formOeffnen(s)} data-testid="aufstellen-{s}">{a ? T.mannschaft.aendern : T.mannschaft.abgeben}</button>
         {/if}
       </div>
     {/each}
@@ -237,8 +237,8 @@
       {/if}
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
       <div class="reihe">
-        <button type="submit" data-testid="aufstellung-senden">{T.mannschaft.abgeben}</button>
-        <button type="button" class="zweit" onclick={() => (form = null)}>{T.app.abbrechen}</button>
+        <button class="ok" type="submit" data-testid="aufstellung-senden">{T.mannschaft.abgeben}</button>
+        <button type="button" class="zweit neutral" onclick={() => (form = null)}>{T.app.abbrechen}</button>
       </div>
     </form>
   {/if}

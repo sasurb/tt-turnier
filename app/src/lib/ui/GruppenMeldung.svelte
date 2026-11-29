@@ -147,7 +147,7 @@
     {#each personen as p, i (p.key)}
       <li class:unvollstaendig={!personOk(p) && (p.vorname !== '' || p.nachname !== '')}>
         <div class="reihe kopf"><strong class="wachsen">{T.meldung.gruppe.person(i + 1)}</strong>
-          {#if personen.length > 1}<button type="button" class="zweit klein" onclick={() => personWeg(p.key)} aria-label="{T.meldung.gruppe.personWeg} {i + 1}">✕</button>{/if}
+          {#if personen.length > 1}<button type="button" class="klein gefahr" onclick={() => personWeg(p.key)} aria-label="{T.meldung.gruppe.personWeg} {i + 1}">✕</button>{/if}
         </div>
         <div class="raster">
           <label>{T.meldung.vorname}<input bind:value={p.vorname} maxlength="80" autocomplete="off" data-testid="g-vorname" /></label>
@@ -167,7 +167,7 @@
     {/each}
   </ol>
   {#if personen.length < GRUPPE_MAX_PERSONEN}
-    <button type="button" class="zweit" onclick={() => (personen = [...personen, neuePerson(naechster++)])} data-testid="g-person-neu">{T.meldung.gruppe.personNeu}</button>
+    <button type="button" class="zweit ok" onclick={() => (personen = [...personen, neuePerson(naechster++)])} data-testid="g-person-neu">{T.meldung.gruppe.personNeu}</button>
   {/if}
 
   <h2>{T.meldung.gruppe.meldungen}</h2>
@@ -192,17 +192,17 @@
                 {#each personen as p (p.key)}<option value={p.key}>{name(p.key)}</option>{/each}
               </select>
             {/each}
-            <button type="button" class="zweit klein" aria-label={T.meldung.gruppe.entfernen} onclick={() => (paare[k.id] = paare[k.id]!.filter((_, x) => x !== i))}>✕</button>
+            <button type="button" class="klein gefahr" aria-label={T.meldung.gruppe.entfernen} onclick={() => (paare[k.id] = paare[k.id]!.filter((_, x) => x !== i))}>✕</button>
           </div>
         {/each}
-        <button type="button" class="zweit klein" onclick={() => (paare[k.id] = [...(paare[k.id] ?? []), ['', '']])}>{T.meldung.gruppe.paarNeu}</button>
+        <button type="button" class="zweit klein ok" onclick={() => (paare[k.id] = [...(paare[k.id] ?? []), ['', '']])}>{T.meldung.gruppe.paarNeu}</button>
       {/if}
       {#if gruppeErlaubt(k) && k.art === 'mannschaft'}
         {#each teams[k.id] ?? [] as t, i (t.key)}
           {@const ok = !!t.name.trim() && t.spieler.length >= (k.min ?? 1) && t.spieler.length <= (k.maxSpieler ?? 20)}
           <div class="team" class:unvollstaendig={!ok} data-testid="g-team">
             <div class="reihe"><input class="wachsen" bind:value={t.name} maxlength="60" placeholder={`${leitung.verein.trim() || T.meldung.gruppe.verein} ${'I'.repeat(i + 1)}`} aria-label={T.meldung.gruppe.mannschaftName} data-testid="g-team-name" />
-              <button type="button" class="zweit klein" aria-label={T.meldung.gruppe.entfernen} onclick={() => (teams[k.id] = teams[k.id]!.filter((x) => x.key !== t.key))}>✕</button>
+              <button type="button" class="klein gefahr" aria-label={T.meldung.gruppe.entfernen} onclick={() => (teams[k.id] = teams[k.id]!.filter((x) => x.key !== t.key))}>✕</button>
             </div>
             <p class="leise unter">{T.meldung.gruppe.mannschaftSpieler} ({t.spieler.length} · {T.meldung.gruppe.staerke(k.min ?? 1, k.maxSpieler ?? 20)})</p>
             <div class="haken-liste">
@@ -222,7 +222,7 @@
             {/if}
           </div>
         {/each}
-        <button type="button" class="zweit klein" onclick={() => (teams[k.id] = [...(teams[k.id] ?? []), { key: naechster++, name: '', spieler: [], fuehrer: -1, wechsler: [] }])} data-testid="g-team-neu">{T.meldung.gruppe.mannschaftNeu}</button>
+        <button type="button" class="zweit klein ok" onclick={() => (teams[k.id] = [...(teams[k.id] ?? []), { key: naechster++, name: '', spieler: [], fuehrer: -1, wechsler: [] }])} data-testid="g-team-neu">{T.meldung.gruppe.mannschaftNeu}</button>
       {/if}
     </fieldset>
   {/each}
@@ -235,7 +235,7 @@
   <label class="haken"><input type="checkbox" bind:checked={verteiler} /> {T.verteiler.ausAnmeldung}</label>
   <div class="fang" aria-hidden="true"><label for="gw">Website</label><input id="gw" bind:value={website} tabindex="-1" autocomplete="off" /></div>
   {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-  <button type="submit" class="breit" disabled={sendet} data-testid="g-senden">{T.meldung.gruppe.senden}</button>
+  <button type="submit" class="breit ok" disabled={sendet} data-testid="g-senden">{T.meldung.gruppe.senden}</button>
 </form>
 
 <style>

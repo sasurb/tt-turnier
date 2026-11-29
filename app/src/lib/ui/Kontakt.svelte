@@ -42,7 +42,7 @@
   </div>
 {:else if gesendet}
   <div class="meldung ok" role="status">{T.kontakt.gesendet}</div>
-  <button class="zweit" onclick={() => (gesendet = false)}>{T.kontakt.knopf}</button>
+  <button class="zweit ok" onclick={() => (gesendet = false)}>{T.kontakt.knopf}</button>
 {:else}
   <p class="leise">{T.kontakt.einleitung}</p>
   <form class="karte" onsubmit={senden}>
@@ -65,7 +65,7 @@
       <input id="kw" bind:value={website} tabindex="-1" autocomplete="off" />
     </div>
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-    <button type="submit" class="breit" style="margin-top:16px" disabled={laeuft}>{T.kontakt.knopf}</button>
+    <button type="submit" class="breit ok" style="margin-top:16px" disabled={laeuft}>{T.kontakt.knopf}</button>
   </form>
 {/if}
 

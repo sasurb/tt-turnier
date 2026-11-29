@@ -84,7 +84,7 @@
   <dialog bind:this={dialog} onclose={schliessen} aria-labelledby="pf-titel" data-testid="postfach">
     <div class="kopf">
       <h2 id="pf-titel">{stand.gesendet ? T.postfach.gesendet : T.postfach.titel}<Hilfe text={stand.gesendet ? T.postfach.hilfeGesendet : T.postfach.hilfe} /></h2>
-      <button class="zweit klein" onclick={() => dialog?.close()} aria-label={T.postfach.schliessen}>✕</button>
+      <button class="zweit klein neutral" onclick={() => dialog?.close()} aria-label={T.postfach.schliessen}>✕</button>
     </div>
     {#if stand.gesendet && stand.wartend > 0}<p class="meldung info">{T.postfach.wartend(stand.wartend)}</p>{/if}
     {#if !stand.nachrichten.length}
@@ -96,7 +96,7 @@
         {/each}
       </ul>
     {/if}
-    <button class="breit" onclick={() => dialog?.close()}>{T.postfach.schliessen}</button>
+    <button class="zweit breit neutral" onclick={() => dialog?.close()}>{T.postfach.schliessen}</button>
   </dialog>
 {/if}
 

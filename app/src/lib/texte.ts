@@ -28,6 +28,7 @@ export const T = {
     zurStart: 'Zur Startseite',
   },
   kopf: {
+    schnellzugriff: 'Schnellzugriff',
     anmelden: 'Anmelden',
     menue: 'Konto-Menü',
     konto: 'Mein Konto',
@@ -588,6 +589,10 @@ export const T = {
     knopf: 'Nachricht senden',
     gesendet: 'Danke! Die Nachricht ist angekommen.',
     ohneServer: 'Das Kontaktformular braucht eine Verbindung zum Server. Du erreichst den Betreiber auch per Mail:',
+  },
+  leiste: {
+    einklappen: 'Leiste einklappen',
+    ausklappen: 'Leiste ausklappen',
   },
   reiter: {
     spiele: 'Spiele',

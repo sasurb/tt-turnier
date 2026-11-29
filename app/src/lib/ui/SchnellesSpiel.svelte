@@ -87,7 +87,7 @@
   <textarea id="sn" bind:value={namenText} rows="8" placeholder={T.schnell.namenBeispiel} data-testid="schnell-namen"></textarea>
   <p class="leise" data-testid="schnell-anzahl">{T.schnell.anzahl(namen.length)}</p>
   {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-  <button type="submit" class="breit" disabled={laeuft || namen.length < minimum} data-testid="schnell-los">{T.schnell.los}</button>
+  <button type="submit" class="breit ok" disabled={laeuft || namen.length < minimum} data-testid="schnell-los">{T.schnell.los}</button>
 </form>
 <p class="leise">{T.schnell.spaeter}</p>
 <p><a href={linkZu('')}>{T.app.zurStart}</a></p>

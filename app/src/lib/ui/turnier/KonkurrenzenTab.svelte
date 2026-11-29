@@ -186,6 +186,8 @@
   }
 </script>
 
+<div class="konk-raster">
+<div class="verwaltung">
 <TurnierAngaben {z} {eintragen} />
 
 <section class="karte">
@@ -198,7 +200,7 @@
           <option value="">{T.favoriten.keiner}</option>
           {#each favoriten as f (f.name)}<option value={f.name}>☆ {f.name}</option>{/each}
         </select>
-        {#if favWahl}<button class="zweit klein" onclick={favoritLoeschen} aria-label={T.favoriten.loeschen}>✕</button>{/if}
+        {#if favWahl}<button class="klein gefahr" onclick={favoritLoeschen} aria-label={T.favoriten.loeschen}>✕</button>{/if}
         <Hilfe text={favSparte ? T.favoriten.hilfeSparte : T.favoriten.hilfeGeraet} />
       </div>
     {/if}
@@ -239,12 +241,12 @@
       {/if}
     </details>
     <div class="reihe" style="margin-top:12px">
-      <button disabled={laeuft || angabeFehlt || !z.spielerReihe.length} onclick={klassenAnlegen} data-testid="klassen-anlegen">{T.konk.klassenAnlegen(vorschau.length)}</button>
-      <button class="zweit" onclick={() => (assistent = false)}>{T.app.abbrechen}</button>
+      <button class="ok" disabled={laeuft || angabeFehlt || !z.spielerReihe.length} onclick={klassenAnlegen} data-testid="klassen-anlegen">{T.konk.klassenAnlegen(vorschau.length)}</button>
+      <button class="zweit neutral" onclick={() => (assistent = false)}>{T.app.abbrechen}</button>
     </div>
   {:else}
     <div class="reihe">
-      <button onclick={() => (neu = true)}>+ {T.konk.neu}</button>
+      <button class="ok" onclick={() => (neu = true)}>+ {T.konk.neu}</button>
       <button class="zweit" onclick={() => (assistent = true)} data-testid="klassen-assistent">{T.konk.klassenAssistent}</button>
       {#if zusammenlegbar.length >= 2}
         <span class="mit-hilfe">
@@ -275,18 +277,22 @@
         <label for="zlname">{T.konk.zusammenlegenName}</label>
         <input id="zlname" bind:value={zlName} maxlength="80" placeholder={z.konkurrenzen[zlNach]?.einst.name ?? ''} />
         <div class="reihe" style="margin-top:12px">
-          <button disabled={!zlVon || !zlNach || laeuft} onclick={zusammenlegen} data-testid="zusammenlegen-knopf">{T.konk.zusammenlegenKnopf}</button>
-          <button class="zweit" onclick={() => (zlOffen = false)}>{T.app.abbrechen}</button>
+          <button class="ok" disabled={!zlVon || !zlNach || laeuft} onclick={zusammenlegen} data-testid="zusammenlegen-knopf">{T.konk.zusammenlegenKnopf}</button>
+          <button class="zweit neutral" onclick={() => (zlOffen = false)}>{T.app.abbrechen}</button>
         </div>
       </div>
     {/if}
     {#if zlHinweis}<p class="meldung ok" role="status">{zlHinweis}</p>{/if}
   {/if}
 </section>
+</div>
 
+<div class="liste-konk" data-testid="konkurrenz-liste">
 {#each z.konkurrenzReihe as id (id)}
   <KonkurrenzDetail {z} k={z.konkurrenzen[id]!} poolListe={pool.liste} {eintragen} />
 {/each}
+</div>
+</div>
 
 <style>
   h3 { display: flex; align-items: center; margin-top: 8px; }
@@ -300,4 +306,10 @@
     .zl-raster { grid-template-columns: 1fr; }
   }
   .vorlage summary { font-size: 0.95rem; color: var(--blau); }
+  /* PC: Konkurrenzen links groß, Angaben und „Neue Konkurrenz“ rechts daneben (im Code zuerst, damit am Handy oben) */
+  @media (min-width: 1100px) {
+    .konk-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr); gap: 0 var(--abstand); align-items: start; }
+    .verwaltung { grid-column: 2; grid-row: 1; min-width: 0; }
+    .liste-konk { grid-column: 1; grid-row: 1; min-width: 0; }
+  }
 </style>

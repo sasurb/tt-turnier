@@ -155,7 +155,7 @@
           <select id="ohne-ziel" bind:value={ohneZiel}>
             {#each offeneKonkurrenzen as kid (kid)}<option value={kid}>{z.konkurrenzen[kid]!.einst.name}</option>{/each}
           </select>
-          <button onclick={ohneMelden} data-testid="ohne-melden">{T.ohneKonk.melden}</button>
+          <button class="ok" onclick={ohneMelden} data-testid="ohne-melden">{T.ohneKonk.melden}</button>
         </div>
       {:else}
         <p class="leise">{T.ohneKonk.keineEinzel}</p>
@@ -191,7 +191,7 @@
           {/each}
         </ul>
         <div class="reihe">
-          <button disabled={!gewaehlt.length} onclick={ausPoolUebernehmen}>{T.tspieler.uebernehmen} ({gewaehlt.length})</button>
+          <button class="ok" disabled={!gewaehlt.length} onclick={ausPoolUebernehmen}>{T.tspieler.uebernehmen} ({gewaehlt.length})</button>
           <a href={linkZu('pool')} class="leise">{T.tspieler.zumPool}</a>
         </div>
       {/if}

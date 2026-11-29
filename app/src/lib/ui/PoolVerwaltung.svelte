@@ -89,12 +89,12 @@
 {#if pool.fehler}<p class="meldung fehler">{T.pool.offline}</p>{/if}
 {#if meldung}<div class="meldung" class:ok={meldung.ok} class:fehler={!meldung.ok} role="status">{meldung.text}</div>{/if}
 {#if geraetAnzahl}
-  <button class="zweit" onclick={uebernehmen}>{T.pool.geraetUebernehmen(geraetAnzahl)}</button>
+  <button class="zweit ok" onclick={uebernehmen}>{T.pool.geraetUebernehmen(geraetAnzahl)}</button>
 {/if}
 
 <section class="karte">
   <div class="reihe">
-    <button onclick={() => (neu = !neu)} aria-expanded={neu}>+ {T.pool.neu}</button>
+    <button class="ok" onclick={() => (neu = !neu)} aria-expanded={neu}>+ {T.pool.neu}</button>
     <label class="knopf zweit datei">
       {T.pool.importieren}
       <input type="file" accept=".csv,text/csv,text/plain" onchange={einlesen} />
@@ -113,7 +113,7 @@
     <p class="leise">{pool.laedt ? T.app.laden : T.pool.leer}</p>
   {:else}
     <input type="search" bind:value={suche} placeholder={T.tspieler.suchen} aria-label={T.tspieler.suchen} />
-    <ul class="liste">
+    <ul class="liste liste-pc">
       {#each treffer as p (p.id)}
         <li>
           {#if bearbeite === p.id}

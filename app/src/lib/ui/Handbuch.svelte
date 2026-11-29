@@ -40,6 +40,7 @@
   <p class="meldung info" role="status">{T.handbuch.nichts}</p>
 {/if}
 
+<div class="kacheln-pc">
 {#each liste as k (k.id)}
   <details class="karte kapitel" id="kapitel-{k.id}" open={kapitel === k.id || (suche.trim() !== '' && liste.length <= 3)}>
     <summary>
@@ -61,6 +62,7 @@
     <p class="leise klein-text"><a href={linkZu('hilfe/' + k.id)}>{T.handbuch.link}</a></p>
   </details>
 {/each}
+</div>
 
 <p class="leise">{T.handbuch.weiter} <a href={linkZu('kontakt')}>{T.fuss.kontakt}</a> · {T.handbuch.kapitel(HANDBUCH.length)}</p>
 

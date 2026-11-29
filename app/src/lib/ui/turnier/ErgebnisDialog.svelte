@@ -207,7 +207,7 @@
       <h2 id="erg-titel">{nameA} <span class="leise">–</span> {nameB}</h2>
       {#if vorgabe}<p class="vorgabe" data-testid="vorgabe">{T.spiele.vorgabe(name(z, vorgabe.seite === 'a' ? spiel.a : spiel.b), vorgabe.punkte)}</p>{/if}
     </div>
-    <button class="zweit klein" onclick={() => dialog?.close()} aria-label={T.app.schliessen}>✕</button>
+    <button class="zweit klein neutral" onclick={() => dialog?.close()} aria-label={T.app.schliessen}>✕</button>
   </div>
 
   {#if spiel.ergebnis}
@@ -227,21 +227,21 @@
       {#each spiel.alternativen as alt (alt.ereignis)}
         <li class="reihe zwischen">
           <span><strong>{formatiertesErgebnis(alt.ergebnis)}</strong><br /><span class="leise">{vonText(alt)}</span></span>
-          <button class="klein" disabled={sendet} onclick={() => senden(ART.spielEntschieden, { ereignis: alt.ereignis })}>{T.erg.entscheiden}</button>
+          <button class="klein ok" disabled={sendet} onclick={() => senden(ART.spielEntschieden, { ereignis: alt.ereignis })}>{T.erg.entscheiden}</button>
         </li>
       {/each}
     </ul>
   {:else if entscheidet && spiel.stand === 'angefochten' && spiel.eintrag}
     <p>{T.erg.entscheidenText}</p>
-    <button class="breit" disabled={sendet} onclick={() => senden(ART.spielEntschieden, { ereignis: spiel.eintrag!.ereignis })}>{T.erg.entscheiden}: {formatiertesErgebnis(spiel.eintrag.ergebnis)}</button>
+    <button class="breit ok" disabled={sendet} onclick={() => senden(ART.spielEntschieden, { ereignis: spiel.eintrag!.ereignis })}>{T.erg.entscheiden}: {formatiertesErgebnis(spiel.eintrag.ergebnis)}</button>
   {/if}
 
   {#if gegnerHatEingetragen && spiel.stand === 'eingetragen' && !formOffen}
     <div class="stapel">
-      <button class="breit" disabled={sendet} onclick={() => senden(ART.spielBestaetigt, { ereignis: spiel.eintrag!.ereignis })}>{T.erg.bestaetigen}</button>
+      <button class="breit ok" disabled={sendet} onclick={() => senden(ART.spielBestaetigt, { ereignis: spiel.eintrag!.ereignis })}>{T.erg.bestaetigen}</button>
       <p class="leise">{T.erg.anfechtenText}</p>
       <div class="reihe">
-        <button class="zweit" onclick={() => (formOffen = true)}>{T.spiele.eintragen}</button>
+        <button class="zweit ok" onclick={() => (formOffen = true)}>{T.spiele.eintragen}</button>
         <button
           class="gefahr"
           disabled={sendet}
@@ -319,7 +319,7 @@
               {/if}
               {/if}
               {#if zeilen.length > 1 && i === zeilen.length - 1}
-                <button type="button" class="zweit klein" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
+                <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
               {/if}
             </div>
           {/each}
@@ -344,7 +344,7 @@
         {/if}
       </div>
       {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-      <button type="submit" class="breit" disabled={!wertung.ok || sendet}>{T.erg.speichern}</button>
+      <button type="submit" class="breit ok" disabled={!wertung.ok || sendet}>{T.erg.speichern}</button>
     </form>
   {/if}
 

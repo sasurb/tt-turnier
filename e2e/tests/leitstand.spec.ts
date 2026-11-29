@@ -207,6 +207,9 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
     const zielNr = await ls.locator('.kachel.frei').first().getAttribute('data-ls-tisch');
     const kandidat = damen.getByTestId('ls-spiel').filter({ has: page.getByTestId('ls-griff') }).first();
     const griff = kandidat.getByTestId('ls-griff');
+    // Zieltisch knapp unter die klebende Kopf- und Reiterleiste rollen, damit Griff und Tisch zugleich sichtbar sind
+    const vorher = (await ls.getByTestId(`ls-tisch-${zielNr}`).boundingBox())!;
+    await page.evaluate((dy) => scrollBy(0, dy), vorher.y - 220);
     const g = (await griff.boundingBox())!;
     const zb = (await ls.getByTestId(`ls-tisch-${zielNr}`).boundingBox())!;
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);

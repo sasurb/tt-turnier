@@ -228,18 +228,18 @@
       <input id="ssid" bind:value={ssid} autocomplete="off" autocapitalize="off" />
       <label for="wpw">{T.zentrale.wlanPasswort}</label>
       <input id="wpw" bind:value={wlanPw} autocomplete="off" autocapitalize="off" />
-      <button type="submit" disabled={laeuft !== ''}>{T.zentrale.wlanSpeichern}</button>
+      <button class="ok" type="submit" disabled={laeuft !== ''}>{T.zentrale.wlanSpeichern}</button>
     </form>
 
     <h3>{T.zentrale.lokalTitel}</h3>
     <p class="leise">{T.zentrale.lokalText}</p>
     {#if status.hotspot.aktiv}
       <p class="meldung ok">{T.zentrale.lokalAktiv}</p>
-      <button class="zweit" onclick={() => hotspot(false)} disabled={laeuft !== ''}>{T.zentrale.lokalStoppen}</button>
+      <button class="zweit warn" onclick={() => hotspot(false)} disabled={laeuft !== ''}>{T.zentrale.lokalStoppen}</button>
     {:else if status.hotspot.moeglich === false}
       <p class="leise">{T.zentrale.lokalNichtMoeglich}</p>
     {:else}
-      <button class="zweit" onclick={() => hotspot(true)} disabled={laeuft !== ''}>{T.zentrale.lokalStarten}</button>
+      <button class="zweit ok" onclick={() => hotspot(true)} disabled={laeuft !== ''}>{T.zentrale.lokalStarten}</button>
     {/if}
     <p class="leise">{T.zentrale.hallenWlan}</p>
   </section>
@@ -286,7 +286,7 @@
           <input id="ourl" bind:value={onlineUrl} autocapitalize="off" aria-label={T.zentrale.onlineAdresse} />
           <p class="leise">{T.zentrale.onlineAdresseHilfe}</p>
         </details>
-        <button type="submit" disabled={laeuft !== '' || !email || !onlinePw}>{laeuft === 'online' ? T.app.laden : T.zentrale.onlineVerbinden}</button>
+        <button class="ok" type="submit" disabled={laeuft !== '' || !email || !onlinePw}>{laeuft === 'online' ? T.app.laden : T.zentrale.onlineVerbinden}</button>
         <p class="leise">{T.zentrale.onlineVerbindenHinweis}</p>
       </form>
     {/if}
@@ -312,9 +312,9 @@
               </div>
               {#if !t.aufDieserZentrale}
                 {#if t.zentrale && !t.vonDieserZentrale}
-                  <button class="zweit klein" disabled={laeuft !== ''} onclick={() => uebernehmen(t, true)}>{T.zentrale.trotzdem}</button>
+                  <button class="zweit klein warn" disabled={laeuft !== ''} onclick={() => uebernehmen(t, true)}>{T.zentrale.trotzdem}</button>
                 {:else}
-                  <button class="klein" disabled={laeuft !== ''} onclick={() => uebernehmen(t)}>
+                  <button class="klein ok" disabled={laeuft !== ''} onclick={() => uebernehmen(t)}>
                     {laeuft === 'ueb-' + t.id ? T.app.laden : T.zentrale.uebernehmen}
                   </button>
                 {/if}

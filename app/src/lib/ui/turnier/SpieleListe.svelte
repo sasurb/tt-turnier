@@ -70,9 +70,11 @@
   <section class="karte pruef">
     <h2>{T.spiele.pruefliste} <span class="leise">({pruef.length})</span></h2>
     <p class="leise">{T.spiele.prueflisteText}</p>
-    {#each pruef as s (s.konkurrenz + s.id)}
-      <SpielKarte {z} k={z.konkurrenzen[s.konkurrenz]!} spiel={s} {mitSchiri} oeffnen={() => oeffnen(s)} />
-    {/each}
+    <div class="raster-pc spiele-raster">
+      {#each pruef as s (s.konkurrenz + s.id)}
+        <SpielKarte {z} k={z.konkurrenzen[s.konkurrenz]!} spiel={s} {mitSchiri} oeffnen={() => oeffnen(s)} />
+      {/each}
+    </div>
   </section>
 {/if}
 
@@ -100,9 +102,11 @@
   {#if sortiert.length === 0}
     <p class="leise">{T.spiele.leer}</p>
   {:else}
-    {#each sortiert as s (s.konkurrenz + s.id)}
-      <SpielKarte {z} k={z.konkurrenzen[s.konkurrenz]!} spiel={s} {ich} {mitSchiri} mitKonkurrenz={z.konkurrenzReihe.length > 1} zeit={zeitVon(s)} oeffnen={() => oeffnen(s)} />
-    {/each}
+    <div class="raster-pc spiele-raster" data-testid="spiele-raster">
+      {#each sortiert as s (s.konkurrenz + s.id)}
+        <SpielKarte {z} k={z.konkurrenzen[s.konkurrenz]!} spiel={s} {ich} {mitSchiri} mitKonkurrenz={z.konkurrenzReihe.length > 1} zeit={zeitVon(s)} oeffnen={() => oeffnen(s)} />
+      {/each}
+    </div>
   {/if}
 {/if}
 
@@ -110,6 +114,8 @@
   .pruef { border-color: var(--orange); }
   .filter { margin-bottom: 12px; }
   .chips { display: flex; gap: 6px; }
-  .chip { min-height: 44px; padding: 6px 14px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); font-weight: 600; }
-  .chip.aktiv { background: var(--blau); color: #fff; border-color: var(--blau); }
+  .spiele-raster { --spalte: 23rem; }
+  @media (min-width: 1100px) {
+    .filter select { flex: 0 1 22rem; }
+  }
 </style>

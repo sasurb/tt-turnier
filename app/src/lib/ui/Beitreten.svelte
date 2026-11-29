@@ -71,7 +71,7 @@
       <strong>{turnier.name}</strong><br />
       <span class="leise">{datum(turnier.datum)}{turnier.datum ? ' · ' : ''}{turnier.veranstalter} · <span class="kennung">{codeAnzeige(turnier.id)}</span></span>
     </p>
-    <button type="button" class="zweit klein" onclick={() => (turnier = null)}>{T.beitreten.zurueck}</button>
+    <button type="button" class="zweit klein neutral" onclick={() => (turnier = null)}>{T.beitreten.zurueck}</button>
   {:else}
     <div class="label-zeile"><label for="tk">{T.beitreten.kennung}</label><Hilfe text={T.beitreten.kennungHilfe} /></div>
     <input

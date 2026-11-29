@@ -82,7 +82,7 @@
         <input id="va-betreff" bind:value={betreff} maxlength={NACHRICHT_MAX_TITEL} required />
         <label for="va-text">{T.verteiler.text}</label>
         <textarea id="va-text" bind:value={text} rows="5" maxlength={NACHRICHT_MAX_TEXT} required></textarea>
-        <button type="submit" class="breit" disabled={laeuft || betreff.trim().length < 2 || text.trim().length < 2 || daten.gesendetHeute >= daten.jeTag}>{T.verteiler.ankuendigen}</button>
+        <button type="submit" class="breit ok" disabled={laeuft || betreff.trim().length < 2 || text.trim().length < 2 || daten.gesendetHeute >= daten.jeTag}>{T.verteiler.ankuendigen}</button>
       </form>
     {/if}
   {/if}

@@ -117,7 +117,7 @@
 </ul>
 
 {#if offen === null}
-  {#if !begonnen(k)}<button class="zweit" onclick={() => oeffnen(null)} data-testid="mannschaft-neu">+ {T.mannschaft.melden}</button>{/if}
+  {#if !begonnen(k)}<button class="zweit ok" onclick={() => oeffnen(null)} data-testid="mannschaft-neu">+ {T.mannschaft.melden}</button>{/if}
 {:else}
   <form class="mform" onsubmit={speichern} data-testid="mannschaft-form">
     <div class="raster">
@@ -147,8 +147,8 @@
     {/if}
     {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
     <div class="reihe knoepfe">
-      <button type="submit" disabled={sendet || !name.trim()}>{T.mannschaft.speichern}</button>
-      <button type="button" class="zweit" onclick={() => (offen = null)}>{T.app.abbrechen}</button>
+      <button class="ok" type="submit" disabled={sendet || !name.trim()}>{T.mannschaft.speichern}</button>
+      <button type="button" class="zweit neutral" onclick={() => (offen = null)}>{T.app.abbrechen}</button>
     </div>
   </form>
 {/if}

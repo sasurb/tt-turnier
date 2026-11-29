@@ -180,7 +180,7 @@
         {#each k.meldungen as pid (pid)}
           <li class="reihe">
             <span class="wachsen">{nameLang(z, pid, k)} <span class="leise">{td[pid]?.verein ?? ''}{td[pid]?.ttr ? ` · ${td[pid]!.ttr}` : ''}</span></span>
-            <button class="zweit klein" aria-label="{nameLang(z, pid, k)}: {T.app.entfernen}" onclick={() => melden(pid, false)}>✕</button>
+            <button class="klein gefahr" aria-label="{nameLang(z, pid, k)}: {T.app.entfernen}" onclick={() => melden(pid, false)}>✕</button>
           </li>
         {/each}
       </ul>
@@ -195,13 +195,13 @@
           <option value="">{T.konk.paarZweiter}</option>
           {#each freieSpieler.filter((id) => id !== paar1) as id (id)}<option value={id}>{spielerName(z.spieler[id])}{z.spieler[id]!.geschlecht ? ` (${z.spieler[id]!.geschlecht})` : ''}</option>{/each}
         </select>
-        <button class="zweit" disabled={!paar1 || !paar2} onclick={() => paarMelden(paar1, paar2)} data-testid="paar-melden">{T.konk.paarMelden}</button>
+        <button class="zweit ok" disabled={!paar1 || !paar2} onclick={() => paarMelden(paar1, paar2)} data-testid="paar-melden">{T.konk.paarMelden}</button>
       </div>
       <div class="reihe"><button class="zweit klein" onclick={paareLosen}>{T.konk.paarZufall}</button><Hilfe text={T.konk.paarZufallHilfe} /></div>
     {/if}
   {:else}
     <div class="reihe">
-      <button class="zweit klein" onclick={alleMelden} disabled={freieSpieler.length === 0}>{T.konk.alleMelden}</button>
+      <button class="zweit klein ok" onclick={alleMelden} disabled={freieSpieler.length === 0}>{T.konk.alleMelden}</button>
       {#if mitSuche}
         <label class="haken klein-haken"><input type="checkbox" bind:checked={nurGemeldet} />{T.konk.nurGemeldet}</label>
       {/if}
@@ -283,7 +283,7 @@
             </select>
           </div>
         {/if}
-        <button class="zweit" disabled={!nachWer || (doppel && !nachWer2)} onclick={nachmelden} data-testid="nachmelden-knopf">{T.konk.nachmeldenKnopf}</button>
+        <button class="zweit ok" disabled={!nachWer || (doppel && !nachWer2)} onclick={nachmelden} data-testid="nachmelden-knopf">{T.konk.nachmeldenKnopf}</button>
       </div>
       {#if nachmeldenArt === 'runde'}<p class="leise">{T.konk.nachmeldenRunde}</p>{/if}
     {/if}
@@ -306,7 +306,7 @@
         <li>
           <span class="wachsen">{name(z, r.id)} <span class="marke">{T.konk.zurueckgezogen}</span>{#if r.grund}<span class="leise"> · {r.grund}</span>{/if}</span>
           <span class="mit-hilfe">
-            <button class="zweit klein" disabled={!!r.grund} onclick={() => wiederDabei(r.id)}>{T.konk.rueckzugZurueck}</button>
+            <button class="zweit klein warn" disabled={!!r.grund} onclick={() => wiederDabei(r.id)}>{T.konk.rueckzugZurueck}</button>
             <Hilfe text={T.konk.rueckzugZurueckHilfe} />
           </span>
         </li>

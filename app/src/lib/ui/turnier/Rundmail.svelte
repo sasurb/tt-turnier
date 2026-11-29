@@ -130,7 +130,7 @@
   <textarea id="rm-text" bind:value={text} rows="5" maxlength={NACHRICHT_MAX_TEXT}></textarea>
   <p class="leise zaehler">{text.length} / {NACHRICHT_MAX_TEXT}</p>
   {#if meldung}<div class="meldung" class:ok={meldung.ok} class:fehler={!meldung.ok} role="status">{meldung.text}</div>{/if}
-  <button class="breit" onclick={senden} disabled={laeuft || betreff.trim().length < 2 || text.trim().length < 2} data-testid="rm-senden">{T.rundmail.senden}</button>
+  <button class="breit ok" onclick={senden} disabled={laeuft || betreff.trim().length < 2 || text.trim().length < 2} data-testid="rm-senden">{T.rundmail.senden}</button>
 </details>
 
 <style>
