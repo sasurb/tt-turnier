@@ -1345,7 +1345,8 @@
   .reiter .mehr { display: none; }
   @media (max-width: 600px) {
     .reiter { flex-wrap: wrap; }
-    .reiter .mehr { display: inline-block; min-width: 44px; min-height: 44px; }
+    /* „Mehr“ nie verdeckt oder gestaucht (CI: aktiver Nebenreiter lag darüber) */
+    .reiter .mehr { display: inline-block; min-width: 44px; min-height: 44px; flex: none; position: relative; z-index: 2; }
     .reiter:not(.mehrOffen) .nebenbereich:not(.aktiv) { display: none; }
   }
 </style>
