@@ -71,6 +71,8 @@ describe.skipIf(!basis)('Integration mit echtem Server', () => {
 
     await a.eintragen(ART.testNotiz, { text: 'von A' });
     await b.eintragen(ART.testNotiz, { text: 'von B' });
+    // Ab 0.24 sehen Zuschauer erst nach dem Start einer Konkurrenz etwas
+    await a.eintragen(ART.phaseGestartet, { konkurrenz: 'zz', phase: 'gruppen' });
     await a.abgleich!.durchlauf();
     await b.abgleich!.durchlauf();
     await a.abgleich!.durchlauf();
