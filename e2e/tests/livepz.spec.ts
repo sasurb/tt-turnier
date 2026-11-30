@@ -173,9 +173,17 @@ test('LivePZ-Abgleich: Vereinsliste öffnen, einfügen, zuordnen, übernehmen', 
   await reiterOeffnen(page, 'Einstellungen');
   const einst = page.getByTestId('abschnitt-wertung');
   await expect(einst.getByTestId('wertung-livepz')).toBeChecked();
-  await expect(einst.getByTestId('wertung-stand').locator('option')).toHaveCount(5);
+  await expect(einst.getByTestId('wertung-stand').locator('option')).toHaveCount(6);
+  // 0.24: eigener Stichtag laut Ausschreibung
+  await einst.getByTestId('wertung-stand').selectOption('eigen');
+  await einst.getByTestId('wertung-stichtag').fill('2027-03-31');
   await layoutPruefen(page, einst);
   await bild(page, '97-livepz-einstellung', einst);
+  await einst.getByTestId('wertung-stichtag-ok').click();
+  await expect(einst.getByTestId('wertung-stand')).toHaveValue('20270331');
+  await expect(einst.getByTestId('wertung-stand').locator('option:checked')).toHaveText('Stichtag 31.03.2027');
+  await einst.getByTestId('wertung-stand').selectOption('aktuell');
+  await expect(einst.getByTestId('wertung-stand')).toHaveValue('aktuell');
   await einst.getByTestId('wertung-qttr').check();
   await expect(einst.getByText('Gespeichert.')).toBeVisible();
   await reiterOeffnen(page, /^Teilnehmer/);

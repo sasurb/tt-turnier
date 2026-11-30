@@ -10,7 +10,7 @@ namespace TtTurnier;
  */
 final class Api
 {
-    public const VERSION = '0.23.0';
+    public const VERSION = '0.24.0';
     public const PROTOKOLL = 1;
     private const MAX_EREIGNISSE = 200;
     private const MAX_JE_TURNIER = 50000;
@@ -80,6 +80,9 @@ final class Api
     /** @var array<string,array<string,array{spieler:list<string>,fuehrer:?string}>> je Anfrage */
     private array $mannschaftenCache = [];
     private const NUR_VOLLE_SICHT = ['startgeld.gebucht', 'startgeld.storniert', 'teilnehmer.eingecheckt', 'praemie.ausgezahlt'];
+    /** Ab 0.24: Zuschauer vor dem Start bzw. ab 7 Tagen nach dem Ende bekommen nur diese Einträge (ohne Namen und Ergebnisse) */
+    private const FENSTER_ARTEN = ['turnier.angelegt', 'turnier.umbenannt', 'turnier.daten', 'turnier.abgeschlossen', 'turnier.wiedereroeffnet'];
+    public const ZUSCHAUER_TAGE_NACH_ENDE = 7;
     private const MAX_POOL = 3000;
     private const MAX_UEBERSICHT = 60000;
     private const MAX_SICHERUNG_BYTES = 6 * 1024 * 1024;
@@ -265,6 +268,7 @@ final class Api
                 'POST anmeldung.partner' => $this->anmeldung->partner($a),
                 'POST anmeldung.stand' => $this->anmeldung->standAbrufen($a),
                 'POST anmeldung.abmelden' => $this->anmeldung->abmelden($a),
+                'POST anmeldung.gruppe_aendern' => $this->anmeldung->gruppeAendern($a),
                 'GET anmeldungen' => $this->anmeldung->liste($a),
                 'POST anmeldung.einstellungen' => $this->anmeldung->einstellungenSetzen($a),
                 'POST anmeldung.aendern' => $this->anmeldung->aendern($a),
@@ -1145,6 +1149,12 @@ final class Api
         foreach ($begl as $id => $_) {
             $filter['begleitung:' . $id] = true;
         }
+        // Ab 0.24: Zuschauer ohne Kennung nur, solange das Turnier läuft (vorher/danach nur Turnier-Angaben)
+        $fenster = in_array($sicht, ['zuschauer', 'kurz'], true) ? $this->zuschauerFenster($t) : null;
+        if ($fenster !== null && $fenster !== 'offen') {
+            $liste = array_values(array_filter($liste, static fn(array $e): bool => in_array($e['art'], self::FENSTER_ARTEN, true)));
+            $filter['fenster:' . $fenster] = true;
+        }
         // Kasse-Helfer haben die volle Sicht (Zahlungen), sehen Aufstellungen aber erst nach dem Aufdecken (ab 0.16)
         $kasseSicht = $sicht === 'voll' && !$this->leitungsSicht($a, $t);
         if ($sicht !== 'voll' || $kasseSicht) {
@@ -1177,7 +1187,7 @@ final class Api
             'mehr' => $mehr,
             'sicht' => $sicht,
             'bis' => $bis,
-        ] + ($filter === [] ? [] : ['filter' => self::filterKennung($filter)]);
+        ] + ($filter === [] ? [] : ['filter' => self::filterKennung($filter)]) + ($fenster === null ? [] : ['fenster' => $fenster]);
     }
 
     /** Daten von spieler.ersetzt (ab 0.21): genau { konkurrenz, alt, neu } mit IDs wie shared/protokoll.ts ID_MUSTER */
@@ -1918,6 +1928,37 @@ final class Api
         }
         [$jahr, $monat, $tag] = array_map('intval', explode('-', $datum));
         return checkdate($monat, $tag, $jahr);
+    }
+
+    /**
+     * Ab 0.24: Zeitfenster für Zuschauer ohne Kennung – „vor“ (noch keine Konkurrenz gestartet), „offen“ oder „nach“
+     * (mehr als 7 Tage nach dem Abschluss bzw. nach dem letzten Turniertag). Gleiche Regel wie engine/zuschauer.ts.
+     */
+    public function zuschauerFenster(array $t): string
+    {
+        $id = (string)$t['id'];
+        $ende = null;
+        $z = $this->db->eine(
+            "SELECT art, empfangen FROM ereignisse WHERE turnier_id = ? AND art IN ('turnier.abgeschlossen', 'turnier.wiedereroeffnet') AND autor_rolle IN ('leitung', 'admin', 'veranstalter') ORDER BY seq DESC LIMIT 1",
+            [$id]
+        );
+        if ($z !== null && $z['art'] === 'turnier.abgeschlossen') {
+            $ende = (int)$z['empfangen'];
+        } else {
+            $tag = $this->turnierEnddatum($id, (string)($t['datum'] ?? '')) ?? ($t['datum'] ?? null);
+            if (is_string($tag) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $tag) === 1) {
+                $ts = strtotime($tag . 'T23:59:59+01:00');
+                $ende = $ts === false ? null : $ts;
+            }
+        }
+        if ($ende !== null && $this->jetzt() > $ende + self::ZUSCHAUER_TAGE_NACH_ENDE * 86400) {
+            return 'nach';
+        }
+        $start = $this->db->eine(
+            "SELECT seq FROM ereignisse WHERE turnier_id = ? AND art = 'phase.gestartet' AND autor_rolle IN ('leitung', 'admin', 'veranstalter') LIMIT 1",
+            [$id]
+        );
+        return $start === null ? 'vor' : 'offen';
     }
 
     private function turnierEnddatum(string $id, string $startdatum): ?string

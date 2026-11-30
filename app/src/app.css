@@ -196,6 +196,7 @@ button.klein, .knopf.klein { min-height: 44px; padding: 6px 12px; font-size: 0.9
 .meldung.fehler { border-color: var(--rot); color: var(--rot); background: color-mix(in srgb, var(--rot) 8%, transparent); }
 .meldung.ok { border-color: var(--gruen); color: var(--gruen); background: color-mix(in srgb, var(--gruen) 8%, transparent); }
 .meldung.info { border-color: var(--linie); color: var(--leise); }
+.meldung.warn { border-color: var(--orange-text); color: var(--orange-text); background: color-mix(in srgb, var(--orange-text) 8%, transparent); }
 
 .marke {
   display: inline-block;

@@ -666,7 +666,13 @@ export const T = {
       'Name und Verein stehen immer im Turnier. Welche weiteren Angaben sollen hier geführt werden? Alles, was im Turnier steht, kann jeder sehen, der den Link hat. Nicht gewählte Angaben bleiben nur im Spielerpool.',
     ort: 'Ort / Halle',
     tische: 'Anzahl Tische',
-    tischeKurz: (n: number) => `${n} Tische`,
+    tischeKurz: (n: number) => `Anzahl Tische: ${n}`,
+    namensKonflikt: {
+      nachname: (mit: string, verein: string) => `Im Verein ${verein || '(ohne Verein)'} gibt es schon „${mit}“. Bitte mindestens den Anfangsbuchstaben des Nachnamens angeben, damit niemand verwechselt wird.`,
+      weiter: (mit: string, verein: string) => `Im Verein ${verein || '(ohne Verein)'} gibt es schon „${mit}“. Bitte den Nachnamen weiter ausschreiben, bis sich die Namen unterscheiden.`,
+      gleich: (mit: string, verein: string) => `„${mit}“ (${verein || 'ohne Verein'}) gibt es schon. Ist es dieselbe Person, bitte nicht doppelt anlegen – sonst ein Unterscheidungsmerkmal ergänzen (z. B. „jun.“ oder den zweiten Vornamen).`,
+    },
+    tischeOffen: 'Anzahl Tische: noch offen',
     angabenOrt: 'Die Angaben im Turnier, Ort und Anzahl Tische stellst du unter „Konkurrenzen“ ganz oben ein.',
     suchen: 'Suchen',
     auswahl: (n: number) => (n === 1 ? '1 ausgewählt' : `${n} ausgewählt`),
@@ -971,7 +977,14 @@ export const T = {
     auslosungText: 'Die Auslosung lässt sich wiederholen und von Hand ändern. Nach dem Start geht das nur noch für Spieler, die noch nicht gespielt haben.',
     auslosen: 'Auslosen',
     neuAuslosen: 'Neu auslosen',
-    veraltet: 'Die Meldungen haben sich geändert – bitte neu auslosen.',
+    veraltet: 'Die Meldungen haben sich seit der Auslosung geändert. „Nur anpassen“ nimmt Fehlende heraus und lost Neue ein – alle anderen bleiben, wo sie sind. Oder ganz neu auslosen.',
+    verworfen: 'Die Einstellungen haben sich nach der Auslosung geändert (z. B. Modus, Setzung, Gruppengröße oder Klassen). Die alte Auslosung passt nicht mehr – bitte neu auslosen.',
+    anpassen: 'Nur anpassen',
+    anpassenHilfe:
+      'Für Änderungen nach dem Check-in: Wer fehlt, fällt heraus, Nachgemeldete werden eingelost (gegen die schwächer Gesetzten bzw. in die kleinsten Gruppen, Vereine möglichst getrennt). Alle anderen behalten ihren Platz. Nur wenn Gruppen sonst ungleich groß würden oder im K.-o. zwei Freilose aufeinanderträfen, rückt jemand um. Ändert sich die Größe des K.-o.-Baums, geht nur „Neu auslosen“.',
+    anpassenNicht: (grund: string) => `Anpassen geht hier nicht: ${grund} Bitte „Neu auslosen“.`,
+    angepasst: (raus: string[], neu: string[], um: string[]) =>
+      ['Auslosung angepasst.', raus.length ? `Heraus: ${raus.join(', ')}.` : '', neu.length ? `Eingelost: ${neu.join(', ')}.` : '', um.length ? `Umgesetzt: ${um.join(', ')}.` : ''].filter(Boolean).join(' '),
     anzahlGruppen: 'Anzahl Gruppen',
     tauschenText: 'Zum Tauschen zwei Spieler nacheinander antippen.',
     getauscht: 'Getauscht.',
@@ -1006,6 +1019,8 @@ export const T = {
     } as Record<string, string>,
   },
   spiele: {
+    nochAuslosen: 'Noch auszulosen',
+    zurAuslosung: 'Zur Auslosung →',
     zwischenstand: (a: number, b: number) => `${a}:${b} (läuft)`,
     titel: 'Spiele',
     filter: { offen: 'Offen', fertig: 'Gespielt', alle: 'Alle' } as Record<string, string>,
@@ -1830,6 +1845,10 @@ export const T = {
       paar: (n: number) => `Paar ${n}`,
       einzelnFuer: (k: string) => `${k}: einzeln melden (Leitung ordnet zu)`,
       mannschaftNeu: '+ Mannschaft',
+      aendern: 'Meldung ändern',
+      aendernText: (wer: string, verein: string) => `Gruppenanmeldung von ${wer}${verein ? ` (${verein})` : ''}. Spieler ergänzen, streichen oder ersetzen und Mannschaften neu zusammenstellen. Bestehende Meldungen behalten ihren Platz; Konkurrenzen, die schon laufen, ändert nur die Turnierleitung.`,
+      aendernSenden: 'Änderung speichern',
+      geaendert: 'Die Änderung ist gespeichert. Du bekommst eine Bestätigung per Mail; die Turnierleitung wird informiert.',
       mannschaftName: 'Name der Mannschaft',
       mannschaftSpieler: 'Spieler der Mannschaft',
       staerke: (min: number, max: number) => (min === max ? `${min} Spieler` : `${min} bis ${max} Spieler`),
@@ -2622,6 +2641,33 @@ export const T = {
     aendern: 'Ändern',
     mehrBeendete: (n: number) => `${n} weitere beendete Spiele unter „Spiele“.`,
   },
+  zuschauer: {
+    vor: (datum: string | null) =>
+      datum
+        ? `Das Turnier beginnt am ${new Date(datum + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. Sobald die ersten Spiele laufen, gibt es hier die Live-Anzeige.`
+        : 'Das Turnier hat noch nicht begonnen. Sobald die ersten Spiele laufen, gibt es hier die Live-Anzeige.',
+    nach: (ende: number | null) =>
+      `Das Turnier ist ${ende ? `am ${new Date(ende).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })} ` : ''}zu Ende gegangen. Ergebnisse sind für Zuschauer nur bis 7 Tage danach zu sehen – Teilnehmende sehen sie mit ihrer Kennung.`,
+    laeuft: 'Das Turnier läuft. Spiele, Tische und Stände siehst du in der Live-Anzeige.',
+    liveOeffnen: 'Live-Anzeige öffnen',
+  },
+  teamklassen: {
+    titel: 'Nach Team-Wertung in Klassen aufteilen',
+    text: 'Die Team-Wertung ist die Summe der LivePZ bzw. TTR der Stammspieler. Je Klasse entsteht eine eigene Konkurrenz mit denselben Einstellungen (Spielsystem, Modus, Gewinnsätze); die Teams werden dorthin umgemeldet.',
+    grenzen: 'Obergrenzen (einschließlich)',
+    grenzenHilfe: 'Aufsteigend, durch Komma getrennt. Beispiel 2er-Teams: „2100, 2400, 2700, 3100“ ergibt D bis 2100, C 2101–2400, B 2401–2700, A 2701–3100.',
+    namen: 'Namen der Klassen (unterste zuerst)',
+    hobby: (unten: string) => `Teams mit Hobbyspieler (geschätzter Wert) oder ohne Wert in Klasse ${unten || 'ganz unten'}`,
+    stand: (s: string) => `Gezählt wird: ${s}.`,
+    standAendern: 'Stichtag ändern →',
+    ungeprueft: (namen: string[]) => `Nicht zum Stichtag abgeglichen (${namen.length}): ${namen.join(', ')}. Die Einteilung nutzt die eingetragenen Werte.`,
+    bis: (n: number) => `bis ${n}`,
+    zuViele: (n: number) => `Mehr als ${n} Teams – Gruppengröße prüfen oder eine Klasse teilen.`,
+    zuStark: (grenze: number, teams: string[]) => `Über ${grenze} – bleiben in der Ausgangs-Konkurrenz: ${teams.join(' · ')}`,
+    ohne: (teams: string[]) => `Ohne Wertung – bleiben in der Ausgangs-Konkurrenz: ${teams.join(' · ')}`,
+    anlegen: (n: number) => (n === 1 ? '1 Konkurrenz anlegen und Teams ummelden' : `${n} Konkurrenzen anlegen und Teams ummelden`),
+    frage: (n: number, name: string) => `${n === 1 ? 'Eine Konkurrenz' : `${n} Konkurrenzen`} anlegen und die Teams aus „${name}“ dorthin ummelden?`,
+  },
   livepz: {
     titel: 'Wertung abgleichen',
     hilfe:
@@ -2709,6 +2755,9 @@ export const T = {
     einstStand: 'Stand',
     standAktuell: 'aktuell (am Abgleichtag)',
     standStichtag: (t: string) => `Stichtag ${t}`,
+    standEigen: 'Eigener Stichtag …',
+    standEigenHilfe:
+      'Für Ausschreibungen mit eigenem Stichtag (z. B. „LPZ zum 31.03.“). Die App prüft dann, ob jeder Wert zu diesem Stichtag abgeglichen wurde. Ob TischtennisLive die Rangliste genau zu diesem Tag anzeigt, hängt von der Seite ab – sonst den LivePZ-Verlauf des Spielers öffnen.',
   },
   vereinsliste: {
     titel: 'Vereinsliste TTVSH',

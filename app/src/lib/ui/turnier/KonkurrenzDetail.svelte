@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import Stufenwechsel from './Stufenwechsel.svelte';
   import KonkurrenzMeldungen from './KonkurrenzMeldungen.svelte';
   import { ART, type PoolSpieler } from '@shared/protokoll';
@@ -32,13 +33,24 @@
   import { auslosungWartetAufCheckin } from '../../engine/kasse';
   import { ungeprueftIn } from '../../engine/abfragen';
   import { linkZu, route } from '../../router.svelte';
+  import { auslosungAnpassen } from '../../engine/neuauslosung';
+  import TeamKlassen from './TeamKlassen.svelte';
 
   let {
     z,
     k,
     poolListe,
     eintragen,
-  }: { z: TurnierZustand; k: KonkurrenzZustand; poolListe: PoolSpieler[]; eintragen: (art: string, d: Record<string, unknown>) => Promise<unknown> } = $props();
+    ziel = false,
+  }: { z: TurnierZustand; k: KonkurrenzZustand; poolListe: PoolSpieler[]; eintragen: (art: string, d: Record<string, unknown>) => Promise<unknown>; ziel?: boolean } = $props();
+
+  /* Ab 0.24: Sprung aus „Spiele“ → „Zur Auslosung“: Karte aufklappen und zur Auslosung scrollen */
+  let karte = $state<HTMLDetailsElement | null>(null);
+  onMount(() => {
+    if (!ziel) return;
+    auf = true;
+    void tick().then(() => (karte?.querySelector('[data-testid="auslosen"]') ?? karte)?.scrollIntoView({ block: 'center' }));
+  });
 
   let bearbeiten = $state(false);
 
@@ -99,7 +111,22 @@
   }
 
   async function auslosen() {
+    anpassHinweis = '';
     await los(ART.auslosung, auslosungErstellen(z, k, neuerZufallswert(), gZahl));
+  }
+
+  /* Ab 0.24: Auslosung an geänderte Meldungen anpassen (Fehlende raus, Neue einlosen, Rest bleibt) */
+  let anpassHinweis = $state('');
+  let anpassFehler = $state('');
+  async function anpassen() {
+    anpassFehler = '';
+    const r = auslosungAnpassen(z, k, neuerZufallswert());
+    if (typeof r === 'string') {
+      anpassFehler = T.konk.anpassenNicht(r);
+      return;
+    }
+    await los(ART.auslosung, r.daten);
+    anpassHinweis = T.konk.angepasst(r.raus.map((id) => name(z, id)), r.neu.map((id) => name(z, id)), r.verschoben.map((id) => name(z, id)));
   }
 
   async function tauschenGruppen(a: string, b: string) {
@@ -184,7 +211,7 @@
   }
 </script>
 
-<details class="karte konk" open={auf ?? standardOffen} ontoggle={umgeschaltet} data-testid="konkurrenz">
+<details class="karte konk" bind:this={karte} open={auf ?? standardOffen} ontoggle={umgeschaltet} data-testid="konkurrenz">
   <summary>
     <span>{k.einst.name} <span class="leise">· {doppel || mannschaft ? T.konk.arten[k.einst.art] + ' · ' : ''}{T.konk.modi[k.einst.modus]} · {mannschaft ? T.mannschaft.anzahl(n) : doppel ? T.konk.paare(n) : T.konk.teilnehmer(n)}</span></span>
     <span class="marke">{T.konk.status[istRundenModus(k.einst.modus) && k.status === 'gruppen' ? 'runden' : k.status]}</span>
@@ -202,6 +229,7 @@
 
   {#if !gestartet}
     <KonkurrenzMeldungen {z} {k} {poolListe} {eintragen} />
+    {#if mannschaft && n >= 2}<TeamKlassen {z} {k} {eintragen} />{/if}
 
     {#if k.einst.setzung === 'manuell' && n > 1}
       <h3>{T.konk.setzliste}<Hilfe text={T.konk.setzlisteText} /></h3>
@@ -236,11 +264,22 @@
       {#if ungeprueft > 0 && !begonnen(k)}
         <p class="meldung info abgleich-hinweis" data-testid="abgleich-warnung">{T.livepz.auslosungWarnung(ungeprueft, T.livepz.quellenKurz[z.wertung.quelle])} <a href={linkZu(`t/${route.param}/teilnehmer/abgleich`)}>{T.livepz.zumAbgleich}</a></p>
       {/if}
+      {#if k.auslosungVerworfen && !k.auslosungGruppen && !k.auslosungKo}<p class="meldung warn" data-testid="auslosung-verworfen">{T.konk.verworfen}</p>{/if}
+      {#if (k.auslosungGruppen || k.auslosungKo) && !aktuell}
+        <p class="meldung info" data-testid="auslosung-veraltet">{T.konk.veraltet}</p>
+      {/if}
       <div class="reihe knoepfe">
+        {#if (k.auslosungGruppen || k.auslosungKo) && !aktuell}
+          <span class="mit-hilfe">
+            <button class="ok" onclick={anpassen} disabled={auslosungWartetAufCheckin(z, k)} data-testid="auslosung-anpassen">{T.konk.anpassen}</button>
+            <Hilfe text={T.konk.anpassenHilfe} />
+          </span>
+        {/if}
         <button class:zweit={aktuell} onclick={auslosen} disabled={auslosungWartetAufCheckin(z, k)} data-testid="auslosen">{k.auslosungGruppen || k.auslosungKo ? T.konk.neuAuslosen : T.konk.auslosen}</button>
       </div>
+      {#if anpassFehler}<p class="meldung fehler" role="alert" data-testid="anpassen-fehler">{anpassFehler}</p>{/if}
+      {#if anpassHinweis && aktuell}<p class="meldung ok" role="status" data-testid="anpassen-ok">{anpassHinweis}</p>{/if}
       {#if auslosungWartetAufCheckin(z, k)}<p class="leise">{T.checkin.erstCheckin}</p>{/if}
-      {#if (k.auslosungGruppen || k.auslosungKo) && !aktuell}<p class="meldung info">{T.konk.veraltet}</p>{/if}
       {#if aktuell}
         {#if phase1 === 'gruppen'}
           {#if istRundenModus(k.einst.modus)}<p class="leise">{T.konk.startlisteText}</p>{/if}
@@ -284,6 +323,7 @@
   .setzliste li { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--linie); }
   .nr { width: 2rem; font-variant-numeric: tabular-nums; color: var(--leise); }
   .knoepfe { margin: 12px 0; }
+  .mit-hilfe { display: inline-flex; align-items: center; }
   .aendern { margin-top: 16px; }
   .aendern summary { font-weight: 700; }
   .start { margin-top: 16px; background: var(--k-ok); color: var(--k-ok-text); }

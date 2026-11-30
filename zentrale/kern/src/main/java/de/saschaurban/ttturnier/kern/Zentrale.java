@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,7 +34,7 @@ import java.util.regex.Pattern;
  * Übernahme und Rückgabe von Online-Turnieren, Sicherungen über den Online-Server.
  */
 public final class Zentrale implements HttpServer.Bearbeiter {
-    public static final String VERSION = "0.23.0";
+    public static final String VERSION = "0.24.0";
     /** Platzhalter für Namen entfernter Spieler (wie PHP Api::ENTFERNT_NAME) */
     static final String ENTFERNT_NAME = "Entfernt";
     /** Platzhalter für Begleitpersonen in der Sicht der Zuschauer (wie PHP Api::BEGLEITUNG_NAME) */
@@ -86,6 +87,9 @@ public final class Zentrale implements HttpServer.Bearbeiter {
         ARTEN_JE_AUFGABE.put("oberschiri", Arrays.asList("spiel.ergebnis", "spiel.entschieden", "spiel.zurueckgesetzt", "mannschaft.aufgestellt"));
     }
     static final List<String> NUR_VOLLE_SICHT = Arrays.asList("startgeld.gebucht", "startgeld.storniert", "teilnehmer.eingecheckt", "praemie.ausgezahlt");
+    /** Ab 0.24: Zuschauer vor dem Start bzw. ab 7 Tagen nach dem Ende bekommen nur diese Einträge (wie PHP) */
+    static final List<String> FENSTER_ARTEN = Arrays.asList("turnier.angelegt", "turnier.umbenannt", "turnier.daten", "turnier.abgeschlossen", "turnier.wiedereroeffnet");
+    static final long ZUSCHAUER_TAGE_NACH_ENDE = 7;
     private static final int MAX_KLASSEN = 40;
     /** Unbekannte Turnierkennungen je Anschluss und Viertelstunde, bevor gebremst wird */
     private static final int SUCHE_MAX = 30;
@@ -937,6 +941,9 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             // Mannschaften: noch nicht aufgedeckte Aufstellungen (wie PHP, ab 0.13)
             Set<String> verdeckt = Collections.emptySet();
             Set<String> offen = Collections.emptySet();
+            // Ab 0.24: Zuschauer ohne Kennung nur, solange das Turnier läuft (wie PHP)
+            String fenster = ("zuschauer".equals(sicht) || "kurz".equals(sicht)) ? zuschauerFenster(t) : null;
+            boolean nurKopf = fenster != null && !"offen".equals(fenster);
             // Kasse-Helfer haben die volle Sicht (Zahlungen), sehen Aufstellungen aber erst nach dem Aufdecken (ab 0.16)
             boolean kasseSicht = "voll".equals(sicht) && !leitungsSicht(a, t);
             if (!"voll".equals(sicht) || kasseSicht) {
@@ -961,6 +968,7 @@ public final class Zentrale implements HttpServer.Bearbeiter {
                 bis = seq;
                 // Zahlungen und Check-in nur in der vollen Sicht (wie PHP)
                 if (!"voll".equals(sicht) && NUR_VOLLE_SICHT.contains(e.get("art"))) continue;
+                if (nurKopf && !FENSTER_ARTEN.contains(e.get("art"))) continue;
                 if (verdeckt.contains(String.valueOf(e.get("id")))) continue;
                 Map<String, Object> m = ausgabe(e, true);
                 aus.add("voll".equals(sicht) ? m : gefiltert(m, sicht, weg, begl));
@@ -971,7 +979,9 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             for (String b : offen) filter.add("aufgedeckt:" + b);
             // Eigene Kennung für die Kasse-Sicht (wie PHP): Wechsel Kasse ↔ Leitung lädt alles neu
             if (kasseSicht) filter.add("sicht:kasse");
+            if (nurKopf) filter.add("fenster:" + fenster);
             if (!filter.isEmpty()) antwort.put("filter", filterKennung(filter));
+            if (fenster != null) antwort.put("fenster", fenster);
             return antwort;
         }
     }
@@ -1500,6 +1510,49 @@ public final class Zentrale implements HttpServer.Bearbeiter {
         } catch (DateTimeParseException e) {
             return false;
         }
+    }
+
+    /**
+     * Ab 0.24: Zeitfenster für Zuschauer ohne Kennung – „vor“ (noch keine Konkurrenz gestartet), „offen“ oder „nach“
+     * (mehr als 7 Tage nach dem Abschluss bzw. dem letzten Turniertag). Gleiche Regel wie PHP Api::zuschauerFenster.
+     */
+    String zuschauerFenster(Speicher.Turnier t) {
+        String letzte = null;
+        Object empfangen = null;
+        boolean gestartet = false;
+        for (Map<String, Object> e : t.ereignisse) {
+            Map<String, Object> verfasser = Json.alsObjekt(e.get("autor"));
+            if (verfasser == null || !"leitung".equals(verfasser.get("rolle"))) continue;
+            Object art = e.get("art");
+            if ("turnier.abgeschlossen".equals(art) || "turnier.wiedereroeffnet".equals(art)) {
+                letzte = (String) art;
+                empfangen = e.get("empfangen");
+            } else if ("phase.gestartet".equals(art)) {
+                gestartet = true;
+            }
+        }
+        Long ende = null;
+        if ("turnier.abgeschlossen".equals(letzte) && empfangen instanceof String) {
+            try {
+                ende = Instant.parse((String) empfangen).getEpochSecond();
+            } catch (DateTimeParseException x) {
+                ende = null;
+            }
+        }
+        if (ende == null) {
+            LocalDate tag = gespeichertesEnddatum(t);
+            String d = Objects.toString(t.kopf.get("datum"), "");
+            if (tag == null && d.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                try {
+                    tag = LocalDate.parse(d);
+                } catch (DateTimeParseException x) {
+                    tag = null;
+                }
+            }
+            if (tag != null) ende = tag.atTime(23, 59, 59).toEpochSecond(ZoneOffset.ofHours(1));
+        }
+        if (ende != null && jetzt() > ende + ZUSCHAUER_TAGE_NACH_ENDE * 86400) return "nach";
+        return gestartet ? "offen" : "vor";
     }
 
     private static LocalDate gespeichertesEnddatum(Speicher.Turnier t) {

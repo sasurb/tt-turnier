@@ -6,6 +6,7 @@
   import { hobbyStufe } from '../../engine/stufen';
   import Einstufung from '../Einstufung.svelte';
   import Hilfe from '../Hilfe.svelte';
+  import { namensKonflikt, type NamensAngabe } from '../../engine/namen';
 
   let {
     angaben,
@@ -15,7 +16,10 @@
     knopf,
     speichern,
     abbrechen,
+    andere = [],
   }: {
+    /** Ab 0.24: übrige Spieler (Turnier bzw. Pool) für die Prüfung auf gleiche Namen im selben Verein */
+    andere?: NamensAngabe[];
     angaben: Angabe[];
     start?: Partial<SpielerDaten>;
     mitPool?: boolean;
@@ -55,6 +59,11 @@
   async function absenden(e: SubmitEvent) {
     e.preventDefault();
     if (!d.vorname.trim() && !d.nachname.trim()) return;
+    const konflikt = namensKonflikt({ vorname: d.vorname, nachname: d.nachname, verein: d.verein }, andere);
+    if (konflikt) {
+      fehler = T.tspieler.namensKonflikt[konflikt.art](`${konflikt.mit.vorname} ${konflikt.mit.nachname}`.trim(), d.verein.trim());
+      return;
+    }
     const zahl = (t: string) => (t.trim() === '' ? null : parseInt(t, 10));
     const ttr = zahl(d.ttr);
     const jg = zahl(d.jahrgang);

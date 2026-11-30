@@ -230,14 +230,14 @@
       {/if}
     </div>
   {:else if modus === 'neu'}
-    <SpielerForm angaben={z.angaben} mitPool {vereine} knopf={T.tspieler.hinzufuegen} speichern={neuAnlegen} abbrechen={() => (modus = '')} />
+    <SpielerForm angaben={z.angaben} mitPool {vereine} andere={z.spielerReihe.map((x) => z.spieler[x]!).filter((x) => !x.begleitung)} knopf={T.tspieler.hinzufuegen} speichern={neuAnlegen} abbrechen={() => (modus = '')} />
   {/if}
 
   {#if bearbeite && z.spieler[bearbeite]}
     {@const id = bearbeite}
     <div class="bearbeiten" data-testid="spieler-bearbeiten">
       <h3>{T.tspieler.bearbeitenTitel(spielerName(z.spieler[id]))}</h3>
-      <SpielerForm angaben={z.angaben} {vereine} start={z.spieler[id]!} knopf={T.tspieler.speichern} speichern={(d) => aendern(id, d)} abbrechen={() => (bearbeite = null)} />
+      <SpielerForm angaben={z.angaben} {vereine} andere={z.spielerReihe.filter((x) => x !== id).map((x) => z.spieler[x]!).filter((x) => !x.begleitung)} start={z.spieler[id]!} knopf={T.tspieler.speichern} speichern={(d) => aendern(id, d)} abbrechen={() => (bearbeite = null)} />
     </div>
   {/if}
 

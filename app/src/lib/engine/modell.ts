@@ -328,6 +328,12 @@ export function ttrBereichName(stufe: number, grenzen: number[]): string {
   return name ? `${name} (${stufe === 0 || stufe >= g.length ? bereich : `bis ${g[stufe]! - 1}`})` : bereich;
 }
 
+/**
+ * Ab 0.24: Diese Einstellungen bestimmen die Auslosung. Ändern sie sich vor dem Start, passt eine vorhandene
+ * Auslosung nicht mehr und wird verworfen (neue Auslosung erzwingen).
+ */
+export const BESTIMMT_AUSLOSUNG: readonly (keyof KonkurrenzEinstellungen)[] = ['modus', 'art', 'setzung', 'gesetzte', 'vereinstrennung', 'gruppenGroesse', 'klassenTrennung', 'ttrGrenzen'];
+
 /** Diese Einstellungen lassen sich nach dem Start nicht mehr ändern. */
 export const FEST_NACH_START: readonly (keyof KonkurrenzEinstellungen)[] = [
   'modus',
@@ -578,6 +584,11 @@ export interface KonkurrenzZustand {
   checkinFertig: boolean;
   /** Ab 0.21: Ersetzungen im laufenden Turnier, in Reihenfolge */
   ersetzungen?: Ersetzung[];
+  /**
+   * Ab 0.24: Die Auslosung wurde verworfen, weil sich danach Einstellungen geändert haben, die sie bestimmen
+   * (Modus, Setzung, Gruppengröße, Klassen …). Bis zur neuen Auslosung zeigt die App einen Hinweis.
+   */
+  auslosungVerworfen?: boolean;
 }
 
 export interface Warnung {

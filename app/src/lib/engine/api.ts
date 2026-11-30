@@ -9,6 +9,7 @@ import type {
   AnmeldungInfo,
   AnmeldungSendenAnfrage,
   AnmeldungStand,
+  GruppenAenderungAnfrage,
   AbholenAntwort,
   TurnierInfo,
   CodeEintrag,
@@ -406,6 +407,9 @@ export class Api {
   }
   anmeldungStand(turnier: string, schluessel: string) {
     return this.rufe<AnmeldungStand>('POST', 'anmeldung.stand', { rumpf: { turnier, schluessel } });
+  }
+  anmeldungGruppeAendern(a: GruppenAenderungAnfrage) {
+    return this.rufe<AnmeldungStand>('POST', 'anmeldung.gruppe_aendern', { rumpf: a });
   }
   anmeldungAbmelden(turnier: string, schluessel: string, konkurrenz?: string) {
     return this.rufe<AnmeldungStand>('POST', 'anmeldung.abmelden', { rumpf: { turnier, schluessel, ...(konkurrenz ? { konkurrenz } : {}) } });

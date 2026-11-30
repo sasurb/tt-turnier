@@ -144,6 +144,21 @@
   // Jahrgang unter 18: Hinweis statt Absenden (Minderjährige meldet der Verein bzw. eine Mannschaftsleitung)
   const zuJung = $derived(f.jahrgang.length === 4 && Number.isInteger(Number(f.jahrgang)) && new Date().getFullYear() - Number(f.jahrgang) < 18);
 
+  /* Ab 0.24: Gruppenanmeldung über den Link ändern */
+  let aendernOffen = $state(false);
+  let aendernInfo = $state<AnmeldungInfo | null>(null);
+  let geaendert = $state(false);
+  async function aendernStarten() {
+    fehler = '';
+    try {
+      aendernInfo ??= await api.anmeldungInfo(turnier);
+      aendernOffen = true;
+      geaendert = false;
+    } catch (x) {
+      fehler = fehlerText(x, T.app.fehlerAllgemein);
+    }
+  }
+
   async function abmelden(konkurrenz?: string) {
     if (!schluessel || !confirm(T.meldung.abmeldenFrage)) return;
     sendet = true;
@@ -186,11 +201,23 @@
     {#if !stand.bestaetigt}
       <!-- erst bestätigen -->
     {:else if stand.abmeldbar && stand.konkurrenzen.some((x) => x.status !== 'abgemeldet')}
-      <button class="gefahr" disabled={sendet} onclick={() => abmelden()} data-testid="meldung-abmelden">{T.meldung.abmeldenAlle}</button>
+      <div class="reihe">
+        {#if stand.aenderbar && stand.gruppeDaten && !aendernOffen}
+          <button class="ok" onclick={aendernStarten} data-testid="meldung-aendern">{T.meldung.gruppe.aendern}</button>
+        {/if}
+        <button class="gefahr" disabled={sendet} onclick={() => abmelden()} data-testid="meldung-abmelden">{T.meldung.abmeldenAlle}</button>
+      </div>
+      {#if geaendert}<p class="meldung ok" role="status" data-testid="meldung-geaendert">{T.meldung.gruppe.geaendert}</p>{/if}
     {:else if !stand.abmeldbar}
       <p class="leise">{T.meldung.nichtAbmeldbar}</p>
     {/if}
   </section>
+  {#if aendernOffen && aendernInfo && stand.gruppeDaten && schluessel}
+    <h2>{T.meldung.gruppe.aendern}</h2>
+    <GruppenMeldung info={aendernInfo} {turnier} vorher={stand.gruppeDaten} {schluessel} leitungName={{ vorname: stand.vorname, nachname: stand.nachname }}
+      gesendet={(neu) => { if (neu) stand = neu; aendernOffen = false; geaendert = true; scrollTo(0, 0); }} />
+    <button class="zweit neutral" onclick={() => (aendernOffen = false)}>{T.app.abbrechen}</button>
+  {/if}
   {#if stand.startgeld > 0}
     <section class="karte">
       <h2>{T.meldung.startgeldSumme(euro(stand.startgeld))}</h2>

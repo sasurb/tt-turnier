@@ -28,7 +28,7 @@
 <details class="karte abschnitt" data-testid="abschnitt-angaben">
   <summary>
     <h2 class="titel">{T.tspieler.angabenTitel}</h2>
-    <span class="leise">Name, Verein{#each z.angaben as a (a)}, {angabenText[a]}{/each}{z.tische ? ` · ${T.tspieler.tischeKurz(z.tische)}` : ''}</span>
+    <span class="leise">Name, Verein{#each z.angaben as a (a)}, {angabenText[a]}{/each} · <span data-testid="angaben-tische">{z.tische ? T.tspieler.tischeKurz(z.tische) : T.tspieler.tischeOffen}</span></span>
   </summary>
   <form onsubmit={datenSpeichern}>
     <p class="leise">{T.tspieler.angabenText}<Hilfe text={T.tspieler.angabenOrt} /></p>

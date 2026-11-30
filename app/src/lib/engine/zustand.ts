@@ -30,6 +30,7 @@ import {
   ALLE_ARTEN,
   ALLES_OEFFENTLICH,
   FEST_NACH_START,
+  BESTIMMT_AUSLOSUNG,
   MODI,
   MODI_MANNSCHAFT,
   KUERZEL_MUSTER,
@@ -121,6 +122,8 @@ export interface TurnierZustand {
   /** Ausgezahlte Siegprämien (ab 0.18, nur volle Sicht) */
   auszahlungen: Auszahlung[];
   abgeschlossen: boolean;
+  /** Ab 0.24: Zeit des Abschlusses (Server-Empfang) – ab 7 Tagen danach sehen Zuschauer nur noch einen Hinweis */
+  abgeschlossenAm: string | null;
   notizen: {
     id: string;
     text: string;
@@ -180,6 +183,7 @@ export function leererZustand(): TurnierZustand {
     buchungen: [],
     auszahlungen: [],
     abgeschlossen: false,
+    abgeschlossenAm: null,
     notizen: [],
     anzahlEreignisse: 0,
     spieler: leer(),
@@ -1034,9 +1038,11 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
         break;
       }
       z.abgeschlossen = true;
+      z.abgeschlossenAm = e.empfangen ?? e.zeit;
       break;
     case ART.turnierWiedereroeffnet:
       z.abgeschlossen = false;
+      z.abgeschlossenAm = null;
       break;
     case ART.testNotiz: {
       if (typeof d.text === 'string') {
@@ -1168,6 +1174,12 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
       if (neu.art !== k.einst.art && (k.meldungen.length || Object.keys(k.paare).length)) {
         warnen('Einzel/Doppel lässt sich nur ohne Meldungen umstellen.');
         neu.art = k.einst.art;
+      }
+      // Ab 0.24: Ändert sich vor dem Start, was die Auslosung bestimmt, gilt sie nicht mehr – neu auslosen
+      if (!begonnen(k) && (k.auslosungGruppen || k.auslosungKo) && BESTIMMT_AUSLOSUNG.some((f) => JSON.stringify(neu[f]) !== JSON.stringify(k.einst[f]))) {
+        k.auslosungGruppen = null;
+        k.auslosungKo = null;
+        k.auslosungVerworfen = true;
       }
       k.einst = neu;
       statusAktualisieren(k);
@@ -1334,7 +1346,16 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
         warnen('Nach dem Start lässt sich die Setzliste nicht mehr ändern.');
         break;
       }
-      if (Array.isArray(d.liste)) k.setzliste = d.liste.filter((x): x is string => typeof x === 'string' && k.meldungen.includes(x));
+      if (Array.isArray(d.liste)) {
+        const neu = d.liste.filter((x): x is string => typeof x === 'string' && k.meldungen.includes(x));
+        // Ab 0.24: Neue Setzliste nach der Auslosung (manuelle Setzung) → Auslosung neu
+        if (k.einst.setzung === 'manuell' && (k.auslosungGruppen || k.auslosungKo) && JSON.stringify(neu) !== JSON.stringify(k.setzliste ?? [])) {
+          k.auslosungGruppen = null;
+          k.auslosungKo = null;
+          k.auslosungVerworfen = true;
+        }
+        k.setzliste = neu;
+      }
       break;
     }
 
@@ -1364,6 +1385,7 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
           break;
         }
         k.auslosungGruppen = { zufall, gruppen: g as string[][] };
+        delete k.auslosungVerworfen;
       } else if (d.phase === 'ko') {
         if (k.gestartet.ko || (k.einst.modus === 'gruppen_ko' && !k.gestartet.gruppen) || !mitKo(k.einst.modus)) {
           warnen('Der K.-o.-Baum lässt sich jetzt nicht auslosen.');
@@ -1384,6 +1406,7 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
           break;
         }
         k.auslosungKo = { zufall, plaetze: p as (string | null)[] };
+        delete k.auslosungVerworfen;
       }
       break;
     }
@@ -2138,7 +2161,11 @@ function teilEreignis(z: TurnierZustand, k: KonkurrenzZustand, s: Spiel, nr: num
   const einst = einstFuer(k, s);
   const vorher = s.gewinner;
   const f = spielEreignis(z, { ...k, einst: { ...einst, festeSaetze: null, endrunde: null } }, pseudo, e, d, leitung, aufgaben);
-  if (f) return f.replace('Dieses Spiel kann noch nicht eingetragen werden.', 'Dieses Spiel kann erst eingetragen werden, wenn beide Aufstellungen stehen.');
+  if (f)
+    return f.replace(
+      'Dieses Spiel kann noch nicht eingetragen werden.',
+      t.stufeWartet ? 'Dieses Spiel ist erst dran, wenn die Spiele davor unentschieden stehen.' : 'Dieses Spiel kann erst eingetragen werden, wenn beide Aufstellungen stehen.',
+    );
   const sicherung = b.teile[String(nr)];
   b.teile[String(nr)] = { eintrag: pseudo.eintrag, stand: pseudo.stand, alternativen: pseudo.alternativen, angefochtenVon: pseudo.angefochtenVon, aTeam: s.a ?? '' };
   if (s.phase === 'ko') {

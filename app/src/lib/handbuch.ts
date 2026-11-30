@@ -237,6 +237,14 @@ export const HANDBUCH: HandbuchKapitel[] = [
           'Rechtzeitig offline erfasste Ergebnisse, die erst nach dem Enddatum eintreffen, prüft die Turnierleitung unter „Spiele“. Offene Streitfälle machen die Wertung vorläufig.',
           'Unter „Konkurrenzen“ → Konkurrenz → „Auslosen“: Die App schlägt Gruppengröße und Setzung (nach TTR) vor. In der Vorschau kannst du Spieler tauschen, bevor du startest.',
           'Freilose gehen zuerst an Gesetzte, Setzpositionen 1 oben, 2 unten, 3 und 4 gelost.',
+          'Im Reiter „Spiele“ führt „Zur Auslosung“ direkt zu jeder Konkurrenz, die noch nicht begonnen hat.',
+        ],
+      },
+      {
+        titel: 'Änderungen vor dem Start',
+        text: [
+          'Ändern sich nach der Auslosung Modus, Setzung, Gruppengröße oder Klassen, verwirft die App die Auslosung – bitte neu auslosen.',
+          'Haben sich nur die Meldungen geändert (z. B. nach dem Check-in), gibt es zwei Wege: „Nur anpassen“ nimmt Fehlende heraus und lost Nachgemeldete ein, alle anderen bleiben, wo sie sind. „Neu auslosen“ lost alles neu.',
         ],
       },
       {
@@ -431,9 +439,17 @@ export const HANDBUCH: HandbuchKapitel[] = [
         ],
       },
       {
+        titel: 'Klassen nach Team-Wertung (z. B. 2er-Teams)',
+        text: [
+          'Alle Teams zuerst in eine Mannschafts-Konkurrenz melden. Dort „Nach Team-Wertung in Klassen aufteilen“: Die Summe der LivePZ bzw. TTR der Stammspieler entscheidet (Vorschlag: D bis 2100, C bis 2400, B bis 2700, A bis 3100). Teams mit Hobbyspielern kommen wahlweise in die unterste Klasse.',
+          'Für einen Stichtag laut Ausschreibung (z. B. 31.03.) unter „Einstellungen“ → „Wertung“ einen eigenen Stichtag wählen und die Werte abgleichen. Nicht abgeglichene Spieler zeigt die Aufteilung als Hinweis an.',
+          'Gruppenanmeldungen kann die Mannschaftsleitung bis zum Vortag über ihren Link ändern (Spieler ersetzen oder streichen). Unter „Teilnehmer“ → „Anmeldungen“ übernimmt die Leitung die Änderung ins Turnier.',
+        ],
+      },
+      {
         titel: 'Anlegen',
         text: [
-          '1. Unter „Konkurrenzen“ eine neue Konkurrenz mit „Mannschaft“ anlegen und das Spielsystem wählen: Bundessystem, Werner-Scheffler-System, Sechser-Paarkreuz-System, Braunschweiger System, Corbillon-Cup, Zweier-System (2 Einzel + Doppel), Olympisches System, Swaythling-Cup oder eine eigene Spielfolge. Möglich sind Gruppen + K.-o., Gruppen + Platzierungsgruppen, Jeder gegen jeden und K.-o.',
+          '1. Unter „Konkurrenzen“ eine neue Konkurrenz mit „Mannschaft“ anlegen und das Spielsystem wählen: Bundessystem, Werner-Scheffler-System, Sechser-Paarkreuz-System, Braunschweiger System, Corbillon-Cup, Zweier-System (2 Einzel + Doppel), Zweier-System mit gekreuzten Einzeln (bei 1:1 erst A1–B2 und A2–B1, bei 2:2 das Doppel), Olympisches System, Swaythling-Cup oder eine eigene Spielfolge. Möglich sind Gruppen + K.-o., Gruppen + Platzierungsgruppen, Jeder gegen jeden und K.-o.',
           '2. Bei der Konkurrenz „Mannschaft melden“: Name, Verein, Spieler (mehr als nötig ist erlaubt) und die Mannschaftsführung wählen.',
           '3. Auslosen und starten wie bei Einzeln. Eine Begegnung belegt einen Tisch – mit „Eine Begegnung spielt an zwei Tischen“ zwei; beim Aufruf (auch automatisch) kommt der zweite Tisch dazu.',
           'Braunschweiger System: Jede Mannschaft tritt als Dreier- oder Vierermannschaft an (Einzelposition 4 leer = Dreier). Die Spielfolge richtet sich danach, zwei Doppel gibt es nur bei Vierer gegen Vierer. Es werden immer alle 10 Spiele gespielt, 5:5 ist ein Unentschieden.',
@@ -604,7 +620,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
     id: 'sichtbarkeit',
     titel: 'Was sehen Spieler und Zuschauer?',
     fuer: ['leitung', 'spieler', 'zuschauer'],
-    einleitung: 'Zuschauer brauchen nur die Turnierkennung. Sie sehen so wenig persönliche Angaben wie möglich.',
+    einleitung: 'Zuschauer brauchen nur die Turnierkennung. Sie sehen nur die Live-Anzeige – und nur, solange das Turnier läuft: von der ersten gestarteten Konkurrenz bis 7 Tage nach dem Ende. Davor und danach steht dort nur ein Hinweis auf Beginn bzw. Ende.',
     abschnitte: [
       {
         titel: 'Datenschutz',

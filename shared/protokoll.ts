@@ -761,6 +761,12 @@ export interface AbholenAntwort {
    */
   filter?: string;
   /**
+   * Ab 0.24 (nur Sichten zuschauer/kurz): Zeitfenster für Zuschauer ohne Kennung. „vor“ (keine Konkurrenz gestartet)
+   * und „nach“ (mehr als 7 Tage nach dem Ende) liefern nur turnier.angelegt/umbenannt/daten/abgeschlossen/wiedereroeffnet;
+   * die Filter-Kennung enthält dann „fenster:…“, damit Geräte beim Wechsel alles neu abholen.
+   */
+  fenster?: 'vor' | 'offen' | 'nach';
+  /**
    * Ab 0.11: bis zu dieser Laufnummer gelesen. Der Datenschutz-Filter kann Einträge weglassen (z. B.
    * Startgeld für Zuschauer) – das Gerät holt beim nächsten Mal ab hier ab.
    */
@@ -1013,6 +1019,26 @@ export interface AnmeldungStand {
   bestaetigt: boolean;
   /** Gruppenanmeldung (ab 0.18): Namen der Gemeldeten stehen in „name“ je Konkurrenz */
   gruppe?: boolean;
+  /** Ab 0.24 (bestätigte Gruppenanmeldung): über den Link änderbar (bis zum Vortag) */
+  aenderbar?: boolean;
+  /** Ab 0.24: Personen und Meldungen der Gruppe zum Ändern (nur für den Inhaber des Links) */
+  gruppeDaten?: GruppenStand;
+}
+export interface GruppenStand {
+  verein: string;
+  personen: GruppenPerson[];
+  meldungen: { konkurrenz: string; nr: number; status: AnmeldeStatus | null; wer: string[]; mannschaft?: { name: string; fuehrer: string; wechsler: string[] } }[];
+}
+/**
+ * Ab 0.24: POST anmeldung.gruppe_aendern { turnier, schluessel, personen, meldungen } → AnmeldungStand. Personen mit
+ * bekannter pid bleiben dieselben (neue bekommen eine neue Kennung), Meldungen mit gleicher Nummer und Konkurrenz behalten
+ * ihren Platz; Weggefallene gelten als abgemeldet. Laufende Konkurrenzen ändert nur die Turnierleitung.
+ */
+export interface GruppenAenderungAnfrage {
+  turnier: string;
+  schluessel: string;
+  personen: (GruppenAnmeldungAnfrage['personen'][number] & { pid?: string })[];
+  meldungen: (GruppenAnmeldungAnfrage['meldungen'][number] & { nr?: number })[];
 }
 /**
  * Gruppenanmeldung (ab 0.18) über POST anmeldung.senden: Eine volljährige Mannschaftsleitung meldet Personen (auch

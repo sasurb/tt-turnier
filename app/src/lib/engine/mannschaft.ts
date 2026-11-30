@@ -8,7 +8,7 @@ import { einstFuer, type Ergebnis, type ErgebnisEintrag, type ErgebnisStand, typ
  * Spielsystems. Spielfolgen nach DTTB-Wettspielordnung E 6 (Stand 01.06.2024) bzw. ITTF (Olympisches System).
  */
 
-export type SystemId = 'paarkreuz6' | 'bundes4' | 'scheffler4' | 'braunschweig' | 'swaythling3' | 'swaythling_mod' | 'olympisch3' | 'corbillon2' | 'zweier3' | 'eigen';
+export type SystemId = 'paarkreuz6' | 'bundes4' | 'scheffler4' | 'braunschweig' | 'swaythling3' | 'swaythling_mod' | 'olympisch3' | 'corbillon2' | 'zweier3' | 'zweier_kreuz' | 'eigen';
 
 /** Ein Teilspiel der Spielfolge: Einzel (Positionen 1…n) oder Doppel (Doppel 1…d) */
 export interface TeilDef {
@@ -25,6 +25,11 @@ export interface SpielSystem {
   /** Doppel je Mannschaft */
   doppel: number;
   folge: TeilDef[];
+  /**
+   * Abbruchstufen (ab 0.24): Nach so vielen Teilspielen ist die Begegnung entschieden, wenn eine Mannschaft vorn liegt;
+   * bei Gleichstand geht es mit der nächsten Stufe weiter. Ohne Stufen: entschieden mit mehr als der Hälfte der Siege.
+   */
+  stufen?: number[];
 }
 
 const E = (a: number, b: number): TeilDef => ({ art: 'einzel', a, b });
@@ -89,6 +94,16 @@ export const SYSTEME: Record<Exclude<SystemId, 'eigen'>, SpielSystem> = {
     einzel: 2,
     doppel: 1,
     folge: [E(1, 1), E(2, 2), D(1, 1)],
+    stufen: [2],
+  },
+  zweier_kreuz: {
+    id: 'zweier_kreuz',
+    name: 'Zweier-System mit gekreuzten Einzeln (bei 1:1 gekreuzte Einzel, bei 2:2 Doppel)',
+    einzel: 2,
+    doppel: 1,
+    // A1–B1, A2–B2; bei 1:1 A1–B2, A2–B1; bei 2:2 das Doppel
+    folge: [E(1, 1), E(2, 2), E(1, 2), E(2, 1), D(1, 1)],
+    stufen: [2, 4],
   },
   corbillon2: {
     id: 'corbillon2',
@@ -99,7 +114,7 @@ export const SYSTEME: Record<Exclude<SystemId, 'eigen'>, SpielSystem> = {
   },
 };
 
-export const SYSTEM_REIHE: SystemId[] = ['bundes4', 'scheffler4', 'paarkreuz6', 'braunschweig', 'corbillon2', 'zweier3', 'olympisch3', 'swaythling3', 'swaythling_mod', 'eigen'];
+export const SYSTEM_REIHE: SystemId[] = ['bundes4', 'scheffler4', 'paarkreuz6', 'braunschweig', 'corbillon2', 'zweier3', 'zweier_kreuz', 'olympisch3', 'swaythling3', 'swaythling_mod', 'eigen'];
 
 /**
  * Braunschweiger System (Spielfolge nach BTTV-Merkblatt): Jede Mannschaft tritt in den Einzeln als Dreier- oder
@@ -246,6 +261,41 @@ export function bisSiege(sys: SpielSystem): number {
   return Math.floor(sys.folge.length / 2) + 1;
 }
 
+/** Siege, mit denen eine Begegnung frühestens gewonnen ist (Stufensystem: Siege der ersten Stufe) */
+export function mindestSiege(sys: SpielSystem): number {
+  return sys.stufen?.length ? sys.stufen[0]! : bisSiege(sys);
+}
+
+function erledigt(t: Pick<TeilSpiel, 'status'>): boolean {
+  return t.status === 'gespielt' || t.status === 'kampflos' || t.status === 'entfallen';
+}
+
+/**
+ * Wo ist die Begegnung entschieden (Zahl der zählenden Teilspiele)? null = noch offen. Stufensystem: nach einer
+ * fertigen Stufe ohne Gleichstand; sonst sobald eine Mannschaft mehr als die Hälfte der Siege hat.
+ */
+export function entscheidungNach(sys: SpielSystem, teile: Pick<TeilSpiel, 'status' | 'ergebnis'>[]): number | null {
+  if (sys.stufen?.length) {
+    for (const s of sys.stufen) {
+      const vorn = teile.slice(0, s);
+      if (vorn.length < s || !vorn.every(erledigt)) return null;
+      const st = zwischenstand(vorn);
+      if (st.siegeA !== st.siegeB) return s;
+    }
+    return null;
+  }
+  const st = zwischenstand(teile);
+  const ziel = bisSiege(sys);
+  return st.siegeA >= ziel || st.siegeB >= ziel ? teile.length : null;
+}
+
+/** Stufensystem: erstes Teilspiel, das erst nach der laufenden Stufe drankommt (null = keine Wartenden) */
+function stufeWartetAb(sys: SpielSystem, teile: Pick<TeilSpiel, 'status'>[]): number | null {
+  if (!sys.stufen?.length) return null;
+  for (const s of sys.stufen) if (!teile.slice(0, s).every(erledigt)) return s;
+  return null;
+}
+
 /** Spieler, die je Mannschaft mindestens gebraucht werden */
 export function mindestSpieler(sys: SpielSystem): number {
   if (sys.id === 'braunschweig') return 3;
@@ -323,6 +373,8 @@ export interface TeilSpiel {
   alternativen: ErgebnisEintrag[];
   angefochtenVon: Autor | null;
   gewinner: Seite | null;
+  /** Stufensystem (ab 0.24): kommt erst dran, wenn die laufende Stufe unentschieden endet */
+  stufeWartet?: boolean;
 }
 
 export const TEIL_TRENNER = '~';
@@ -425,11 +477,19 @@ export function teileVon(k: KonkurrenzZustand, s: Spiel): TeilSpiel[] {
       gewinner: ergebnis?.gewinner ?? null,
     };
   });
-  // Entschieden und nicht durchspielen: offene Teilspiele entfallen
-  const st = zwischenstand(teile);
-  const ziel = bisSiege(sys);
-  if (!durchspielenVon(einst) && (st.siegeA >= ziel || st.siegeB >= ziel)) {
+  if (durchspielenVon(einst)) return teile;
+  // Entschieden: offene Teilspiele entfallen. Stufensystem noch offen: die nächste Stufe wartet auf die laufende.
+  const ende = entscheidungNach(sys, teile);
+  if (ende !== null) {
     for (const t of teile) if (t.status === 'offen' || t.status === 'wartet') t.status = 'entfallen';
+  } else {
+    const ab = stufeWartetAb(sys, teile);
+    if (ab !== null)
+      for (const t of teile.slice(ab))
+        if (t.status === 'offen') {
+          t.status = 'wartet';
+          t.stufeWartet = true;
+        }
   }
   return teile;
 }
@@ -446,7 +506,7 @@ export interface Zwischenstand {
   gespielt: number;
 }
 
-export function zwischenstand(teile: TeilSpiel[]): Zwischenstand {
+export function zwischenstand(teile: Pick<TeilSpiel, 'ergebnis'>[]): Zwischenstand {
   const z: Zwischenstand = { siegeA: 0, siegeB: 0, satzA: 0, satzB: 0, ballA: 0, ballB: 0, baelleBekannt: true, gespielt: 0 };
   for (const t of teile) {
     const e = t.ergebnis;
@@ -479,10 +539,9 @@ export function begegnungAuswerten(k: KonkurrenzZustand, s: Spiel): { eintrag: E
   const sys = systemVon(einst);
   const teile = teileVon(k, s);
   const st = zwischenstand(teile);
-  const ziel = bisSiege(sys);
   const durch = durchspielenVon(einst);
   const fertig = teile.every((t) => t.status !== 'offen' && t.status !== 'wartet');
-  const entschieden = durch ? fertig : st.siegeA >= ziel || st.siegeB >= ziel || fertig;
+  const entschieden = durch ? fertig : entscheidungNach(sys, teile) !== null || fertig;
   if (!entschieden || st.gespielt === 0) return { eintrag: null, stand: null, losNoetig: false };
   let gewinner: Seite | null = st.siegeA > st.siegeB ? 'a' : st.siegeB > st.siegeA ? 'b' : null;
   let losNoetig = false;
@@ -531,7 +590,7 @@ export function kampflosBegegnung(verlierer: Seite, einst: KonkurrenzEinstellung
   const sys = systemVon(einst);
   const e = kampflosErgebnis(verlierer, einst);
   // Braunschweig: alle 10 Spiele gehen an den Gegner (es wird immer durchgespielt)
-  const n = durchspielenVon(einst) ? sys.folge.length : bisSiege(sys);
+  const n = durchspielenVon(einst) ? sys.folge.length : mindestSiege(sys);
   const mal = (x: number | null) => (x === null ? null : x * n);
   return {
     ...e,

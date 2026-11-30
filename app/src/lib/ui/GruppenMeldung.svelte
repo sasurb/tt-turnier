@@ -3,7 +3,7 @@
    * Gruppenanmeldung (ab 0.18, Frage 8C): Eine volljährige Mannschaftsleitung meldet mehrere Personen – auch
    * Minderjährige, ohne deren E-Mail – für Einzel, Doppel/Mixed und Mannschaften. Alle Mails gehen an sie.
    */
-  import type { AnmeldungInfo, AnmeldungKonkurrenz } from '@shared/protokoll';
+  import type { AnmeldungInfo, AnmeldungKonkurrenz, AnmeldungStand, GruppenStand } from '@shared/protokoll';
   import { GRUPPE_MAX_PERSONEN } from '@shared/protokoll';
   import { T } from '../texte';
   import { api } from '../dienste';
@@ -13,22 +13,70 @@
   import Hilfe from './Hilfe.svelte';
   import { vereinsVorschlaege } from '../vereine';
 
-  let { info, turnier, gesendet }: { info: AnmeldungInfo; turnier: string; gesendet: () => void } = $props();
+  let {
+    info,
+    turnier,
+    gesendet,
+    vorher = null,
+    schluessel = null,
+    leitungName = null,
+  }: {
+    info: AnmeldungInfo;
+    turnier: string;
+    gesendet: (stand?: AnmeldungStand) => void;
+    /** Ab 0.24: bestehende Gruppenanmeldung ändern (über den Link der Mannschaftsleitung) */
+    vorher?: GruppenStand | null;
+    schluessel?: string | null;
+    leitungName?: { vorname: string; nachname: string } | null;
+  } = $props();
 
-  interface Person { key: number; vorname: string; nachname: string; ttr: string; klasse: string; geschlecht: string; jahrgang: string }
-  interface Team { key: number; name: string; spieler: number[]; fuehrer: number; wechsler: number[] }
+  interface Person { key: number; pid?: string; vorname: string; nachname: string; ttr: string; klasse: string; geschlecht: string; jahrgang: string }
+  interface Team { key: number; nr?: number; name: string; spieler: number[]; fuehrer: number; wechsler: number[] }
 
-  let naechster = 3;
-  const neuePerson = (key: number): Person => ({ key, vorname: '', nachname: '', ttr: '', klasse: '', geschlecht: '', jahrgang: '' });
-  let leitung = $state({ vorname: '', nachname: '', verein: '', email: '' });
-  let personen = $state<Person[]>([neuePerson(1), neuePerson(2)]);
-  /** Einzelmeldungen je Konkurrenz: Schlüssel der Personen */
   // svelte-ignore state_referenced_locally
-  let einzeln = $state<Record<string, number[]>>(Object.fromEntries(info.einstellungen.konkurrenzen.map((k) => [k.id, []])));
-  /** Paare je Konkurrenz */
-  let paare = $state<Record<string, [number | '', number | ''][]>>({});
+  const aendern = !!vorher && !!schluessel;
+  const neuePerson = (key: number): Person => ({ key, vorname: '', nachname: '', ttr: '', klasse: '', geschlecht: '', jahrgang: '' });
+  /* Ab 0.24: Ausgangsstand beim Ändern – Personen behalten ihre Kennung, Meldungen ihre Nummer */
+  function startwerte() {
+    const pers: Person[] = [];
+    const ein: Record<string, number[]> = Object.fromEntries(info.einstellungen.konkurrenzen.map((k) => [k.id, []]));
+    const einNr: Record<string, number> = {};
+    const pa: Record<string, [number | '', number | '', number?][]> = {};
+    const te: Record<string, Team[]> = {};
+    let n = 1;
+    if (!vorher) return { pers: [neuePerson(1), neuePerson(2)], ein, einNr, pa, te, n: 3 };
+    const keyVon = new Map<string, number>();
+    for (const p of vorher.personen) {
+      keyVon.set(p.pid, n);
+      pers.push({ key: n++, pid: p.pid, vorname: p.vorname, nachname: p.nachname, ttr: p.ttr === null ? '' : String(p.ttr), klasse: p.klasse ?? '', geschlecht: p.geschlecht ?? '', jahrgang: p.jahrgang === null ? '' : String(p.jahrgang) });
+    }
+    for (const m of vorher.meldungen) {
+      if (m.status === 'abgemeldet' || !(m.konkurrenz in ein)) continue;
+      const keys = m.wer.map((pid) => keyVon.get(pid)).filter((x): x is number => x !== undefined);
+      if (m.mannschaft) {
+        (te[m.konkurrenz] ??= []).push({ key: n++, nr: m.nr, name: m.mannschaft.name, spieler: keys, fuehrer: m.mannschaft.fuehrer === 'leitung' ? -1 : (keyVon.get(m.mannschaft.fuehrer) ?? -1), wechsler: m.mannschaft.wechsler.map((pid) => keyVon.get(pid)).filter((x): x is number => x !== undefined) });
+      } else if (keys.length === 2) {
+        (pa[m.konkurrenz] ??= []).push([keys[0]!, keys[1]!, m.nr]);
+      } else if (keys.length === 1) {
+        ein[m.konkurrenz]!.push(keys[0]!);
+        einNr[`${m.konkurrenz}|${keys[0]}`] = m.nr;
+      }
+    }
+    return { pers, ein, einNr, pa, te, n };
+  }
+  // svelte-ignore state_referenced_locally
+  const st = startwerte();
+  let naechster = st.n;
+  const einzelNr = st.einNr;
+  // svelte-ignore state_referenced_locally
+  let leitung = $state({ vorname: leitungName?.vorname ?? '', nachname: leitungName?.nachname ?? '', verein: vorher?.verein ?? '', email: '' });
+  let personen = $state<Person[]>(st.pers);
+  /** Einzelmeldungen je Konkurrenz: Schlüssel der Personen */
+  let einzeln = $state<Record<string, number[]>>(st.ein);
+  /** Paare je Konkurrenz (dritter Wert: Nummer der bestehenden Meldung) */
+  let paare = $state<Record<string, [number | '', number | '', number?][]>>(st.pa);
   /** Mannschaften je Konkurrenz */
-  let teams = $state<Record<string, Team[]>>({});
+  let teams = $state<Record<string, Team[]>>(st.te);
   let volljaehrig = $state(false);
   let eltern = $state(false);
   let datenschutz = $state(false);
@@ -64,12 +112,13 @@
   /** Meldungen für den Server (Indizes statt Schlüssel) */
   const meldungen = $derived.by(() => {
     const idx = (key: number) => personen.findIndex((p) => p.key === key);
-    const aus: { konkurrenz: string; personen: number[]; name?: string; fuehrer?: number; wechsler?: number[] }[] = [];
+    const aus: { konkurrenz: string; personen: number[]; name?: string; fuehrer?: number; wechsler?: number[]; nr?: number }[] = [];
+    const mitNr = (nr: number | undefined) => (aendern && nr !== undefined ? { nr } : {});
     for (const k of info.einstellungen.konkurrenzen) {
-      for (const key of einzeln[k.id] ?? []) if (idx(key) >= 0) aus.push({ konkurrenz: k.id, personen: [idx(key)] });
-      for (const [a, b] of paare[k.id] ?? []) if (a !== '' && b !== '' && a !== b) aus.push({ konkurrenz: k.id, personen: [idx(a), idx(b)] });
+      for (const key of einzeln[k.id] ?? []) if (idx(key) >= 0) aus.push({ konkurrenz: k.id, personen: [idx(key)], ...mitNr(einzelNr[`${k.id}|${key}`]) });
+      for (const [a, b, nr] of paare[k.id] ?? []) if (a !== '' && b !== '' && a !== b) aus.push({ konkurrenz: k.id, personen: [idx(a), idx(b)], ...mitNr(nr) });
       for (const t of teams[k.id] ?? [])
-        aus.push({ konkurrenz: k.id, personen: t.spieler.map(idx).filter((x) => x >= 0), name: t.name.trim(), fuehrer: t.fuehrer === -1 ? -1 : idx(t.fuehrer), wechsler: t.wechsler.map(idx).filter((x) => x >= 0) });
+        aus.push({ konkurrenz: k.id, personen: t.spieler.map(idx).filter((x) => x >= 0), name: t.name.trim(), fuehrer: t.fuehrer === -1 ? -1 : idx(t.fuehrer), wechsler: t.wechsler.map(idx).filter((x) => x >= 0), ...mitNr(t.nr) });
     }
     return aus;
   });
@@ -79,7 +128,9 @@
     ),
   );
   const vollstaendig = $derived(
-    !!leitung.vorname.trim() &&
+    aendern
+      ? personen.length > 0 && personen.every(personOk) && meldungen.length > 0 && teamsOk
+      : !!leitung.vorname.trim() &&
       !!leitung.nachname.trim() &&
       leitung.verein.trim().length >= 2 &&
       /.+@.+\..+/.test(leitung.email.trim()) &&
@@ -101,6 +152,25 @@
     sendet = true;
     fehler = '';
     const zahl = (t: string) => (t.trim() === '' ? null : Number(t));
+    const personenDaten = personen.map((p) => ({
+      ...(aendern && p.pid ? { pid: p.pid } : {}),
+      vorname: p.vorname.trim(),
+      nachname: p.nachname.trim(),
+      ttr: pflicht.has('ttr') ? zahl(p.ttr) : null,
+      klasse: pflicht.has('klasse') ? p.klasse.trim() || null : null,
+      geschlecht: pflicht.has('geschlecht') ? ((p.geschlecht || null) as 'm' | 'w' | 'd' | null) : null,
+      jahrgang: pflicht.has('jahrgang') ? zahl(p.jahrgang) : null,
+    }));
+    if (aendern) {
+      try {
+        gesendet(await api.anmeldungGruppeAendern({ turnier, schluessel: schluessel!, personen: personenDaten, meldungen }));
+      } catch (x) {
+        fehler = fehlerText(x, T.app.fehlerAllgemein);
+      } finally {
+        sendet = false;
+      }
+      return;
+    }
     try {
       await api.anmeldungSenden({
         turnier,
@@ -134,6 +204,9 @@
 </script>
 
 <form class="karte" onsubmit={senden} novalidate data-testid="gruppen-meldung">
+  {#if aendern}
+  <p class="leise" data-testid="g-aendern-text">{T.meldung.gruppe.aendernText(`${leitung.vorname} ${leitung.nachname}`.trim(), leitung.verein)}</p>
+  {:else}
   <h2>{T.meldung.gruppe.leitung}</h2>
   <div class="raster">
     <label>{T.meldung.vorname}<input bind:value={leitung.vorname} autocomplete="given-name" maxlength="80" /></label>
@@ -143,6 +216,7 @@
   <datalist id="gruppe-vereine">{#each vereinsVorschlaege() as v (v)}<option value={v}></option>{/each}</datalist>
   <div class="label-zeile"><label for="g-email">{T.meldung.email}</label><Hilfe text={T.meldung.emailHilfe} /></div>
   <input id="g-email" type="email" bind:value={leitung.email} autocomplete="email" maxlength="190" />
+  {/if}
 
   <h2>{T.meldung.gruppe.personen} <span class="leise">({personen.length})</span><Hilfe text={T.meldung.gruppe.personenHilfe} /></h2>
   <ol class="personen">
@@ -230,14 +304,16 @@
   {/each}
 
   <p class="leise" data-testid="g-zusammenfassung">{T.meldung.gruppe.zusammenfassung(personen.length, meldungen.length)}</p>
+  {#if !aendern}
   <label class="haken"><input type="checkbox" bind:checked={volljaehrig} data-testid="g-volljaehrig" /> {T.meldung.gruppe.volljaehrig}</label>
   <label class="haken"><input type="checkbox" bind:checked={eltern} data-testid="g-eltern" /> {T.meldung.gruppe.eltern}</label>
   <p class="leise textbaustein">{T.textbaustein.text(info.turnier.veranstalter)}</p>
   <label class="haken"><input type="checkbox" bind:checked={datenschutz} data-testid="g-datenschutz" /> <span>{T.meldung.datenschutz} <a href={linkZu('datenschutz')} target="_blank" rel="noopener">{T.meldung.datenschutzLink}</a></span></label>
   <label class="haken"><input type="checkbox" bind:checked={verteiler} /> {T.verteiler.ausAnmeldung}</label>
   <div class="fang" aria-hidden="true"><label for="gw">Website</label><input id="gw" bind:value={website} tabindex="-1" autocomplete="off" /></div>
+  {/if}
   {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
-  <button type="submit" class="breit ok" disabled={sendet} data-testid="g-senden">{T.meldung.gruppe.senden}</button>
+  <button type="submit" class="breit ok" disabled={sendet} data-testid="g-senden">{aendern ? T.meldung.gruppe.aendernSenden : T.meldung.gruppe.senden}</button>
 </form>
 
 <style>

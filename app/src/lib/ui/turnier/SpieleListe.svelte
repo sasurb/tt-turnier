@@ -4,7 +4,7 @@
   import { alleSpiele, pruefliste, spieleVon, tische } from '../../engine/abfragen';
   import { uhrzeitText, type Spiel } from '../../engine/modell';
   import { zeitplanGedrosselt, zeitplanSofort } from '../../engine/zeitplan';
-  import type { TurnierZustand } from '../../engine/zustand';
+  import { begonnen, type TurnierZustand } from '../../engine/zustand';
   import Stufenwechsel from './Stufenwechsel.svelte';
   import SpielKarte from './SpielKarte.svelte';
 
@@ -17,9 +17,12 @@
     mitSchiri = false,
     stufeEintragen,
     tischLink = null,
-  }: { z: TurnierZustand; leitung: boolean; tischLink?: string | null; stufeEintragen?: (art: string, daten: Record<string, unknown>) => Promise<unknown>; ich?: string | null; nurMeine?: boolean; mitSchiri?: boolean; oeffnen: (s: Spiel) => void } = $props();
+    auslosungLink = null,
+  }: { z: TurnierZustand; leitung: boolean; tischLink?: string | null; auslosungLink?: string | null; stufeEintragen?: (art: string, daten: Record<string, unknown>) => Promise<unknown>; ich?: string | null; nurMeine?: boolean; mitSchiri?: boolean; oeffnen: (s: Spiel) => void } = $props();
 
   let filter = $state<'offen' | 'fertig' | 'alle'>('offen');
+  /** Ab 0.24: Konkurrenzen mit Meldungen, die noch nicht begonnen haben – Knopf „Zur Auslosung“ */
+  const auszulosen = $derived(auslosungLink ? z.konkurrenzReihe.map((id) => z.konkurrenzen[id]!).filter((k) => !begonnen(k) && k.meldungen.length >= 2) : []);
   let konkurrenz = $state('');
 
   const frei = $derived(tischLink ? tische(z).filter((t) => !t.spiel && !t.gesperrt).length : 0);
@@ -63,6 +66,19 @@
   }
 </script>
 
+{#if auszulosen.length}
+  <section class="karte auslosen" data-testid="zur-auslosung-karte">
+    <h2>{T.spiele.nochAuslosen}</h2>
+    <ul class="liste">
+      {#each auszulosen as k (k.id)}
+        <li class="reihe">
+          <span class="wachsen">{k.einst.name} <span class="leise">· {T.konk.teilnehmer(k.meldungen.length)}</span></span>
+          <a class="knopf ok" href={linkZu(`${auslosungLink}/${k.id}`)} data-testid="zur-auslosung">{T.spiele.zurAuslosung}</a>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
 {#if tischLink && frei}
   <a class="knopf zweit" href={linkZu(tischLink)}>{frei === 1 ? '1 freier Tisch' : `${frei} freie Tische`}</a>
 {/if}
@@ -112,6 +128,8 @@
 
 <style>
   .pruef { border-color: var(--orange); }
+  .auslosen { border-color: var(--k-ok); }
+  .auslosen .liste li { padding: 4px 0; }
   .filter { margin-bottom: 12px; }
   .chips { display: flex; gap: 6px; }
   .spiele-raster { --spalte: 23rem; }

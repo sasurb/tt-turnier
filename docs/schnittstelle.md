@@ -157,6 +157,13 @@ Alle Kennungen haben 8 Ziffern, geschrieben als zwei Viererblöcke („4839 2017
 - `spiel.aufgerufen`: `schiri` nur noch als `{spieler}`; frei eingetippte Namen fallen weg
 - `autor.name` ist leer (Rolle, `spieler`, `helfer` bleiben – die App braucht sie für die Rechteprüfung)
 
+Ab 0.24 gilt für `zuschauer` und `kurz` ein Zeitfenster (Feld `fenster` in der Antwort): `vor` (noch kein
+`phase.gestartet` der Leitung) und `nach` (mehr als 7 Tage nach dem letzten `turnier.abgeschlossen` ohne spätere
+Wiedereröffnung bzw. nach dem End-/Turniertag, 23:59 Uhr) liefern nur `turnier.angelegt`, `turnier.umbenannt`,
+`turnier.daten`, `turnier.abgeschlossen` und `turnier.wiedereroeffnet`; dazu enthält die Filter-Kennung
+`fenster:vor` bzw. `fenster:nach`, damit Geräte beim Wechsel alles neu abholen. `offen` liefert wie bisher.
+PHP-Server und Zentrale rechnen gleich (`Api::zuschauerFenster`, `Zentrale.zuschauerFenster`, App: `engine/zuschauer.ts`).
+
 Steht im letzten `turnier.daten` der Leitung `namen: "kurz"`, ist die Sicht `kurz`: zusätzlich wird der
 Nachname zu „M.“ gekürzt. `namen: "voll"` (Standard) hebt das auf. Der Filter lässt alle Ereignisse
 gültig – die Berechnung auf dem Gerät kommt mit fehlenden Feldern aus. Ändert sich die Sicht eines
@@ -296,6 +303,7 @@ bekommen die neue Sicht `helfer` (sonst wie `voll`). Ändert jemand anderes als 
 | POST | `anmeldung.stand` | Schlüssel | Stand ansehen, ohne zu bestätigen (Mail-Scanner öffnen Links) |
 | POST | `anmeldung.bestaetigen` | Schlüssel | bestätigt per Knopf (vergibt Platz/Warteliste, einmalig) bzw. liefert den Stand |
 | POST | `anmeldung.abmelden` | Schlüssel | `{konkurrenz?}` – abmelden bis zum Vortag; Warteliste rückt nach (Mail) |
+| POST | `anmeldung.gruppe_aendern` | Schlüssel | ab 0.24: `{personen: [{pid?, …}], meldungen: [{konkurrenz, personen, nr?, name?, fuehrer?, wechsler?}]}` – Gruppenanmeldung ändern bis zum Vortag; gleiche Prüfungen wie beim Anmelden; Meldungen mit gleicher `nr` und Konkurrenz behalten ihren Platz, neue werden vergeben, weggefallene abgemeldet (Nachrücken); laufende Konkurrenzen nur über die Leitung (409); 20 Änderungen/Tag; Antwort `AnmeldungStand` (mit `aenderbar`, `gruppeDaten`) |
 | GET | `anmeldungen&turnier=` | Leitung | Einstellungen mit `vorab` und alle Anmeldungen mit E-Mail |
 | POST | `anmeldung.einstellungen` | Leitung | öffnen/schließen, Meldeschluss, Konkurrenzen (`max`, `startgeld`, `vorab`), Pflichtangaben, Bank, Hinweis; öffnen nur mit Turnierdatum |
 | POST | `anmeldung.aendern` | Leitung | `{id, konkurrenz, status}` (Mail an die Person, Nachrücken) |

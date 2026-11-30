@@ -55,6 +55,7 @@
   import { meinAufruf, name as tnName } from '../engine/abfragen';
   import { appHinweisAn, neueAnmeldungen } from '../anmeldeHinweis';
   import { benachrichtigen, mitteilungEinstellung, wachHalten, wachHaltenErneuern, type MitteilungEinstellung } from '../mitteilung';
+  import { turnierEnde, zuschauerFenster } from '../engine/zuschauer';
 
   let { id, reiter = null, code = null, weitere = [] }: { id: string; reiter?: string | null; code?: string | null; weitere?: string[] } = $props();
 
@@ -844,6 +845,27 @@
   <div class="meldung fehler" role="alert">{fehler}</div>
   {#if wechsel}<button onclick={() => location.reload()}>Neu laden</button>{/if}
   <a class="knopf zweit" href={linkZu('')}>{T.app.zurueck}</a>
+{:else if rolle === 'zuschauer' && !lokal && zustand}
+  <!-- ab 0.24: Zuschauer ohne eigene Kennung sehen nur die Live-Anzeige, solange das Turnier läuft -->
+  {@const fenster = zuschauerFenster({ ...zustand, datum: zustand.datum ?? eintrag?.datum ?? null }, jetzt)}
+  <section class="karte zuschauer" data-testid="zuschauer-ansicht" data-fenster={fenster}>
+    <div class="titelzeile"><h1>{name}</h1><StatusAnzeige {status} {lokal} /></div>
+    {#if !darfSchreiben && eintrag?.konto && !app.sitzung}
+      <div class="meldung info" role="status">{T.zugang.kontoAbgemeldet} <a href={linkZu('anmelden')}>{T.kopf.anmelden}</a></div>
+    {/if}
+    {#if fenster === 'vor'}
+      <p class="meldung info" data-testid="zuschauer-vor">{T.zuschauer.vor(zustand.datum ?? eintrag?.datum ?? null)}</p>
+    {:else if fenster === 'nach'}
+      <p class="meldung info" data-testid="zuschauer-nach">{T.zuschauer.nach(turnierEnde(zustand))}</p>
+    {:else}
+      <p>{T.zuschauer.laeuft}</p>
+      <a class="knopf ok breit" href={linkZu(`live/${id}`)} data-testid="zuschauer-live">{T.zuschauer.liveOeffnen}</a>
+    {/if}
+  </section>
+  <details class="karte mitmachen" open={!!zugangFehler}>
+    <summary>{T.zugang.titel}</summary>
+    <Mitmachen anmelden={mitCodeAnmelden} fehler={zugangFehler} />
+  </details>
 {:else}
 {#snippet titelInhalt(imLeitstand: boolean)}
   <h1>{name}</h1>
@@ -1001,7 +1023,7 @@
           {/each}
         </section>
       {/if}
-      <SpieleListe z={zustand} leitung={leitung || helferRecht} stufeEintragen={leitung ? eintragen : undefined} tischLink={mitTischen && (leitung || darfAufgabe('aufruf')) ? `t/${id}/tische` : null} {ich} mitSchiri={rolle !== 'zuschauer'} {oeffnen} />
+      <SpieleListe z={zustand} leitung={leitung || helferRecht} auslosungLink={leitung ? `t/${id}/konkurrenzen` : null} stufeEintragen={leitung ? eintragen : undefined} tischLink={mitTischen && (leitung || darfAufgabe('aufruf')) ? `t/${id}/tische` : null} {ich} mitSchiri={rolle !== 'zuschauer'} {oeffnen} />
     {:else if aktiv === 'tabellen'}
       {#if leitung && verdeckt}
         <div class="meldung info reihe" role="status">
@@ -1045,7 +1067,7 @@
     {:else if aktiv === 'kasse'}
       <KasseTab z={zustand} turnierId={id} {leitung} {eintragen} />
     {:else if aktiv === 'konkurrenzen'}
-      <KonkurrenzenTab z={zustand} turnierId={id} {eintragen} />
+      <KonkurrenzenTab z={zustand} turnierId={id} {eintragen} ziel={weitere[0] ?? null} />
     {:else if aktiv === 'drucken'}
       <DruckExport z={zustand} {id} {leitung} {lokal} />
     {:else if aktiv === 'zugaenge'}
@@ -1165,6 +1187,8 @@
   .kopf .reihe:empty { display: none; }
   .eintrag.wartet { opacity: 0.75; }
   .erinnerung { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--text); border-color: var(--orange); }
+  .zuschauer .titelzeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .zuschauer h1 { margin: 0; overflow-wrap: anywhere; }
   .mitmachen > :global(form) { border: 0; box-shadow: none; padding: 0; margin: 8px 0 0; }
   /* Reiter: am Handy/Tablet Leiste oben, am PC Seitenleiste links (ab 0.20 mit Bereichsfarbe und Symbol) */
   .reiter {

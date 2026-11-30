@@ -305,6 +305,37 @@ test('Gruppenanmeldung mit Mannschaft, Übernahme, Mannschafts-Check-in, Auslosu
   await karte.getByTestId('checkin-abschliessen').click();
   await expect(karte.getByTestId('checkin-konkurrenz')).toContainText('Check-in abgeschlossen');
   await expect(karte.getByTestId('auslosen')).toBeEnabled();
+
+  // 0.24: Mannschaftsleitung ändert ihre Meldung über den Link – Max ersetzt Tom in der Mannschaft
+  const p2 = await neuerKontext(browser, info);
+  await p2.goto(`./${link}`);
+  await p2.getByTestId('meldung-aendern').click();
+  const g2 = p2.getByTestId('gruppen-meldung');
+  await expect(g2.getByTestId('g-aendern-text')).toContainText('Mona Leiterin');
+  await expect(g2.getByTestId('g-vorname')).toHaveCount(2);
+  await g2.getByTestId('g-person-neu').click();
+  await g2.getByTestId('g-vorname').nth(2).fill('Max');
+  await g2.getByTestId('g-nachname').nth(2).fill('Mittel');
+  const team2 = g2.locator('fieldset.konkurrenz', { hasText: 'Teams' }).getByTestId('g-team');
+  await team2.getByLabel('Tom Block').first().uncheck();
+  await team2.getByLabel('Max Mittel').first().check();
+  await layoutPruefen(p2, g2);
+  await bild(p2, '24-gruppe-aendern');
+  await g2.getByTestId('g-senden').click();
+  await expect(p2.getByTestId('meldung-geaendert')).toBeVisible();
+  await expect(p2.getByTestId('meldung-stand')).toContainText('Teams: TSV Jugend I');
+  await expect(p2.getByTestId('meldung-stand')).toContainText('Max Mittel');
+  expect(letzteMail(leiterin, /Änderung gespeichert/)).toBeTruthy();
+  await p2.context().close();
+  await reiterOeffnen(page, /^Teilnehmer/);
+  await teilnehmerTab(page, /Online-Anmeldungen/);
+  await page.reload();
+  await page.getByTestId('anmeldung-uebernehmen').click();
+  await expect(page.getByText(/Änderung\(en\) übernommen/)).toBeVisible();
+  await reiterOeffnen(page, 'Konkurrenzen');
+  const teamsKarte = page.getByTestId('konkurrenz').filter({ hasText: 'Teams' });
+  await expect(teamsKarte.getByTestId('mannschaften')).toContainText('Max Mittel');
+  await expect(teamsKarte.getByTestId('mannschaften')).not.toContainText('Tom Block');
 });
 
 test('Schnelles Spiel, Übernahme in die Sparte, Favorit, Siegprämie', async ({ page }, info) => {

@@ -120,7 +120,12 @@ function gruppeUebernehmen(z: TurnierZustand, a: AnmeldungEintrag, schritte: Ueb
   }
   for (const pid of brauche) {
     const sid = gruppenSpielerId(a.id, pid);
-    if (z.spieler[sid] || !ID_MUSTER.test(sid)) continue;
+    const da = z.spieler[sid];
+    const p0 = personen.get(pid);
+    if (da && p0 && (da.vorname !== p0.vorname || da.nachname !== p0.nachname)) {
+      hinweise.push(`${da.vorname} ${da.nachname}: in der Anmeldung jetzt „${p0.vorname} ${p0.nachname}“ – bitte unter „Teilnehmer“ prüfen.`);
+    }
+    if (da || !ID_MUSTER.test(sid)) continue;
     const daten: Record<string, unknown> = { id: sid, vorname: pid === 'leitung' ? a.vorname : personen.get(pid)?.vorname ?? '', nachname: pid === 'leitung' ? a.nachname : personen.get(pid)?.nachname ?? '', verein: a.verein };
     if (pid === 'leitung') daten.begleitung = true;
     const p = personen.get(pid);
@@ -135,30 +140,92 @@ function gruppeUebernehmen(z: TurnierZustand, a: AnmeldungEintrag, schritte: Ueb
     }
     schritte.push({ id: `anm-${sid}`, art: ART.spielerAngelegt, daten, text: `${name(pid)}: ${pid === 'leitung' ? 'Begleitperson' : 'Spieler'} anlegen` });
   }
-  for (const x of mitPlatz) {
+  for (const x of a.konkurrenzen) {
     const k = z.konkurrenzen[x.id];
-    if (!k) continue;
-    const ids = x.wer!.map((pid) => gruppenSpielerId(a.id, pid));
-    const wer = x.wer!.map(name).join(' / ');
+    if (!k || !Array.isArray(x.wer)) continue;
+    const ids = x.wer.map((pid) => gruppenSpielerId(a.id, pid));
+    const wer = x.wer.map(name).join(' / ');
     const nr = x.eintrag ?? 0;
+    const mid = `m-${a.id}${nr}`;
+    const paarId = `p-${a.id}${nr}`;
+    // Mannschaft nach „Klassen nach Team-Wertung“ in eine andere Konkurrenz umgemeldet: dort weiterführen (Befund N7)
+    if (x.mannschaft && !(k.mannschaften[mid] && k.meldungen.includes(mid))) {
+      const woanders = z.konkurrenzReihe.map((id) => z.konkurrenzen[id]!).find((kk) => kk.id !== k.id && kk.mannschaften[mid] && kk.meldungen.includes(mid));
+      if (woanders) {
+        if (x.status !== 'platz') {
+          if (begonnen(woanders)) hinweise.push(`${x.mannschaft.name}: über den Link abgemeldet, „${woanders.einst.name}“ läuft schon (Rückzug von Hand).`);
+          else schritte.push({ id: null, art: ART.teilnehmerAbgemeldet, daten: { konkurrenz: woanders.id, id: mid }, text: `${x.mannschaft.name}: Meldung in „${woanders.einst.name}“ streichen` });
+        } else {
+          const m = woanders.mannschaften[mid]!;
+          const ids2 = x.wer.map((pid) => gruppenSpielerId(a.id, pid));
+          const fuehrer = x.mannschaft.fuehrer ? gruppenSpielerId(a.id, x.mannschaft.fuehrer) : null;
+          const wechsler = x.mannschaft.wechsler.map((pid) => gruppenSpielerId(a.id, pid));
+          const gleich = (p: string[], q: string[]) => p.length === q.length && p.every((v) => q.includes(v));
+          if (!(m.name === x.mannschaft.name && m.fuehrer === fuehrer && gleich(m.spieler, ids2) && gleich(m.wechsler ?? [], wechsler))) {
+            if (begonnen(woanders)) hinweise.push(`${x.mannschaft.name}: über den Link geändert, „${woanders.einst.name}“ läuft schon – bitte prüfen.`);
+            else schritte.push({ id: null, art: ART.mannschaftGemeldet, daten: { konkurrenz: woanders.id, id: mid, name: x.mannschaft.name, verein: a.verein, spieler: ids2, fuehrer, wechsler }, text: `${x.mannschaft.name}: Mannschaft in „${woanders.einst.name}“ anpassen` });
+          }
+        }
+        continue;
+      }
+    }
+    // Ab 0.24: Teilnehmer, der im Turnier schon für diese Meldung steht (die Mannschaftsleitung kann über ihren Link ändern)
+    const bisher =
+      k.mannschaften[mid] && k.meldungen.includes(mid) ? mid
+      : k.paare[paarId] && k.meldungen.includes(paarId) ? paarId
+      : k.einst.art === 'einzel' && ids.length === 1 && k.meldungen.includes(ids[0]!) ? ids[0]!
+      : null;
+    if (x.status !== 'platz') {
+      // Dieselbe Person hat für diese Konkurrenz noch eine Meldung mit Platz (neu gemeldet) – nicht streichen (Befund M3)
+      if (bisher && ids.length === 1 && a.konkurrenzen.some((y) => y !== x && y.id === x.id && y.status === 'platz' && y.wer?.length === 1 && y.wer[0] === x.wer![0])) continue;
+      if (!bisher) {
+        // Einzeln für Doppel/Mannschaft gemeldet und gestrichen: Paar/Mannschaft bildet die Leitung – nur Hinweis (Befund N8)
+        if (ids.length === 1 && k.einst.art !== 'einzel' && teilnehmerVon(k, ids[0]!))
+          hinweise.push(`${wer}: über den Link aus „${k.einst.name}“ abgemeldet – Paar bzw. Mannschaft bitte von Hand anpassen.`);
+        continue;
+      }
+      if (begonnen(k)) hinweise.push(`${wer}: „${k.einst.name}“ – über den Link abgemeldet, die Konkurrenz läuft schon (Rückzug von Hand).`);
+      else schritte.push({ id: null, art: ART.teilnehmerAbgemeldet, daten: { konkurrenz: k.id, id: bisher }, text: `${wer}: Meldung in „${k.einst.name}“ streichen` });
+      continue;
+    }
+    if (k.einst.art === 'mannschaft' && x.mannschaft) {
+      const fuehrer = x.mannschaft.fuehrer ? gruppenSpielerId(a.id, x.mannschaft.fuehrer) : null;
+      const wechsler = x.mannschaft.wechsler.map((pid) => gruppenSpielerId(a.id, pid));
+      const daten = { konkurrenz: k.id, id: mid, name: x.mannschaft.name, verein: a.verein, spieler: ids, fuehrer, wechsler };
+      const m = bisher === mid ? k.mannschaften[mid]! : null;
+      if (m) {
+        const gleich = (p: string[], q: string[]) => p.length === q.length && p.every((v) => q.includes(v));
+        if (m.name === daten.name && m.fuehrer === fuehrer && gleich(m.spieler, ids) && gleich(m.wechsler ?? [], wechsler)) continue;
+        if (begonnen(k)) hinweise.push(`${x.mannschaft.name}: über den Link geändert, „${k.einst.name}“ läuft schon – bitte unter „Konkurrenzen“ prüfen.`);
+        else schritte.push({ id: null, art: ART.mannschaftGemeldet, daten, text: `${x.mannschaft.name}: Mannschaft in „${k.einst.name}“ anpassen` });
+        continue;
+      }
+      if (ids.some((sid) => teilnehmerVon(k, sid))) continue;
+      if (begonnen(k)) hinweise.push(`${wer}: „${k.einst.name}“ läuft schon – bitte unter „Konkurrenzen“ nachmelden.`);
+      else schritte.push({ id: null, art: ART.mannschaftGemeldet, daten, text: `${x.mannschaft.name}: Mannschaft in „${k.einst.name}“ melden` });
+      continue;
+    }
+    if (bisher === paarId) {
+      const p = k.paare[paarId]!;
+      if (ids.length === 2 && p.spieler.every((v) => ids.includes(v))) continue;
+      if (begonnen(k)) {
+        hinweise.push(`${wer}: Paar über den Link geändert, „${k.einst.name}“ läuft schon – bitte von Hand ersetzen.`);
+        continue;
+      }
+      schritte.push({ id: null, art: ART.teilnehmerAbgemeldet, daten: { konkurrenz: k.id, id: paarId }, text: `${k.einst.name}: bisheriges Paar streichen` });
+      if (ids.length === 2) schritte.push({ id: null, art: ART.paarGemeldet, daten: { konkurrenz: k.id, id: paarId, spieler: ids }, text: `${wer}: Paar in „${k.einst.name}“ melden` });
+      continue;
+    }
     if (ids.some((sid) => teilnehmerVon(k, sid))) continue;
     if (begonnen(k)) {
       hinweise.push(`${wer}: „${k.einst.name}“ läuft schon – bitte unter „Konkurrenzen“ nachmelden.`);
       continue;
     }
-    if (k.einst.art === 'einzel' || (ids.length === 1 && !x.mannschaft)) {
+    if (k.einst.art === 'einzel' || ids.length === 1) {
       if (k.einst.art === 'einzel') schritte.push({ id: null, art: ART.teilnehmerGemeldet, daten: { konkurrenz: k.id, id: ids[0] }, text: `${wer}: in „${k.einst.name}“ melden` });
       else hinweise.push(`${wer}: ${k.einst.name} – ${k.einst.art === 'mannschaft' ? 'einer Mannschaft zuordnen' : 'Paar von Hand bilden'}.`);
-    } else if (k.einst.art === 'mannschaft' && x.mannschaft) {
-      const fuehrer = x.mannschaft.fuehrer ? gruppenSpielerId(a.id, x.mannschaft.fuehrer) : null;
-      schritte.push({
-        id: null,
-        art: ART.mannschaftGemeldet,
-        daten: { konkurrenz: k.id, id: `m-${a.id}${nr}`, name: x.mannschaft.name, verein: a.verein, spieler: ids, fuehrer, wechsler: x.mannschaft.wechsler.map((pid) => gruppenSpielerId(a.id, pid)) },
-        text: `${x.mannschaft.name}: Mannschaft in „${k.einst.name}“ melden`,
-      });
     } else if (ids.length === 2) {
-      schritte.push({ id: null, art: ART.paarGemeldet, daten: { konkurrenz: k.id, id: `p-${a.id}${nr}`, spieler: ids }, text: `${wer}: Paar in „${k.einst.name}“ melden` });
+      schritte.push({ id: null, art: ART.paarGemeldet, daten: { konkurrenz: k.id, id: paarId, spieler: ids }, text: `${wer}: Paar in „${k.einst.name}“ melden` });
     }
   }
 }

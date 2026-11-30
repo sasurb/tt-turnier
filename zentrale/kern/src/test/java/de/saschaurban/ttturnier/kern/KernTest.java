@@ -192,9 +192,9 @@ public final class KernTest {
         pruefe(a.s == 503, "login gibt es auf der Zentrale nicht");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "X"), konto);
         pruefe(a.s == 400, "Name zu kurz");
-        a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Hallencup", "datum", "2026-12-01"), null);
+        a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Hallencup", "datum", "2027-01-15"), null);
         pruefe(a.s == 401, "Anlegen nur mit Konto");
-        a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Hallencup", "datum", "2026-12-01"), konto);
+        a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Hallencup", "datum", "2027-01-15"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String kontoKennung = (String) Json.alsObjekt(a.g("leitung")).get("code");
         pruefe(a.s == 200 && tid.matches("^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$") && Zentrale.codeGueltig(kontoKennung), "Turnier angelegt: Kennung 8 Zeichen ohne Verwechsler, Leitungskennung");
@@ -248,13 +248,16 @@ public final class KernTest {
         a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("e-0000009", "test.notiz", Json.obj("text", gross.toString())))), leitA, q("turnier", tid), false);
         pruefe(abgelehnt(a, "ungueltig"), "zu große Daten");
         a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false);
-        pruefe("zuschauer".equals(a.t("sicht")) && "".equals(Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(2)).get("autor")).get("name")), "Zuschauer: keine Namen der Eintragenden");
+        pruefe("vor".equals(a.t("fenster")) && a.l("ereignisse").isEmpty() && a.t("filter") != null, "Zuschauer vor dem Start: nur Turnier-Angaben (0.24)");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("e-0000004", "phase.gestartet", Json.obj("konkurrenz", "k", "phase", "gruppen")))), leitA, q("turnier", tid), false);
+        a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false);
+        pruefe("offen".equals(a.t("fenster")) && "zuschauer".equals(a.t("sicht")) && "".equals(Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(2)).get("autor")).get("name")), "Zuschauer: keine Namen der Eintragenden");
         a = rufe(z, "GET", "events", null, leitA, q("turnier", tid, "ab", "0"), false);
         List<Object> evs = a.l("ereignisse");
         Map<String, Object> e2 = Json.alsObjekt(evs.get(1));
-        pruefe(evs.size() == 3 && "Helga".equals(Json.alsObjekt(Json.alsObjekt(evs.get(2)).get("autor")).get("name"))
+        pruefe(evs.size() == 4 && "Helga".equals(Json.alsObjekt(Json.alsObjekt(evs.get(2)).get("autor")).get("name"))
             && Json.schreiben(e2.get("daten")).equals("{\"leer\":{},\"liste\":[]}"), "Abholen: Autor gesetzt, leere Objekte bleiben");
-        a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "2"), false);
+        a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "3"), false);
         pruefe(a.l("ereignisse").size() == 1, "Abholen ab Laufnummer");
         List<Object> viele = new ArrayList<>();
         for (int i = 0; i < 200; i++) viele.add(ev(String.format("v-%07d", i), "test.notiz", Json.obj("i", (long) i)));
@@ -284,7 +287,7 @@ public final class KernTest {
         pruefe(a.s == 200, "Spieler: Ergebnis");
         a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("s-0000009", "spiel.aufgerufen", Json.obj()))), sp, q("turnier", tid), false);
         pruefe(abgelehnt(a, "keine_berechtigung"), "Spieler: kein Aufruf");
-        a = rufe(z, "GET", "events", null, sp, q("turnier", tid, "ab", "203"), false);
+        a = rufe(z, "GET", "events", null, sp, q("turnier", tid, "ab", "204"), false);
         Map<String, Object> autor = Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(0)).get("autor"));
         pruefe("spieler".equals(autor.get("rolle")) && "sp1".equals(autor.get("spieler")) && "Anna".equals(autor.get("name")), "Autor mit Spieler-ID");
         a = rufe(z, "POST", "code.neu", Json.obj("turnier", tid, "rolle", "spieler", "bezug", "sp1"), leitB);
@@ -309,7 +312,7 @@ public final class KernTest {
             pruefe(abgelehnt(a, "keine_berechtigung"), "Spieler-Helfer: kein " + nurLeitung[i]);
         }
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("s-0000004", "spiel.ergebnis", Json.obj()))), spH, q("turnier", tid), false);
-        a = rufe(z, "GET", "events", null, spH, q("turnier", tid, "ab", "204"), false);
+        a = rufe(z, "GET", "events", null, spH, q("turnier", tid, "ab", "205"), false);
         autor = Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(0)).get("autor"));
         pruefe(Boolean.TRUE.equals(autor.get("helfer")) && "sp2".equals(autor.get("spieler")), "Autor mit Helfer-Recht");
         a = rufe(z, "GET", "konto.einstellungen", null, konto);
@@ -375,6 +378,17 @@ public final class KernTest {
         pruefe("voll".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && Long.valueOf(2012).equals(lea.get("jahrgang")) && lea.get("abgleich") != null, "Leitung sieht alles");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("d-0000005", "turnier.daten", Json.obj("namen", "voll")))), leitB, q("turnier", tid), false);
         pruefe("zuschauer".equals(rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false).t("sicht")) && "É.".equals(Zentrale.kurzname(" élise")), "Kurzform zurückgenommen");
+        rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("d-0000006", "turnier.abgeschlossen", Json.obj()))), leitB, q("turnier", tid), false);
+        pruefe("offen".equals(rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false).t("fenster")), "Abgeschlossen: Zuschauer sehen die Ergebnisse noch");
+        long uhrVorher = uhr;
+        uhr += 8 * 86400;
+        a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false);
+        boolean nurKopf = true;
+        for (Object o : a.l("ereignisse")) nurKopf &= String.valueOf(Json.alsObjekt(o).get("art")).startsWith("turnier.");
+        pruefe("nach".equals(a.t("fenster")) && nurKopf && !a.l("ereignisse").isEmpty(), "8 Tage nach dem Abschluss: Zuschauer nur noch Turnier-Angaben");
+        pruefe("voll".equals(rufe(z, "GET", "events", null, leitB, q("turnier", tid, "ab", "0"), false).t("sicht")), "Leitung sieht weiter alles");
+        uhr = uhrVorher;
+        rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("d-0000007", "turnier.wiedereroeffnet", Json.obj()))), leitB, q("turnier", tid), false);
 
         System.out.println("Zugriffsschutz");
         for (int i = 0; i < 30; i++) rufe(z, "POST", "turnier.zugang", Json.obj("turnier", tid, "code", "99999999"), null);
@@ -420,7 +434,7 @@ public final class KernTest {
         System.out.println("Neustart (Daten bleiben)");
         Zentrale z2 = new Zentrale(new Speicher(ordner), new PlattformJvm(null), new Online(2000), () -> uhr);
         a = rufe(z2, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false);
-        pruefe(a.s == 200 && Long.valueOf(210).equals(a.g("hoechsteSeq")), "Ereignisse nach Neustart");
+        pruefe(a.s == 200 && Long.valueOf(213).equals(a.g("hoechsteSeq")), "Ereignisse nach Neustart");
         a = rufe(z2, "POST", "turnier.zugang", Json.obj("turnier", tid, "code", codes.get("h1")), null);
         pruefe(a.s == 200 && "helfer".equals(a.t("rolle")), "Codes nach Neustart");
         a = rufe(z2, "GET", "turnier.einstellungen", null, leitB, q("id", tid), false);
@@ -430,7 +444,7 @@ public final class KernTest {
         Files.write(j, "{\"id\":\"kaputt-00".getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
         Zentrale z3 = new Zentrale(new Speicher(ordner), new PlattformJvm(null), new Online(2000), () -> uhr);
         a = rufe(z3, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false);
-        pruefe(a.s == 200 && Long.valueOf(210).equals(a.g("hoechsteSeq")), "beschädigte letzte Zeile wird übersprungen");
+        pruefe(a.s == 200 && Long.valueOf(213).equals(a.g("hoechsteSeq")), "beschädigte letzte Zeile wird übersprungen");
     }
 
     static void etappe10() throws Exception {
@@ -442,6 +456,7 @@ public final class KernTest {
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(
+            ev("x-0000000", "phase.gestartet", Json.obj("konkurrenz", "zz", "phase", "gruppen")),
             ev("x-0000001", "spieler.angelegt", Json.obj("id", "anna", "vorname", "Anna", "nachname", "Arm", "verein", "TTC")),
             ev("x-0000002", "spieler.angelegt", Json.obj("id", "bert", "vorname", "Bert", "nachname", "Bein", "verein", "TTC")),
             ev("x-0000003", "spieler.entfernt", Json.obj("id", "bert")))), leit, q("turnier", tid), false);
@@ -484,6 +499,7 @@ public final class KernTest {
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(
+            ev("m-0000000", "phase.gestartet", Json.obj("konkurrenz", "zz", "phase", "gruppen")),
             ev("m-0000001", "spieler.angelegt", Json.obj("id", "a1", "vorname", "A", "nachname", "Eins", "verein", "")),
             ev("m-0000002", "spieler.angelegt", Json.obj("id", "a2", "vorname", "A", "nachname", "Zwei", "verein", "")),
             ev("m-0000003", "spieler.angelegt", Json.obj("id", "b1", "vorname", "B", "nachname", "Eins", "verein", "")),
@@ -540,7 +556,7 @@ public final class KernTest {
         z.setzePort(8080);
         String konto = rufe(z, "POST", "zentrale.anmelden", Json.obj(), null, null, true).t("token");
         A a = rufe(z, "GET", "info", null, null);
-        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.23.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
+        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.24.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Kassencup", "datum", "2027-02-01"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");
@@ -810,7 +826,7 @@ public final class KernTest {
         System.out.println("Rückgabe");
         a = rufe(z, "POST", "zentrale.rueckgabe", Json.obj("turnier", tid), null, null, true);
         pruefe(a.s == 200 && Long.valueOf(2).equals(a.g("gesendet")), "Rückgabe: neue Einträge hochgeladen");
-        Map<String, Object> evs = o.rufe(basis, "events", q("turnier", tid, "ab", "0"), null, null);
+        Map<String, Object> evs = o.rufe(basis, "events", q("turnier", tid, "ab", "0"), null, leit); // Zuschauer sähen vor dem Start nichts (0.24)
         List<Object> l = Json.alsListe(evs.get("ereignisse"));
         Map<String, Object> au = Json.alsObjekt(Json.alsObjekt(l.get(2)).get("autor"));
         pruefe(l.size() == 4 && "spieler".equals(au.get("rolle")) && "sp1".equals(au.get("spieler")), "online: Einträge mit ursprünglichem Autor");
@@ -898,6 +914,7 @@ public final class KernTest {
         String et = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String el = a.t("token");
         rufe(z3, "POST", "events", Json.obj("ereignisse", liste(
+            ev("e-0000000", "phase.gestartet", Json.obj("konkurrenz", "zz", "phase", "gruppen")),
             ev("e-0000001", "konkurrenz.angelegt", Json.obj("id", "m", "einst", Json.obj("name", "M", "art", "mannschaft", "modus", "jgj", "mannschaft", Json.obj("system", "corbillon2", "ersatz", 1L, "wechsel", true)))),
             ev("e-0000002", "spieler.angelegt", Json.obj("id", "a1", "vorname", "A", "nachname", "1", "verein", "")),
             ev("e-0000003", "spieler.angelegt", Json.obj("id", "a2", "vorname", "A", "nachname", "2", "verein", "")),

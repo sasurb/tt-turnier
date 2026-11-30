@@ -1,6 +1,6 @@
 <script lang="ts">
   import { T } from '../../texte';
-  import { name } from '../../engine/abfragen';
+  import { nameLang as name } from '../../engine/abfragen';
   import { gruppenName } from '../../engine/modell';
   import type { TurnierZustand } from '../../engine/zustand';
 

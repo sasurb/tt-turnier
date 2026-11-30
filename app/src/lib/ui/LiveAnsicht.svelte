@@ -21,6 +21,7 @@
   import TischFlaeche from './turnier/TischFlaeche.svelte';
   import { tischAnzeige, zuletztText, type TischAnzeige } from '../engine/tischanzeige';
   import type { TischStand } from '../engine/abfragen';
+  import { turnierEnde, zuschauerFenster } from '../engine/zuschauer';
 
   /**
    * Live-Anzeige für Beamer und Fernseher: zeigt, was Zuschauer sehen dürfen (verdeckte Stände bleiben
@@ -50,6 +51,8 @@
 
   /** Gleiche Regel wie die Turnieransicht (turnierZugangErmitteln), sonst laden sich zwei Fenster gegenseitig neu */
   let zugang = $state<{ token: string | null; rolle: Rolle | null }>({ token: null, rolle: null });
+  /** Ab 0.24: ohne eigene Kennung nur, solange das Turnier läuft (sonst Hinweis) */
+  const fenster = $derived(lokal || zugang.token || !roh ? 'offen' : zuschauerFenster({ ...roh, datum: roh.datum ?? kopf.datum }, jetzt));
   function token(): string | null {
     return zugang.token;
   }
@@ -327,7 +330,11 @@
     </header>
 
     <main class="flaeche">
-      {#if aktuell.art === 'ablauf'}
+      {#if fenster !== 'offen'}
+        <div class="mitte" data-testid="live-fenster">
+          <p>{fenster === 'vor' ? T.zuschauer.vor(z.datum) : T.zuschauer.nach(turnierEnde(roh!))}</p>
+        </div>
+      {:else if aktuell.art === 'ablauf'}
         <div class="ablauf">
           <section class="block tische-block">
             <h2>{T.live.anDenTischen}</h2>

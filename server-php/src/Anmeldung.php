@@ -257,7 +257,24 @@ final class Anmeldung
             'abmeldbar' => $this->abmeldbar($t),
             'bestaetigt' => $z['bestaetigt'] !== null,
             'gruppe' => self::istGruppe($z),
-        ];
+        ] + (self::istGruppe($z) && $z['bestaetigt'] !== null ? [
+            // Ab 0.24: Die Mannschaftsleitung sieht und ändert ihre Meldung über den Link (bis zum Vortag)
+            'aenderbar' => $this->abmeldbar($t),
+            'gruppeDaten' => [
+                'verein' => (string)($z['d']['verein'] ?? ''),
+                'personen' => array_values(array_map(static fn(array $p): array => [
+                    'pid' => (string)$p['pid'], 'vorname' => (string)$p['vorname'], 'nachname' => (string)$p['nachname'],
+                    'ttr' => $p['ttr'] ?? null, 'ttrGeschaetzt' => ($p['ttrGeschaetzt'] ?? false) === true, 'klasse' => $p['klasse'] ?? null,
+                    'geschlecht' => $p['geschlecht'] ?? null, 'jahrgang' => $p['jahrgang'] ?? null,
+                ], array_filter($z['d']['personen'] ?? [], static fn(array $p): bool => (bool)array_filter(
+                    $z['d']['konkurrenzen'],
+                    static fn(array $k): bool => ($k['status'] ?? '') !== 'abgemeldet' && in_array($p['pid'], $k['wer'] ?? [], true)
+                )))),
+                'meldungen' => array_values(array_map(static fn(array $k, int $i): array => [
+                    'konkurrenz' => (string)$k['id'], 'nr' => $k['nr'] ?? $i, 'status' => $k['status'] ?? null, 'wer' => $k['wer'] ?? [],
+                ] + (isset($k['mannschaft']) ? ['mannschaft' => $k['mannschaft']] : []), $z['d']['konkurrenzen'], array_keys($z['d']['konkurrenzen']))),
+            ],
+        ] : []);
     }
 
     private static function zweck(array $t, array $z): string
@@ -289,7 +306,7 @@ final class Anmeldung
      * Hinweis an die Turnierleitung (abschaltbar unter „Online-Anmeldung“): ohne Namen und Mail-Adressen der
      * Angemeldeten – nur Konkurrenzen und Zahlen. Die Namen stehen in der App.
      */
-    private function leitungHinweisen(array $t, array $e, array $z, array $zeilen): void
+    private function leitungHinweisen(array $t, array $e, array $z, array $zeilen, bool $geaendert = false): void
     {
         if (($e['hinweisMail'] ?? true) === false) {
             return;
@@ -303,11 +320,11 @@ final class Anmeldung
         $teile = [];
         foreach ($z['d']['konkurrenzen'] as $k) {
             $kk = self::konkurrenzVon($e, (string)$k['id']);
-            $teile[] = '• ' . ($kk['name'] ?? $k['id']) . (isset($k['mannschaft']) ? ' (Mannschaft)' : '') . (($k['status'] ?? '') === 'warteliste' ? ' (Warteliste)' : '');
+            $teile[] = '• ' . ($kk['name'] ?? $k['id']) . (isset($k['mannschaft']) ? ' (Mannschaft)' : '') . (($k['status'] ?? '') === 'warteliste' ? ' (Warteliste)' : (($k['status'] ?? '') === 'abgemeldet' ? ' (abgemeldet)' : ''));
         }
         $bestaetigt = count(array_filter($zeilen, static fn(array $x): bool => $x['bestaetigt'] !== null));
-        $this->api->mail($an, "Neue Anmeldung: {$t['name']}", "Hallo,\n\n"
-            . "für „{$t['name']}“ (" . self::datumText($t) . ") ist eine neue Anmeldung bestätigt worden:\n"
+        $this->api->mail($an, ($geaendert ? 'Anmeldung geändert: ' : 'Neue Anmeldung: ') . $t['name'], "Hallo,\n\n"
+            . "für „{$t['name']}“ (" . self::datumText($t) . ") ist " . ($geaendert ? 'eine Gruppenanmeldung geändert worden. Neuer Stand' : 'eine neue Anmeldung bestätigt worden') . ":\n"
             . implode("\n", $teile) . "\n\n"
             . "Bestätigte Anmeldungen insgesamt: {$bestaetigt}\n\n"
             . "Namen und Angaben siehst du in der App unter „Spieler“ → „Online-Anmeldungen“: " . $this->api->appUrl() . '#/t/' . $t['id'] . "/spieler\n\n"
@@ -613,75 +630,9 @@ final class Anmeldung
         if (($r['verteiler'] ?? false) === true) {
             $d['verteiler'] = true;
         }
-        $pflicht = $e['angaben'] ?? [];
-        $roh = $r['personen'] ?? null;
-        if (!is_array($roh) || !array_is_list($roh) || $roh === [] || count($roh) > self::MAX_PERSONEN) {
-            throw new ApiFehler('ungueltig', 'Bitte 1 bis ' . self::MAX_PERSONEN . ' Personen angeben.');
-        }
-        $d['personen'] = [];
-        foreach ($roh as $i => $p) {
-            $d['personen'][] = ['pid' => 'p' . ($i + 1)] + $this->personLesen($p, $pflicht, 'Person ' . ($i + 1));
-        }
-        $n = count($d['personen']);
-        $meld = $r['meldungen'] ?? null;
-        if (!is_array($meld) || !array_is_list($meld) || $meld === [] || count($meld) > self::MAX_MELDUNGEN) {
-            throw new ApiFehler('ungueltig', 'Bitte mindestens eine Meldung angeben.');
-        }
-        $d['konkurrenzen'] = [];
-        $belegt = []; // Konkurrenz → Person → true
-        foreach ($meld as $m) {
-            $m = $m instanceof \stdClass ? get_object_vars($m) : $m;
-            $kk = is_array($m) && is_string($m['konkurrenz'] ?? null) ? self::konkurrenzVon($e, $m['konkurrenz']) : null;
-            $idx = is_array($m) ? ($m['personen'] ?? null) : null;
-            if ($kk === null || !is_array($idx) || !array_is_list($idx) || $idx === []) {
-                throw new ApiFehler('ungueltig', 'Unbekannte Konkurrenz oder Meldung ohne Personen.');
-            }
-            $wer = [];
-            foreach ($idx as $x) {
-                if (!is_int($x) || $x < 0 || $x >= $n || isset($wer[$x])) {
-                    throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: ungültige Person in der Meldung.');
-                }
-                if (isset($belegt[$kk['id']][$x])) {
-                    throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: ' . $d['personen'][$x]['vorname'] . ' ' . $d['personen'][$x]['nachname'] . ' ist dort schon gemeldet.');
-                }
-                $wer[$x] = true;
-            }
-            $form = self::formVon($kk);
-            $anzahl = count($wer);
-            $eintrag = ['id' => $kk['id'], 'status' => null, 'seit' => null, 'wer' => array_map(static fn(int $x): string => 'p' . ($x + 1), array_keys($wer))];
-            if ($kk['art'] === 'einzel' && $anzahl !== 1) {
-                throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“ ist ein Einzel – je Meldung eine Person.');
-            }
-            if (in_array($kk['art'], ['doppel', 'mixed'], true) && !(($anzahl === 2 && $form !== 'einzel') || ($anzahl === 1 && $form !== 'gruppe'))) {
-                throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: ' . ($form === 'gruppe' ? 'nur Paare (zwei Personen).' : ($form === 'einzel' ? 'nur einzeln – die Paare bildet die Turnierleitung.' : 'ein Paar oder eine Person.')));
-            }
-            if ($kk['art'] === 'mannschaft') {
-                if ($anzahl === 1 && $form !== 'gruppe' && !isset($m['name'])) {
-                    // einzeln für eine Mannschaft – die Turnierleitung ordnet zu
-                } elseif ($form === 'einzel') {
-                    throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: Hier melden sich nur Einzelne; die Mannschaften stellt die Turnierleitung zusammen.');
-                } else {
-                    $name = is_string($m['name'] ?? null) ? mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]/u', '', $m['name'])), 0, 60) : '';
-                    $min = (int)($kk['min'] ?? 1);
-                    $max = (int)($kk['maxSpieler'] ?? 20);
-                    if ($name === '') {
-                        throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: Bitte einen Namen für die Mannschaft angeben (z. B. „' . $d['verein'] . ' I“).');
-                    }
-                    if ($anzahl < $min || $anzahl > $max) {
-                        throw new ApiFehler('ungueltig', '„' . $kk['name'] . "“: Eine Mannschaft hat {$min} bis {$max} Spieler.");
-                    }
-                    $f = $m['fuehrer'] ?? -1;
-                    if (!is_int($f) || ($f !== -1 && !isset($wer[$f]))) {
-                        throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: Die Mannschaftsführung ist eine Spielerin bzw. ein Spieler der Mannschaft oder die Mannschaftsleitung.');
-                    }
-                    $wl = is_array($m['wechsler'] ?? null) ? array_values(array_unique(array_filter($m['wechsler'], static fn($x): bool => is_int($x) && isset($wer[$x])))) : [];
-                    $eintrag['mannschaft'] = ['name' => $name, 'fuehrer' => $f === -1 ? 'leitung' : 'p' . ($f + 1), 'wechsler' => array_map(static fn(int $x): string => 'p' . ($x + 1), $wl)];
-                }
-            }
-            foreach (array_keys($wer) as $x) {
-                $belegt[$kk['id']][$x] = true;
-            }
-            $d['konkurrenzen'][] = $eintrag;
+        $d += $this->gruppeLesen($r, $e, $d['verein']);
+        foreach (array_keys($d['konkurrenzen']) as $i) {
+            $d['konkurrenzen'][$i]['nr'] = $i; // feste Nummer je Meldung (IDs im Turnier „m-<Anmeldung><nr>“)
         }
         $zeilen = $this->zeilen((string)$t['id']);
         $mailSchluessel = 'anmeldung-mail|' . hash('sha256', $email);
@@ -709,6 +660,87 @@ final class Anmeldung
             . "Hast du nichts angemeldet? Dann ignoriere diese Mail – die Angaben werden nach 24 Stunden gelöscht.\n\n"
             . 'Datenschutzhinweis: ' . $this->api->appUrl() . '#/datenschutz');
         return ['ok' => true, 'mail' => true];
+    }
+
+    /**
+     * Personen und Meldungen einer Gruppenanmeldung lesen und prüfen (neu und ab 0.24 beim Ändern über den Link).
+     * $pidVon: vorhandene Personen-Kennungen je Index (Änderung) – neue Personen bekommen „p<n>“.
+     * @return array{personen: array, konkurrenzen: array}
+     */
+    private function gruppeLesen(array $r, array $e, string $verein, array $pidVon = []): array
+    {
+        $aus = ['personen' => [], 'konkurrenzen' => []];
+        $pflicht = $e['angaben'] ?? [];
+        $roh = $r['personen'] ?? null;
+        if (!is_array($roh) || !array_is_list($roh) || $roh === [] || count($roh) > self::MAX_PERSONEN) {
+            throw new ApiFehler('ungueltig', 'Bitte 1 bis ' . self::MAX_PERSONEN . ' Personen angeben.');
+        }
+        $aus['personen'] = [];
+        foreach ($roh as $i => $p) {
+            $aus['personen'][] = ['pid' => $pidVon[$i] ?? 'p' . ($i + 1)] + $this->personLesen($p, $pflicht, 'Person ' . ($i + 1));
+        }
+        $n = count($aus['personen']);
+        $meld = $r['meldungen'] ?? null;
+        if (!is_array($meld) || !array_is_list($meld) || $meld === [] || count($meld) > self::MAX_MELDUNGEN) {
+            throw new ApiFehler('ungueltig', 'Bitte mindestens eine Meldung angeben.');
+        }
+        $aus['konkurrenzen'] = [];
+        $belegt = []; // Konkurrenz → Person → true
+        foreach ($meld as $m) {
+            $m = $m instanceof \stdClass ? get_object_vars($m) : $m;
+            $kk = is_array($m) && is_string($m['konkurrenz'] ?? null) ? self::konkurrenzVon($e, $m['konkurrenz']) : null;
+            $idx = is_array($m) ? ($m['personen'] ?? null) : null;
+            if ($kk === null || !is_array($idx) || !array_is_list($idx) || $idx === []) {
+                throw new ApiFehler('ungueltig', 'Unbekannte Konkurrenz oder Meldung ohne Personen.');
+            }
+            $wer = [];
+            foreach ($idx as $x) {
+                if (!is_int($x) || $x < 0 || $x >= $n || isset($wer[$x])) {
+                    throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: ungültige Person in der Meldung.');
+                }
+                if (isset($belegt[$kk['id']][$x])) {
+                    throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: ' . $aus['personen'][$x]['vorname'] . ' ' . $aus['personen'][$x]['nachname'] . ' ist dort schon gemeldet.');
+                }
+                $wer[$x] = true;
+            }
+            $form = self::formVon($kk);
+            $anzahl = count($wer);
+            $eintrag = ['id' => $kk['id'], 'status' => null, 'seit' => null, 'nr' => is_int($m['nr'] ?? null) && $m['nr'] >= 0 && $m['nr'] < 1000 ? $m['nr'] : null, 'wer' => array_map(static fn(int $x): string => $aus['personen'][$x]['pid'], array_keys($wer))];
+            if ($kk['art'] === 'einzel' && $anzahl !== 1) {
+                throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“ ist ein Einzel – je Meldung eine Person.');
+            }
+            if (in_array($kk['art'], ['doppel', 'mixed'], true) && !(($anzahl === 2 && $form !== 'einzel') || ($anzahl === 1 && $form !== 'gruppe'))) {
+                throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: ' . ($form === 'gruppe' ? 'nur Paare (zwei Personen).' : ($form === 'einzel' ? 'nur einzeln – die Paare bildet die Turnierleitung.' : 'ein Paar oder eine Person.')));
+            }
+            if ($kk['art'] === 'mannschaft') {
+                if ($anzahl === 1 && $form !== 'gruppe' && !isset($m['name'])) {
+                    // einzeln für eine Mannschaft – die Turnierleitung ordnet zu
+                } elseif ($form === 'einzel') {
+                    throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: Hier melden sich nur Einzelne; die Mannschaften stellt die Turnierleitung zusammen.');
+                } else {
+                    $name = is_string($m['name'] ?? null) ? mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]/u', '', $m['name'])), 0, 60) : '';
+                    $min = (int)($kk['min'] ?? 1);
+                    $max = (int)($kk['maxSpieler'] ?? 20);
+                    if ($name === '') {
+                        throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: Bitte einen Namen für die Mannschaft angeben (z. B. „' . $verein . ' I“).');
+                    }
+                    if ($anzahl < $min || $anzahl > $max) {
+                        throw new ApiFehler('ungueltig', '„' . $kk['name'] . "“: Eine Mannschaft hat {$min} bis {$max} Spieler.");
+                    }
+                    $f = $m['fuehrer'] ?? -1;
+                    if (!is_int($f) || ($f !== -1 && !isset($wer[$f]))) {
+                        throw new ApiFehler('ungueltig', '„' . $kk['name'] . '“: Die Mannschaftsführung ist eine Spielerin bzw. ein Spieler der Mannschaft oder die Mannschaftsleitung.');
+                    }
+                    $wl = is_array($m['wechsler'] ?? null) ? array_values(array_unique(array_filter($m['wechsler'], static fn($x): bool => is_int($x) && isset($wer[$x])))) : [];
+                    $eintrag['mannschaft'] = ['name' => $name, 'fuehrer' => $f === -1 ? 'leitung' : $aus['personen'][$f]['pid'], 'wechsler' => array_map(static fn(int $x): string => $aus['personen'][$x]['pid'], $wl)];
+                }
+            }
+            foreach (array_keys($wer) as $x) {
+                $belegt[$kk['id']][$x] = true;
+            }
+            $aus['konkurrenzen'][] = $eintrag;
+        }
+        return $aus;
     }
 
     private static function datumText(array $t): string
@@ -1003,6 +1035,181 @@ final class Anmeldung
         return $this->stand($t, $e, $z, $zeilen);
     }
 
+    /** Höchstens so viele Änderungen je Gruppenanmeldung und Tag */
+    private const AENDERUNGEN_JE_TAG = 20;
+
+    /** Hat die Konkurrenz im Turnier schon begonnen? (Start-Eintrag der Leitung) */
+    private function konkurrenzGestartet(string $turnierId, string $konkurrenz): bool
+    {
+        $an = false;
+        foreach ($this->db->alle(
+            "SELECT art, daten FROM ereignisse WHERE turnier_id = ? AND art IN ('phase.gestartet', 'phase.zurueckgenommen') AND autor_rolle IN ('leitung', 'admin', 'veranstalter') ORDER BY seq",
+            [$turnierId]
+        ) as $z) {
+            $d = json_decode((string)$z['daten'], true);
+            if (!is_array($d) || ($d['konkurrenz'] ?? null) !== $konkurrenz) {
+                continue;
+            }
+            $an = $z['art'] === 'phase.gestartet' ? true : (($d['phase'] ?? 'gruppen') === 'gruppen' ? false : $an);
+        }
+        return $an;
+    }
+
+    /**
+     * Ab 0.24 (Wunsch 25.11.): Gruppenanmeldung über den Link ändern – Personen ergänzen, streichen, ersetzen,
+     * Mannschaften neu zusammenstellen. Gleiche Prüfungen wie beim Anmelden. Bestehende Meldungen (gleiche Nummer und
+     * Konkurrenz) behalten Platz bzw. Wartelistenplatz; neue werden wie beim Bestätigen vergeben; weggefallene gelten als
+     * abgemeldet (Nachrücken). Konkurrenzen, die schon laufen, ändert nur die Turnierleitung.
+     *   { turnier, schluessel, personen: [{ pid?, vorname, nachname, … }], meldungen: [{ konkurrenz, personen, nr?, name?, fuehrer?, wechsler? }] }
+     */
+    public function gruppeAendern(Anfrage $a): array
+    {
+        [$t, $z] = $this->zumSchluessel($a);
+        if (!self::istGruppe($z) || $z['bestaetigt'] === null) {
+            throw new ApiFehler('konflikt', 'Ändern geht nur bei einer bestätigten Gruppenanmeldung.');
+        }
+        if (!$this->abmeldbar($t)) {
+            throw new ApiFehler('abgelaufen', 'Ändern über den Link geht bis zum Vortag. Bitte wende dich an die Turnierleitung.');
+        }
+        $this->api->begrenzen('anmeldung-aendern|' . $t['id'] . '|' . $z['id'], self::AENDERUNGEN_JE_TAG, 86400, 'Heute sind keine weiteren Änderungen möglich. Bitte wende dich an die Turnierleitung.');
+        $e = self::einst($t) ?? self::leer();
+        $r = $a->rumpf ?? [];
+        // Neue Meldungen nur, solange die (Gruppen-)Anmeldung offen ist; sonst nur Ändern und Streichen (Befund M1)
+        $neueErlaubt = $this->moeglich($t, $e) && ($e['gruppen'] ?? true) !== false;
+        $tid = (string)$t['id'];
+        $frei = $this->gesperrt($tid, function () use ($t, $e, &$z, $r, $tid, $neueErlaubt): array {
+            // in der Sperre frisch lesen – auch die Vergabe neuer Personen-Kennungen (Befund N2)
+            $z = $this->zeile($t, (string)$z['id']);
+            $alt = [];
+            $hoechste = (int)($z['d']['pidHoechste'] ?? 0);
+            foreach ($z['d']['personen'] ?? [] as $p) {
+                $alt[(string)$p['pid']] = true;
+                $hoechste = max($hoechste, (int)substr((string)$p['pid'], 1));
+            }
+            $pidVon = [];
+            $gesehen = [];
+            foreach (array_values(is_array($r['personen'] ?? null) ? $r['personen'] : []) as $i => $p) {
+                $p = $p instanceof \stdClass ? get_object_vars($p) : $p;
+                $pid = is_array($p) && is_string($p['pid'] ?? null) && isset($alt[$p['pid']]) && !isset($gesehen[$p['pid']]) ? $p['pid'] : 'p' . (++$hoechste);
+                $gesehen[$pid] = true;
+                $pidVon[$i] = $pid;
+            }
+            $neu = $this->gruppeLesen($r, $e, (string)$z['d']['verein'], $pidVon);
+            $uebernommen = $z['spieler'] !== null;
+            $vorher = [];
+            foreach ($z['d']['konkurrenzen'] as $i => $k) {
+                $vorher[(int)($k['nr'] ?? $i)] = $k;
+            }
+            $naechsteNr = $vorher === [] ? 0 : max(array_keys($vorher)) + 1;
+            $b = self::belegung($e, $this->zeilen($tid));
+            $jetzt = $this->api->jetzt();
+            $liste = [];
+            $genutzt = [];
+            $name = fn(string $kid): string => (string)(self::konkurrenzVon($e, $kid)['name'] ?? $kid);
+            $gleich = static fn(array $x, array $y): bool => ($x['wer'] ?? []) == ($y['wer'] ?? []) && ($x['mannschaft'] ?? null) == ($y['mannschaft'] ?? null);
+            foreach ($neu['konkurrenzen'] as $k) {
+                $nr = $k['nr'];
+                $alt = $nr !== null && isset($vorher[$nr]) && $vorher[$nr]['id'] === $k['id'] && !isset($genutzt[$nr]) && ($vorher[$nr]['status'] ?? '') !== 'abgemeldet' ? $vorher[$nr] : null;
+                // Einzel/Doppel: ein Platz gehört den gemeldeten Personen – wer sie ersetzt, meldet neu (Befund M4).
+                // Mannschaften behalten ihren Platz auch mit anderer Besetzung.
+                if ($alt !== null && !isset($k['mannschaft'])) {
+                    $sa = $alt['wer'] ?? [];
+                    $sn = $k['wer'] ?? [];
+                    sort($sa);
+                    sort($sn);
+                    if ($sa !== $sn) {
+                        $alt = null;
+                    }
+                }
+                if ($alt !== null) {
+                    $genutzt[$nr] = true;
+                    if (!$gleich($alt, $k) && $this->konkurrenzGestartet($tid, (string)$k['id'])) {
+                        throw new ApiFehler('konflikt', '„' . $name((string)$k['id']) . '“ läuft schon – Änderungen bitte über die Turnierleitung.');
+                    }
+                    $liste[] = ['status' => $alt['status'], 'seit' => $alt['seit'] ?? $jetzt, 'nr' => $nr] + $k + $alt;
+                    continue;
+                }
+                if ($this->konkurrenzGestartet($tid, (string)$k['id'])) {
+                    throw new ApiFehler('konflikt', '„' . $name((string)$k['id']) . '“ läuft schon – nachmelden bitte über die Turnierleitung.');
+                }
+                if (!$neueErlaubt) {
+                    throw new ApiFehler('abgelaufen', 'Die Anmeldung ist geschlossen – neue Meldungen („' . $name((string)$k['id']) . '“) nur über die Turnierleitung.');
+                }
+                $kk = self::konkurrenzVon($e, (string)$k['id']);
+                $platz = $kk === null || $kk['max'] === null || ($b[$k['id']]['plaetze'] ?? 0) < (int)$kk['max'];
+                if ($platz && $kk !== null && ($b[$k['id']]['warteliste'] ?? 0) > 0) {
+                    $platz = false;
+                }
+                if (isset($b[$k['id']])) {
+                    $b[$k['id']][$platz ? 'plaetze' : 'warteliste']++;
+                }
+                $liste[] = ['status' => $platz ? 'platz' : 'warteliste', 'seit' => $jetzt, 'nr' => $naechsteNr++] + $k;
+            }
+            $frei = [];
+            foreach ($vorher as $nr => $k) {
+                if (isset($genutzt[$nr])) {
+                    continue;
+                }
+                if (($k['status'] ?? '') !== 'abgemeldet') {
+                    if ($this->konkurrenzGestartet($tid, (string)$k['id'])) {
+                        throw new ApiFehler('konflikt', '„' . $name((string)$k['id']) . '“ läuft schon – abmelden bitte über die Turnierleitung.');
+                    }
+                    if (($k['status'] ?? '') === 'platz') {
+                        $frei[] = (string)$k['id'];
+                    }
+                    $k['status'] = 'abgemeldet';
+                    $k['seit'] = $jetzt;
+                }
+                // Noch nicht ins Turnier übernommen: Gestrichenes fällt ganz weg (Datensparsamkeit, Befund M2/N5)
+                if (!$uebernommen) {
+                    continue;
+                }
+                $liste[] = $k + ['nr' => $nr];
+            }
+            // Personen: nur, wer noch aktiv gemeldet ist. Nach der Übernahme bleiben Gestrichene mit Kennung und Namen
+            // (ohne Jahrgang, Geschlecht, Wertung), damit die Leitung sie im Turnier streichen kann.
+            $aktiv = [];
+            $benutzt = [];
+            foreach ($liste as $k) {
+                foreach ($k['wer'] ?? [] as $pid) {
+                    $benutzt[$pid] = true;
+                    if (($k['status'] ?? '') !== 'abgemeldet') {
+                        $aktiv[$pid] = true;
+                    }
+                }
+            }
+            $personen = array_values(array_filter($neu['personen'], static fn(array $p): bool => isset($aktiv[$p['pid']])));
+            $da = array_flip(array_column($personen, 'pid'));
+            foreach (array_merge($neu['personen'], $z['d']['personen'] ?? []) as $p) {
+                if (!isset($da[$p['pid']]) && isset($benutzt[$p['pid']])) {
+                    $personen[] = ['pid' => (string)$p['pid'], 'vorname' => (string)$p['vorname'], 'nachname' => (string)$p['nachname'], 'ttr' => null, 'klasse' => null, 'geschlecht' => null, 'jahrgang' => null];
+                    $da[$p['pid']] = true;
+                }
+            }
+            if ($personen === [] || !array_filter($liste, static fn(array $k): bool => ($k['status'] ?? '') !== 'abgemeldet')) {
+                throw new ApiFehler('ungueltig', 'Bitte mindestens eine Meldung behalten – zum vollständigen Abmelden gibt es „Ganz abmelden“.');
+            }
+            if (count($personen) > self::MAX_PERSONEN * 2 || count($liste) > self::MAX_MELDUNGEN * 2) {
+                throw new ApiFehler('ungueltig', 'Zu viele Änderungen – bitte wende dich an die Turnierleitung.');
+            }
+            $z['d']['personen'] = $personen;
+            $z['d']['konkurrenzen'] = $liste;
+            $z['d']['pidHoechste'] = $hoechste;
+            $z['d']['geaendert'] = $jetzt;
+            $this->speichern($z);
+            return $frei;
+        });
+        foreach ($frei as $k) {
+            $this->nachruecken($t, $e, $k);
+        }
+        $z = $this->zeile($t, (string)$z['id']); // nach dem Nachrücken neu lesen (Befund N3)
+        $zeilen = $this->zeilen($tid);
+        $this->mailen($t, (string)$z['email'], "Änderung gespeichert: {$t['name']}", "Hallo {$z['d']['vorname']},\n\n"
+            . "deine Änderung der Gruppenanmeldung ist gespeichert.\n\n" . $this->standText($t, $e, $z, $zeilen));
+        $this->leitungHinweisen($t, $e, $z, $zeilen, true);
+        return $this->stand($t, $e, $z, $zeilen);
+    }
+
     /** Freie Plätze an die Warteliste vergeben (Reihenfolge der Warteliste), mit Mail */
     private function nachruecken(array $t, array $e, string $konkurrenz): void
     {
@@ -1088,7 +1295,7 @@ final class Anmeldung
                     'partner' => $k['partner'] ?? null,
                     'partnerStatus' => self::partnerStatus($k),
                     // ab 0.18: Gruppenanmeldung – Nummer des Eintrags, Personen, Mannschaft
-                    'eintrag' => $i,
+                    'eintrag' => $k['nr'] ?? $i,
                     'wer' => $k['wer'] ?? null,
                     'mannschaft' => $k['mannschaft'] ?? null,
                 ], $d['konkurrenzen'] ?? [], array_keys($d['konkurrenzen'] ?? [])),
@@ -1224,7 +1431,7 @@ final class Anmeldung
         $alt = null;
         $nur = $a->rumpf['eintrag'] ?? null;
         foreach ($z['d']['konkurrenzen'] as $i => $k) {
-            if ($k['id'] === $kid && (!is_int($nur) || $nur === $i)) {
+            if ($k['id'] === $kid && (!is_int($nur) || $nur === ($k['nr'] ?? $i))) {
                 $alt = $k['status'];
                 $z['d']['konkurrenzen'][$i]['status'] = $status;
                 $z['d']['konkurrenzen'][$i]['seit'] = $this->api->jetzt();

@@ -55,6 +55,9 @@
 
   /* Wertung für Klassen und Setzung (ab 0.22) */
   const standListe = $derived([...new Set(['aktuell', ...stichtage(), ...(z.wertung.stand !== 'aktuell' ? [z.wertung.stand] : [])])]);
+  /* Ab 0.24: eigener Stichtag laut Ausschreibung (z. B. 31.03.) */
+  let eigenerStichtag = $state(false);
+  let stichtagWahl = $state('');
   async function wertungSetzen(quelle: WertungsQuelle, stand: string) {
     try {
       await eintragen(ART.turnierDaten, { wertung: { quelle, stand } });
@@ -341,9 +344,18 @@
       </fieldset>
       {#if z.wertung.quelle !== 'eigen'}
         <label for="te-wstand">{T.livepz.einstStand}</label>
-        <select id="te-wstand" value={z.wertung.stand} onchange={(e) => wertungSetzen(z.wertung.quelle, e.currentTarget.value)} data-testid="wertung-stand">
+        <select id="te-wstand" value={z.wertung.stand} onchange={(e) => (e.currentTarget.value === 'eigen' ? (eigenerStichtag = true) : wertungSetzen(z.wertung.quelle, e.currentTarget.value))} data-testid="wertung-stand">
           {#each standListe as st (st)}<option value={st}>{st === 'aktuell' ? T.livepz.standAktuell : T.livepz.standStichtag(standText(st))}</option>{/each}
+          <option value="eigen">{T.livepz.standEigen}</option>
         </select>
+        {#if eigenerStichtag}
+          <div class="reihe stichtag">
+            <label for="te-wtag" class="sr">{T.livepz.standEigen}</label>
+            <input id="te-wtag" type="date" bind:value={stichtagWahl} data-testid="wertung-stichtag" />
+            <button class="ok" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(stichtagWahl)} onclick={() => { eigenerStichtag = false; void wertungSetzen(z.wertung.quelle, stichtagWahl.replaceAll('-', '')); }} data-testid="wertung-stichtag-ok">{T.app.speichern}</button>
+            <Hilfe text={T.livepz.standEigenHilfe} />
+          </div>
+        {/if}
         <p class="leise"><a href={`#/t/${id}/teilnehmer/abgleich`}>{T.livepz.zumAbgleich}</a></p>
       {/if}
       {@render hinweis('wertung')}
