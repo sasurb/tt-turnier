@@ -199,7 +199,7 @@ final class Nachrichten
      * Antwortadresse: nur das sendende Konto (ab 0.18-Prüfung: eine Leitungskennung gibt nicht die Adresse des
      * Eigentümers preis – ihre Mails haben keine Antwortadresse).
      */
-    private function antwortAdresse(Anfrage $a, array $t): ?string
+    public function antwortAdresse(Anfrage $a, array $t): ?string
     {
         $s = $this->api->sitzung($a);
         if ($s === null || $s['konto_id'] === null) {

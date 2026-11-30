@@ -60,7 +60,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Bedienung am PC und Laptop',
         text: [
-          'Ab einer Fensterbreite von etwa 1100 Pixeln stehen die Bereiche eines Turniers in einer Leiste links; die Inhalte nutzen die ganze Breite und stehen nebeneinander (z. B. Spiele, Teilnehmer, Meldungen der Kasse und nächste Spiele in mehreren Spalten – je nach Bildschirmbreite). Neben der Turnier-Überschrift stehen der Briefumschlag (Postfach) und der Verbindungsstand. „Tabellen“ steht im Menü direkt unter dem Leitstand, sobald eine Konkurrenz läuft.',
+          'Ab einer Fensterbreite von etwa 1100 Pixeln stehen die Bereiche eines Turniers in einer Leiste links; die Inhalte nutzen die ganze Breite und stehen nebeneinander (z. B. Spiele, Teilnehmer, Meldungen der Kasse und nächste Spiele in mehreren Spalten – je nach Bildschirmbreite). Neben der Turnier-Überschrift stehen der Briefumschlag (Postfach) und der Verbindungsstand. „Tabellen“ steht im Menü direkt unter dem Leitstand, sobald eine Konkurrenz läuft. Bei „Gruppen, dann K.-o.“ wählst du dort je Konkurrenz Gruppentabellen, Turnierbaum oder beides; vor der Endrunde zeigt der Turnierbaum eine Vorschau mit den Qualifizierten nach aktuellem Stand.',
           'Unten in der Leiste klappt „Leiste einklappen“ sie auf Symbole zusammen – im Leitstand passiert das von selbst. Die Wahl merkt sich das Gerät. Oben in der Kopfzeile führen „Meine Turniere“, „Spielerpool“ und „Sparte“ direkt zu den Übersichten.',
         ],
       },
@@ -171,6 +171,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
         text: [
           'Spielen nur Gleichstarke gegeneinander, legt der Klassen-Assistent je Klasse oder TTR-Bereich eine eigene Konkurrenz an. Alternativ bildet die Auslosung Gruppen innerhalb einer Konkurrenz nur aus gleicher Klasse.',
           'Für TTR-Bereiche gibt es Vorlagen: DTTB-Klassen E–A, Hobby-Stufen H1–H4 oder beides auf einer Skala (H3 entspricht der E-Klasse bis 1250, H4 der D-Klasse bis 1450). Klassen haben nur eine Obergrenze – wer darunter liegt, darf auch höher starten. Für Damen-Konkurrenzen lassen sich die Grenzen der Klassen D bis B um 150 oder 200 Punkte senken.',
+          'Namen und Obergrenzen der Hobby-Stufen und Klassen sowie die Startwerte der Einstufung passt die Spartenleitung unter „Konto“ → „Leistungsklassen und Hobby-Stufen“ an. Das gilt für alle neuen Vorschläge und die Einstufung (auch in der Online-Anmeldung); bestehende Konkurrenzen behalten ihre Grenzen.',
         ],
       },
       {
@@ -186,6 +187,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
         text: [
           'Unter „Zugänge“ gibt es drei Bereiche: weitere Turnierleiter, Helfer und Spieler. Jede Person bekommt eine eigene 8-stellige Kennung – als Link, QR-Code oder auf dem Druckbogen. Kennungen lassen sich einzeln sperren und neu ausgeben.',
           'Einem Spieler kannst du zusätzlich Helfer-Rechte geben; er braucht dann nur eine Kennung.',
+          'Online mit eingerichtetem Mailversand steht neben jedem Namen ein E-Mail-Feld: Adresse eintippen und „Zugang per Mail versenden“ – die Mail enthält Link, Turnierkennung und persönliche Kennung. Die Adresse wird nur für den Versand benutzt und nicht gespeichert. Bei Jugendturnieren bitte die Adresse der Erziehungsberechtigten nehmen. Auf der Zentrale gibt es das nicht (QR-Code oder Zettel).',
         ],
       },
     ],
@@ -265,12 +267,13 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'So gleicht ihr ab (am besten am PC)',
         text: [
-          '• Reiter „Teilnehmer“ → Karteireiter „Wertung abgleichen“ (die Zahl in Klammern zeigt, wie viele noch offen sind). Die App listet die Vereine eurer Teilnehmenden und sucht den passenden Verein auf TischtennisLive aus (sonst von Hand wählen).',
+          '• Reiter „Teilnehmer“ → Karteireiter „Wertung abgleichen“ (die Zahl in Klammern zeigt, wie viele noch offen sind). Oben steht die Anleitung (einklappbar), darunter je Verein die Zahl der noch offenen Spieler. Verein antippen oder im Auswahlfeld wählen: Die App zeigt seine Turnierspieler und sucht den passenden Verein auf TischtennisLive aus (sonst von Hand wählen). Übernommene verschwinden aus der Liste („Abgeglichene zeigen“ holt sie zurück).',
           '• „Vereinsliste öffnen“: Es öffnet sich ein neues Fenster mit der Vereins-Rangliste. Dort ggf. bestätigen, dass ihr ein Mensch seid.',
           '• Die Tabelle markieren (vom ersten Namen bis zum letzten Wert), kopieren (Strg+C), zurück in der App in „Liste hier einfügen“ des Vereins klicken und einfügen (Strg+V).',
           '• Die App ordnet Namen und Verein zu und zeigt je Person angegeben, gefunden und die Abweichung. Bei mehreren Treffern wählt ihr aus, ohne Treffer tragt ihr den Wert von Hand ein (auch ein Spielerlink von TischtennisLive lässt sich dort einfügen).',
           '• „Übernehmen“ bzw. „Alle übernehmen“ schreibt den Wert ins Turnier und vermerkt Quelle, Stand und Prüftag. Hat die Person einen Eintrag im Spielerpool, merkt sich der Pool Wert und Spieler-Nummer – beim nächsten Turnier gibt es dann den Direktlink „LivePZ-Verlauf“.',
           '• ★ = weniger als 10 Spielwertungen, [Wert] = seit 24 Monaten keine Spiele. Würde der neue Wert nicht mehr zur Zulassung einer Konkurrenz passen, steht das direkt dabei.',
+          '„Wertung neu starten“ setzt alle Prüfvermerke wieder auf offen – etwa nach einem neuen Stichtag. Die bisherigen Werte bleiben stehen und werden als Vorschlag angeboten; eine neu eingefügte Liste geht vor.',
           'Solange Teilnehmende ungeprüft sind, zeigt die Auslosung einen Hinweis (sie sperrt nicht). Hobbyspieler mit geschätztem Wert und Begleitpersonen zählen nicht – tauchen sie aber in einer eingefügten Liste auf, schlägt die App den amtlichen Wert vor.',
           'Datenschutz: Die eingefügte Liste enthält auch andere Vereinsmitglieder. Sie wird nur im Browser ausgewertet und nicht gespeichert; gespeichert werden nur die übernommenen Werte eurer Teilnehmenden.',
         ],
@@ -353,7 +356,8 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Aufbau',
         text: [
-          'Im dunklen Balken oben: „Spielerliste ein-/ausblenden“, die Farberklärung der Tische (grün = frei, gelb = aufgerufen, rot = Spiel läuft, rot gestrichelt = Pause), die Automatik, das Zahnrad und die Uhr. Über das Zahnrad stellst du die Tischreihen (1–4, so wie die Tische in der Halle stehen), die Seite der Spielerliste (links oder rechts) und – als Turnierleitung – die Anzahl der Tische ein.',
+          'Im dunklen Balken oben: Turniername, Postfach und Verbindung, „Spielerliste“ (ein-/ausblenden), die Automatik, das Zahnrad und die Uhr. Die Farben der Tische (grün = frei, gelb = aufgerufen, rot = Spiel läuft, grau = gesperrt, rot gestrichelt = Spieler in Pause) erklärt das ⓘ neben „Tische“. Über das Zahnrad stellst du die Tischreihen (1–4), die Namensform der Spielerliste (Vor- oder Nachname zuerst), die Seite der Spielerliste und – als Turnierleitung – die Anzahl der Tische und den Hallenplan ein.',
+          'Hallenplan (Turnierleitung): Zahnrad → „Tische anordnen …“. Einen Tisch antippen, dann den Platz, an den er soll – die beiden tauschen. Leere Felder sind Lücken (z. B. Gang oder Säule), „Lücke davor“ schiebt den gewählten Tisch eins weiter. „Tische je Reihe“ legt die Breite fest. Der Plan gilt auf allen Geräten, auch im Reiter „Tische“ und in der Live-Anzeige; „Ohne Plan“ stellt die Reihenfolge 1, 2, 3 … wieder her.',
           'Jede Tischkachel zeigt, seit wann aufgerufen ist bzw. gespielt wird („seit 12 Min.“, „seit 1 Std. 5 Min.“), die Namen kurz als „Vorname N.“ und darunter die Konkurrenz des Spiels. „Start“, „Zurück“ und „Spielende“ stehen auf breiten Kacheln neben den Namen, auf schmalen darunter.',
           'Darunter die offenen Spiele je Konkurrenz – je nach Bildschirmbreite in mehreren Spalten – mit voraussichtlichem Beginn („ca. 14:35“) und dem Knopf „Planen“ (Tisch und/oder Uhrzeit vorab festlegen, nur Leitung), daneben der Bereich „Ergebnisse eintragen“. Am Handy und Tablet steht die Spielerliste oben und wird bei Bedarf eingeblendet.',
           'Die Anzahl der Tische lässt sich auch im laufenden Turnier ändern (Zahnrad oder Reiter „Tische“ → „Aufruf auf diesem Gerät“). Wird ein Tisch weggenommen, auf dem gerade gespielt wird, bleibt er gestrichelt sichtbar, bis das Spiel beendet ist, und wird danach nicht mehr belegt.',
@@ -390,7 +394,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Spielerliste',
         text: [
-          'Sortieren nach Gruppe, Klasse, Verein oder A–Z und „Name nach“ Vor- oder Nachname: einfach auf das Wort tippen, die Wahl ist unterstrichen. Dieselbe Sortierung und dieselben Farbfilter gibt es im Reiter „Teilnehmer“. Die farbigen Knöpfe neben der Liste zeigen nur die Spieler eines Vereins, einer Gruppe, einer Klasse bzw. eines Anfangsbuchstabens. An jedem Spieler steht, ob er spielt, aufgerufen ist, Pause macht oder wie lange er schon wartet.',
+          'Sortieren nach Gruppe, Klasse, Verein oder A–Z: einfach auf das Wort tippen, die Wahl ist unterstrichen. Ob Vor- oder Nachname zuerst steht, stellst du im Zahnrad ein. Dieselbe Sortierung und dieselben Farbfilter gibt es im Reiter „Teilnehmer“. Die farbigen Knöpfe neben der Liste zeigen nur die Spieler eines Vereins, einer Gruppe, einer Klasse bzw. eines Anfangsbuchstabens. An jedem Spieler steht, ob er spielt, aufgerufen ist, Pause macht oder wie lange er schon wartet.',
         ],
       },
     ],
@@ -534,7 +538,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
     id: 'kasse',
     titel: 'Kasse, Check-in und Quittungen',
     fuer: ['leitung', 'helfer'],
-    einleitung: 'Im Reiter „Kasse & Check-in“ checkst du Spieler am Turniertag ein und buchst das Startgeld. Oben stehen Check-in-Stand und Knöpfe, darunter die Meldungen (Da/Nicht da, je nach Breite mehrspaltig); Beträge und Siegprämien klappst du ganz unten unter „Beträge und Siegprämien“ auf.',
+    einleitung: 'Im Reiter „Kasse & Check-in“ checkst du Spieler am Turniertag ein und buchst das Startgeld. Oben stehen groß, wie viele noch fehlen, daneben „Kassenliste drucken“ und (Turnierleitung) ganz rechts „Nicht Eingecheckte streichen“. Darunter die Meldungen alphabetisch nach Nachnamen – erst von oben nach unten, dann in der nächsten Spalte. Beträge und Siegprämien klappst du ganz unten unter „Beträge und Siegprämien“ auf; die Siegprämien sieht nur die Turnierleitung.',
     abschnitte: [
       {
         titel: 'Siegprämien',

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { angabenSetzen, reiterOeffnen } from './hilfen';
+import { angabenSetzen, reiterOeffnen, namensform } from './hilfen';
 
 /**
  * 0.21 Wünsche zur Desktopansicht: Leitstand mit Schaltern im dunklen Kopf (Spielerliste, Farberklärung, Zahnrad
@@ -108,20 +108,22 @@ test('0.21 Leitstand, Menü, Kopf, Teilnehmer, Kasse, Tische, Ersetzen, Tischzah
 
   await reiterOeffnen(page, 'Leitstand');
   const ls = page.getByTestId('leitstand');
-  // Titel ohne Turniernamen, Schalter im dunklen Kopf
-  await expect(ls.getByRole('heading', { name: /^Leitstand/ })).toBeVisible();
-  await expect(ls.locator('.kopf')).not.toContainText('Wintercup');
-  await expect(ls.locator('.kopf .legende')).toContainText('Spiel läuft');
+  // Ab 0.23: Turniername, Postfach und Verbindung im dunklen Balken (keine eigene Zeile darüber), Farben im ⓘ der Tische
+  await expect(ls.getByRole('heading', { name: 'Leitstand' })).toHaveCount(1);
+  await expect(ls.locator('.kopf h1')).toHaveText('Wintercup');
+  await expect(ls.locator('.kopf')).toContainText('Nur dieses Gerät');
+  await expect(page.locator('section.kopf')).toHaveCount(0);
+  await expect(ls.getByTestId('ls-legende')).toContainText('Spiel läuft');
   if (!pc) await ls.getByTestId('ls-liste-umschalten').click();
-  await expect(ls.getByTestId('ls-liste-umschalten')).toHaveText(/Spielerliste ausblenden/);
+  await expect(ls.getByTestId('ls-liste-umschalten')).toHaveAttribute('aria-label', 'Spielerliste ausblenden');
   const liste = ls.getByTestId('ls-spielerliste');
   await expect(liste).toBeVisible();
   // Sortierung als Textwahl, „Niemand ausgewählt“ gibt es nicht mehr
   await expect(liste.getByRole('button', { name: 'Verein', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(liste).not.toContainText('Niemand ausgewählt');
-  await liste.getByRole('button', { name: 'Nachname' }).click();
+  await namensform(page, 'Nachname');
   await expect(liste.locator('.sp-name').first()).toHaveText(/^[A-Z][a-z]+, /);
-  await liste.getByRole('button', { name: 'Vorname' }).click();
+  await namensform(page, 'Vorname');
   await liste.locator('.sp label', { hasText: 'Xaver Xylander' }).click();
   await expect(liste.getByTestId('ls-ausgewaehlt')).toHaveText('1 ausgewählt');
   await liste.getByRole('button', { name: 'Keine', exact: true }).click();
@@ -249,7 +251,9 @@ test('0.21 Leitstand, Menü, Kopf, Teilnehmer, Kasse, Tische, Ersetzen, Tischzah
   await expect(page.getByTestId('kasse-liste')).toBeVisible();
   await expect(page.getByTestId('kasse-betraege')).toHaveCount(0);
   if (pc) {
-    const tops = await page.getByTestId('kasse-liste').locator('> li').evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
+    // ab 0.23 spaltenweise: erst nach unten, dann nach rechts – die Spalten beginnen auf gleicher Höhe
+    const tops = await page.getByTestId('kasse-liste').locator('> ul').evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
+    expect(tops.length).toBe(2);
     expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThan(4);
   }
   await layoutPruefen(page);

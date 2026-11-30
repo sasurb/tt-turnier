@@ -177,9 +177,9 @@ test('Online-Anmeldung, Warteliste, Übernahme, Kasse mit Quittung, Helfer mit A
 
   // Kasse: Ada ist gestrichen (kein Startgeld), Cem nachgerückt; Check-in, 8 € bar, Quittung
   await reiterOeffnen(page, 'Kasse & Check-in');
-  await expect(page.getByTestId('kasse-liste').locator('li', { hasText: 'Ada Aufschlag' })).toContainText('Kein Startgeld');
-  await expect(page.getByTestId('kasse-liste').locator('li', { hasText: 'Cem Netz' })).toContainText('Offen: 8,00 €');
-  const zeile = page.getByTestId('kasse-liste').locator('li', { hasText: 'Ben Netz' });
+  await expect(page.getByTestId('kasse-liste').locator('li', { hasText: 'Aufschlag, Ada' })).toContainText('Kein Startgeld');
+  await expect(page.getByTestId('kasse-liste').locator('li', { hasText: 'Netz, Cem' })).toContainText('Offen: 8,00 €');
+  const zeile = page.getByTestId('kasse-liste').locator('li', { hasText: 'Netz, Ben' });
   await expect(zeile).toContainText('Offen: 8,00 €');
   await zeile.getByTestId('checkin').click();
   await expect(zeile.getByTestId('checkin')).toHaveText('✓ Da');
@@ -231,7 +231,7 @@ test('Online-Anmeldung, Warteliste, Übernahme, Kasse mit Quittung, Helfer mit A
   await expect(h.getByTestId('angemeldet-als')).toContainText('Eva Kasse');
   await expect(await reiterSichtbarMachen(h, 'Kasse & Check-in')).toBeVisible();
   await expect(h.getByRole('link', { name: 'Zugänge' })).toHaveCount(0);
-  const cemZeile = h.getByTestId('kasse-liste').locator('li', { hasText: 'Cem Netz' });
+  const cemZeile = h.getByTestId('kasse-liste').locator('li', { hasText: 'Netz, Cem' });
   await cemZeile.getByTestId('checkin').click();
   await expect(cemZeile.getByTestId('checkin')).toHaveText('✓ Da');
   await expect(h.getByTestId('kasse-checkin')).toContainText('2 von 2');

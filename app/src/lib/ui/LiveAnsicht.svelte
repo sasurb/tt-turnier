@@ -8,7 +8,7 @@
   import type { Rolle } from '@shared/protokoll';
   import { TurnierSitzung } from '../engine/turnier';
   import { berechnen, zurueckgezogen, type TurnierZustand } from '../engine/zustand';
-  import { spielErgebnisText, alleSpiele, anstehendeSpiele, name, oeffentlich, platzierungen, rundeVon, sichtbar, tabelle, tische, trostPlaetze } from '../engine/abfragen';
+  import { spielErgebnisText, alleSpiele, anstehendeSpiele, name, oeffentlich, platzierungen, rundeVon, sichtbar, tabelle, tischeNachPlan, tische, trostPlaetze } from '../engine/abfragen';
   import { baumRunden, koRunden, rundenName } from '../engine/ko';
   import { gruppeTitel, istSchweizerArt, mitKo, punkteText, type Baum, type KonkurrenzZustand, type Spiel } from '../engine/modell';
   import { istRundenModus, kaiserTabelle, letzteRunde, rundenZahl, schweizerTabelle } from '../engine/runden';
@@ -191,7 +191,7 @@
   }
 
   /* ---------- Ablauf ---------- */
-  const laufend = $derived(z ? tische(z).filter((t) => !e.nurKonkurrenz || !t.spiel || t.spiel.konkurrenz === e.nurKonkurrenz) : []);
+  const laufend = $derived(z ? tischeNachPlan(z).filter((t) => !e.nurKonkurrenz || !t.spiel || t.spiel.konkurrenz === e.nurKonkurrenz) : []);
   const naechste = $derived(z ? anstehendeSpiele(z, jetzt).filter((a) => !e.nurKonkurrenz || a.spiel.konkurrenz === e.nurKonkurrenz).slice(0, 8) : []);
   const ergebnisse = $derived(
     z

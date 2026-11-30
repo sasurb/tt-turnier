@@ -292,7 +292,7 @@ test('Gruppenanmeldung mit Mannschaft, Übernahme, Mannschafts-Check-in, Auslosu
   await expect(ck.getByTestId('checkin-konkurrenz')).toHaveCount(2);
   await page.getByTestId('kasse-mannschaften').getByTestId('mannschaft-da').click();
   await expect(page.getByTestId('kasse-mannschaften')).toContainText('2 von 2 Spielern da');
-  await expect(page.getByTestId('kasse-liste')).not.toContainText('Mona Leiterin'); // Begleitperson zahlt nicht
+  await expect(page.getByTestId('kasse-liste')).not.toContainText('Leiterin, Mona'); // Begleitperson zahlt nicht
   await layoutPruefen(page, page.locator('main'));
   await bild(page, '18-14-kasse-checkin');
   await reiterOeffnen(page, 'Konkurrenzen');

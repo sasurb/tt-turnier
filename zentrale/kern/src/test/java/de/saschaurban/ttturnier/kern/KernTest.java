@@ -316,6 +316,31 @@ public final class KernTest {
         pruefe(a.s == 200 && a.l("klassen").isEmpty(), "Konto-Einstellungen leer");
         a = rufe(z, "POST", "konto.einstellungen", Json.obj("klassen", liste("A", " B ", "A", "")), konto);
         pruefe(a.s == 200 && a.l("klassen").size() == 2, "Klassen gespeichert");
+        // 0.23: Wertungsskala wie beim PHP-Server geprüft
+        List<Object> skala = liste(
+            Json.obj("id", "H1", "name", "Anfänger", "bis", 1000L, "start", 950L), Json.obj("id", "H2", "name", "H2", "bis", 1100L, "start", 1025L),
+            Json.obj("id", "H3", "name", "H3", "bis", 1250L, "start", 1175L), Json.obj("id", "H4", "name", "H4", "bis", 1450L, "start", 1350L),
+            Json.obj("id", "E", "name", "E", "bis", 1250L), Json.obj("id", "D", "name", "D", "bis", 1450L), Json.obj("id", "C", "name", "C", "bis", 1650L),
+            Json.obj("id", "B", "name", "B", "bis", 1850L), Json.obj("id", "A", "name", "A", "bis", null));
+        a = rufe(z, "POST", "konto.einstellungen", Json.obj("skala", skala), konto);
+        pruefe(a.s == 200 && "Anfänger".equals(Json.alsObjekt(a.l("skala").get(0)).get("name")) && a.l("klassen").size() == 2, "Wertungsskala gespeichert, Klassen bleiben");
+        List<Object> falsch = new ArrayList<>(skala);
+        falsch.set(1, Json.obj("id", "H2", "name", "H2", "bis", 900L, "start", 900L));
+        a = rufe(z, "POST", "konto.einstellungen", Json.obj("skala", falsch), konto);
+        pruefe(a.s == 400, "Wertungsskala: H2 unter H1 abgewiesen");
+        falsch = new ArrayList<>(skala);
+        falsch.set(0, Json.obj("id", "H1", "name", "x".repeat(41), "bis", 950L, "start", 900L));
+        a = rufe(z, "POST", "konto.einstellungen", Json.obj("skala", falsch), konto);
+        pruefe(a.s == 400, "Wertungsskala: Name über 40 Zeichen abgewiesen");
+        falsch.set(0, Json.obj("id", "H1", "name", "\u0007", "bis", 950L, "start", 900L));
+        a = rufe(z, "POST", "konto.einstellungen", Json.obj("skala", falsch), konto);
+        pruefe(a.s == 400, "Wertungsskala: Name nur aus Steuerzeichen abgewiesen");
+        a = rufe(z, "POST", "konto.einstellungen", Json.obj("skala", skala.subList(0, 8)), konto);
+        pruefe(a.s == 400, "Wertungsskala: zu wenig Stufen abgewiesen");
+        a = rufe(z, "POST", "konto.einstellungen", Json.obj("skala", null), konto);
+        pruefe(a.s == 200 && a.g("skala") == null, "Wertungsskala zurück auf Standard");
+        a = rufe(z, "POST", "code.mail", Json.obj("turnier", tid, "rolle", "spieler", "bezug", "sp1", "email", "x@example.org"), leitB);
+        pruefe(a.s == 503, "Zentrale verschickt keine Zugänge per Mail");
         a = rufe(z, "POST", "turnier.einstellungen", Json.obj("turnier", tid, "sicherungTakt", 15L, "sicherungAn", liste("a@example.org")), leitB);
         pruefe(a.s == 200 && Long.valueOf(15).equals(a.g("sicherungTakt")) && Boolean.FALSE.equals(a.g("mail")), "Einstellungen; ohne Online-Konto keine Mail");
         a = rufe(z, "POST", "turnier.sichern", Json.obj("turnier", tid), leitB);
@@ -515,7 +540,7 @@ public final class KernTest {
         z.setzePort(8080);
         String konto = rufe(z, "POST", "zentrale.anmelden", Json.obj(), null, null, true).t("token");
         A a = rufe(z, "GET", "info", null, null);
-        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.22.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
+        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.23.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Kassencup", "datum", "2027-02-01"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");

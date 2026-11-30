@@ -845,14 +845,26 @@
   {#if wechsel}<button onclick={() => location.reload()}>Neu laden</button>{/if}
   <a class="knopf zweit" href={linkZu('')}>{T.app.zurueck}</a>
 {:else}
-<div class="turnier" class:schmal={leisteSchmal} data-bereich={aktiv} data-testid="turnier-raster">
+{#snippet titelInhalt(imLeitstand: boolean)}
+  <h1>{name}</h1>
+  {#if nachrichtenMoeglich && schreibToken}
+    {#key schreibToken}<Postfach bind:this={postfach} turnierId={id} token={schreibToken} onNeu={(n) => (postfachHinweis = T.postfach.neuHinweis(n))} />{/key}
+  {/if}
+  <StatusAnzeige {status} {lokal} />
+  {#if imLeitstand}
+    {#if zustand?.abgeschlossen}<span class="marke">{T.turnier.abgeschlossen}</span>{/if}
+    {#if !lokal && eintrag?.token}
+      <span class="leise" data-testid="angemeldet-als">{T.zugang.angemeldet(eintrag.wer ?? '', rolle === 'spieler' && eintrag.helfer ? T.zugang.spielerHelfer : T.rollen[rolle])}</span>
+    {/if}
+  {/if}
+{/snippet}
+{#snippet leitstandTitel()}{@render titelInhalt(true)}{/snippet}
+<div class="turnier" class:schmal={leisteSchmal} class:im-leitstand={aktiv === 'leitstand' && !!zustand} data-bereich={aktiv} data-testid="turnier-raster">
+  <!-- ab 0.23: im Leitstand stehen Name, Postfach und Verbindung im dunklen Balken des Leitstands (eine Zeile weniger) -->
+  {#if !(aktiv === 'leitstand' && zustand)}
   <section class="kopf">
     <div class="titelzeile">
-      <h1>{name}</h1>
-      {#if nachrichtenMoeglich && schreibToken}
-        {#key schreibToken}<Postfach bind:this={postfach} turnierId={id} token={schreibToken} onNeu={(n) => (postfachHinweis = T.postfach.neuHinweis(n))} />{/key}
-      {/if}
-      <StatusAnzeige {status} {lokal} />
+      {@render titelInhalt(false)}
     </div>
     <div class="reihe">
       {#if zustand?.abgeschlossen}<span class="marke">{T.turnier.abgeschlossen}</span>{/if}
@@ -862,6 +874,7 @@
       {/if}
     </div>
   </section>
+  {/if}
   <nav class="reiter" class:mehrOffen aria-label="Bereiche" bind:this={reiterNav}>
     {#each reiterListe as r (r)}
       <a href={linkZu(`t/${id}/${r}`)} data-bereich={r} class:nebenbereich={!hauptReiter.has(r)} class:aktiv={aktiv === r} onclick={() => (mehrOffen = false)} aria-current={aktiv === r ? 'page' : undefined} title={leisteSchmal ? T.reiter[r] : undefined}
@@ -958,7 +971,7 @@
       <MitteilungKarte z={zustand} turnierId={id} {ich} bind:einstellung={mitteilung} />
       <SpieleListe z={zustand} leitung={false} {ich} nurMeine mitSchiri={rolle !== 'zuschauer'} {oeffnen} />
     {:else if aktiv === 'leitstand'}
-      <Leitstand z={zustand} turnierId={id} {leitung} {ich} {eintragen} {oeffnen} />
+      <Leitstand z={zustand} turnierId={id} {leitung} {ich} {eintragen} {oeffnen} titel={leitstandTitel} />
     {:else if aktiv === 'tische'}
       <Tische z={zustand} turnierId={id} {leitung} {ich} darfAufrufen={leitung || darfAufgabe('aufruf')} mitSchiri={rolle !== 'zuschauer'} {eintragen} {oeffnen} />
     {:else if aktiv === 'spiele'}
@@ -1219,6 +1232,7 @@
       align-items: start;
     }
     .turnier.schmal { grid-template-columns: 4.25rem minmax(0, 1fr); }
+    .turnier.im-leitstand { grid-template-areas: 'leiste haupt'; grid-template-rows: 1fr; }
     .kopf { grid-area: kopf; }
     .hauptteil { grid-area: haupt; min-width: 0; }
     .reiter {

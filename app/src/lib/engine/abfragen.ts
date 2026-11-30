@@ -399,6 +399,30 @@ export function tische(z: TurnierZustand): TischStand[] {
   return aus;
 }
 
+/**
+ * Ab 0.23: Tische in Hallenanordnung. Mit Hallenplan (turnier.daten.tischplan) dessen Raster – Lücken bleiben frei,
+ * Tische ohne Platz im Plan kommen hinten dazu; ohne Plan der Reihe nach mit `spaltenOhnePlan` Spalten.
+ * Gibt die Zellen Zeile für Zeile zurück (null = Lücke) und die Spaltenzahl.
+ */
+export function tischAnordnung<T extends { nr: number }>(
+  plan: { spalten: number; felder: (number | null)[] } | null,
+  liste: readonly T[],
+  spaltenOhnePlan: number,
+): { spalten: number; zellen: (T | null)[] } {
+  if (!plan) return { spalten: Math.max(1, spaltenOhnePlan), zellen: [...liste] };
+  const nachNr = new Map(liste.map((t) => [t.nr, t]));
+  const zellen: (T | null)[] = plan.felder.map((nr) => (nr === null ? null : (nachNr.get(nr) ?? null)));
+  const gesetzt = new Set(plan.felder.filter((nr): nr is number => nr !== null && nachNr.has(nr)));
+  for (const t of liste) if (!gesetzt.has(t.nr)) zellen.push(t);
+  while (zellen.length && zellen[zellen.length - 1] === null) zellen.pop();
+  return { spalten: Math.max(1, plan.spalten), zellen };
+}
+
+/** Tische in der Reihenfolge des Hallenplans, ohne Lücken (Reiter „Tische“, Live-Anzeige) */
+export function tischeNachPlan(z: TurnierZustand): TischStand[] {
+  return tischAnordnung(z.tischplan, tische(z), 1).zellen.filter((t): t is TischStand => t !== null);
+}
+
 /** Spieler-IDs, die gerade an einem Tisch spielen oder pfeifen */
 export function beschaeftigt(z: TurnierZustand): Set<string> {
   const aus = new Set<string>();

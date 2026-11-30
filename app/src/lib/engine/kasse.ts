@@ -10,6 +10,8 @@ import { spielerVon, teilnehmerVon, type Buchung, type TurnierZustand } from './
 export interface KassenZeile {
   spieler: string;
   name: string;
+  /** „Nachname, Vorname“ für alphabetische Listen (ab 0.23) */
+  sortName: string;
   verein: string;
   /** Konkurrenzen mit Startgeld, in denen der Spieler gemeldet ist */
   posten: { konkurrenz: string; name: string; betrag: number }[];
@@ -45,6 +47,7 @@ export function kassenZeile(z: TurnierZustand, spieler: string): KassenZeile {
   return {
     spieler,
     name: spielerName(sp),
+    sortName: sp ? [sp.nachname.trim(), sp.vorname.trim()].filter(Boolean).join(', ') : spielerName(sp),
     verein: sp?.verein ?? '',
     posten,
     soll,
@@ -59,6 +62,24 @@ export function kassenZeile(z: TurnierZustand, spieler: string): KassenZeile {
 export function kassenListe(z: TurnierZustand): KassenZeile[] {
   // Begleitpersonen (ab 0.18) zahlen nicht und werden nicht eingecheckt
   return z.spielerReihe.filter((id) => !z.spieler[id]?.begleitung).map((id) => kassenZeile(z, id));
+}
+
+/**
+ * Ab 0.23: Kasse und Kassenliste alphabetisch nach Nachname, dann Vorname (wie am Empfangstisch üblich: man fragt nach
+ * dem Nachnamen); gleichnamige nach Verein.
+ */
+export function kassenListeAlphabetisch(z: TurnierZustand): KassenZeile[] {
+  const v = (a: string, b: string) => a.localeCompare(b, 'de', { sensitivity: 'base' });
+  return kassenListe(z).sort((a, b) => v(a.sortName, b.sortName) || v(a.verein, b.verein) || v(a.spieler, b.spieler));
+}
+
+/** Liste spaltenweise verteilen: von oben nach unten, dann links nach rechts (gleich lange Spalten) */
+export function spaltenweise<T>(liste: readonly T[], spalten: number): T[][] {
+  const n = Math.max(1, Math.min(Math.floor(spalten) || 1, liste.length || 1));
+  const je = Math.ceil(liste.length / n);
+  const aus: T[][] = [];
+  for (let i = 0; i < n; i++) aus.push(liste.slice(i * je, (i + 1) * je));
+  return aus.filter((sp, i) => sp.length || i === 0);
 }
 
 export interface KassenSumme {

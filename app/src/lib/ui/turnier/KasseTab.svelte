@@ -5,7 +5,7 @@
   import { alsEineAktion } from '../../aktion';
   import { kurzId } from '../../engine/ids';
   import { centAus, euro } from '../../engine/modell';
-  import { kassenListe, kassenSumme, kassenZeile, mannschaftAnwesend, ohneCheckin, quittungsNr, type KassenZeile } from '../../engine/kasse';
+  import { kassenListeAlphabetisch, kassenSumme, kassenZeile, mannschaftAnwesend, ohneCheckin, quittungsNr, spaltenweise, type KassenZeile } from '../../engine/kasse';
   import { giroCode } from '../../engine/girocode';
   import type { Buchung, TurnierZustand } from '../../engine/zustand';
   import Hilfe from '../Hilfe.svelte';
@@ -34,13 +34,13 @@
   let fehler = $state('');
   let hinweis = $state('');
 
-  const liste = $derived(kassenListe(z));
+  const liste = $derived(kassenListeAlphabetisch(z));
   const summe = $derived(kassenSumme(z));
   const mitStartgeld = $derived(z.konkurrenzReihe.some((id) => !!z.konkurrenzen[id]!.einst.startgeld));
   const gefiltert = $derived(
     liste.filter((x) => {
       const q = suche.trim().toLowerCase();
-      if (q && !`${x.name} ${x.verein}`.toLowerCase().includes(q)) return false;
+      if (q && !`${x.name} ${x.sortName} ${x.verein}`.toLowerCase().includes(q)) return false;
       if (filter === 'fehlt') return !x.da;
       if (filter === 'da') return x.da;
       if (filter === 'offen') return x.offen > 0;
@@ -138,20 +138,29 @@
   }
   /** Beträge und Siegprämien (ab 0.21 unten, aufklappbar) – Aufklapp-Zustand selbst gemerkt */
   let betraegeAuf = $state(false);
+  /** Ab 0.23: alphabetisch von oben nach unten, dann links nach rechts (mind. 22rem je Spalte) */
+  let listenBreite = $state(0);
+  const spalten = $derived(spaltenweise(gefiltert, Math.max(1, Math.floor((listenBreite + 24) / (22 * 16 + 24)))));
+  const fehlen = $derived(summe.gemeldet - summe.da);
 </script>
 
 <!-- ab 0.21: oben Check-in, darunter die Meldungen (mehrspaltig), Beträge und Siegprämien aufklappbar am Ende -->
 <div class="kasse-raster">
 <section class="karte uebersicht">
-  <h2>{T.kasse.titel}<Hilfe text={T.kasse.hilfe} /></h2>
-  <p class="leise" data-testid="kasse-checkin">{T.kasse.summeText(summe.da, summe.gemeldet)}{#if mitStartgeld && summe.offen > 0} · <span class="rot">{T.kasse.offen}: {euro(summe.offen)}</span>{/if}</p>
-  <div class="reihe">
-    <a class="knopf zweit" href={linkZu(`druck/${turnierId}/kasse`)}>{T.kasse.kassenliste}</a>
-    {#if leitung}
-      <button class="gefahr" onclick={streichen} data-testid="kasse-streichen">{T.kasse.streichen}</button>
-      <Hilfe text={T.kasse.streichenHilfe} />
-    {/if}
+  <!-- ab 0.23: Knöpfe neben der Überschrift, „streichen“ ganz rechts; groß, wie viele noch fehlen -->
+  <div class="titel-zeile">
+    <h2>{T.kasse.titel}<Hilfe text={T.kasse.hilfe} /></h2>
+    <div class="titel-knoepfe">
+      <a class="knopf zweit" href={linkZu(`druck/${turnierId}/kasse`)}>{T.kasse.kassenliste}</a>
+      {#if leitung}
+        <span class="streichen"><button class="gefahr" onclick={streichen} data-testid="kasse-streichen">{T.kasse.streichen}</button><Hilfe text={T.kasse.streichenHilfe} /></span>
+      {/if}
+    </div>
   </div>
+  <p class="stand-zeile">
+    {#if summe.gemeldet}<strong class="fehlen" class:keine={fehlen === 0} data-testid="kasse-fehlen">{fehlen === 0 ? T.kasse.alleDa : T.kasse.fehlen(fehlen)}</strong>{/if}
+    <span class="leise" data-testid="kasse-checkin">{T.kasse.summeText(summe.da, summe.gemeldet)}{#if mitStartgeld && summe.offen > 0} · <span class="rot">{T.kasse.offen}: {euro(summe.offen)}</span>{/if}</span>
+  </p>
   {#if leitung}
     <div class="label-zeile pflicht"><label class="haken"><input type="checkbox" checked={z.checkinPflicht} onchange={(e) => pflichtSetzen(e.currentTarget.checked)} data-testid="checkin-pflicht" /> {T.checkin.pflicht}</label><Hilfe text={T.checkin.pflichtHilfe} /></div>
   {/if}
@@ -210,13 +219,15 @@
       {/each}
     </div>
   </div>
-  <ul class="liste" data-testid="kasse-liste">
-    {#each gefiltert as x (x.spieler)}
+  <div class="kasse-spalten" bind:clientWidth={listenBreite} style="--spalten:{spalten.length}" data-testid="kasse-liste">
+  {#each spalten as spalte, i (i)}
+  <ul class="liste kasse-spalte">
+    {#each spalte as x (x.spieler)}
       <li class="zeile" class:da={x.da}>
         <div class="oben">
           <button class="checkin" class:an={x.da} aria-pressed={x.da} onclick={() => checkin(x)} data-testid="checkin">{x.da ? `✓ ${T.kasse.da}` : T.kasse.nichtDa}</button>
           <div class="wachsen name">
-            <strong>{x.name}</strong>
+            <strong>{x.sortName}</strong>
             {#if x.verein}<span class="leise"> · {x.verein}</span>{/if}
             {#if mitStartgeld}
               <div class="leise">
@@ -266,6 +277,9 @@
       </li>
     {/each}
   </ul>
+  {/each}
+  </div>
+  {#if !gefiltert.length}<p class="leise">{T.kasse.keineTreffer}</p>{/if}
 {/if}
 </div>
 
@@ -280,12 +294,13 @@
       <div><dt>{T.kasse.offen}</dt><dd class:rot={summe.offen > 0}>{euro(summe.offen)}</dd></div>
     </dl>
     {#if leitung && !z.kasse?.aussteller}<p class="leise">{T.kasse.einrichtenText}</p>{/if}
-    {#if leitung || z.konkurrenzReihe.some((id) => z.konkurrenzen[id]!.einst.praemie)}
+    <!-- ab 0.23: Siegprämien nur für die Turnierleitung (Helfer mit Aufgabe „Kasse“ sehen sie nicht) -->
+    {#if leitung}
       <section class="praemien" data-testid="kasse-praemien">
         <h3>{T.praemie.titel}<Hilfe text={T.praemie.hilfe} /></h3>
         <p class="meldung info steuer">{T.praemie.steuer}</p>
         <div class="praemien-raster">
-          {#each z.konkurrenzReihe.map((id) => z.konkurrenzen[id]!).filter((k) => k.einst.startgeld && (leitung || k.einst.praemie)) as k (k.id)}
+          {#each z.konkurrenzReihe.map((id) => z.konkurrenzen[id]!).filter((k) => k.einst.startgeld) as k (k.id)}
             <PraemieKarte {z} {k} {leitung} {turnierId} {eintragen} />
           {/each}
         </div>
@@ -317,8 +332,15 @@
   .buchungen { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
   .buchungen li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .buchungen li.storniert .wachsen { text-decoration: line-through; color: var(--leise); }
-  /* Meldungen mehrspaltig je nach Breite (ab 0.21) */
-  ul[data-testid='kasse-liste'] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 24px; }
+  /* Meldungen spaltenweise (ab 0.23): erst nach unten, dann nach rechts */
+  .kasse-spalten { display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+  .titel-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .titel-zeile h2 { margin: 0; }
+  .titel-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 auto; }
+  .titel-knoepfe .streichen { margin-left: auto; display: inline-flex; align-items: center; }
+  .stand-zeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 10px 0 0; }
+  .fehlen { font-size: 1.6rem; line-height: 1.2; color: var(--t-warn, var(--orange-text)); }
+  .fehlen.keine { color: var(--t-ok); }
   .neben { margin-bottom: var(--abstand); }
   .neben > .karte { margin-bottom: 0; }
   .betraege { margin-top: var(--abstand); }

@@ -364,6 +364,8 @@ final class Anmeldung
             'einzel' => !$this->api->jugendturnier((string)$t['id']),
             'gruppe' => ($e['gruppen'] ?? true) !== false,
             'belegung' => self::belegung($e, $this->zeilen((string)$t['id'])),
+            // ab 0.23: Wertungsskala der Sparte für die Einstufung (null = Standard)
+            'skala' => $this->api->skalaDerSparte($t['sparte_id'] === null ? null : (int)$t['sparte_id']),
         ];
     }
 

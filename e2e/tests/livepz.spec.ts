@@ -139,9 +139,29 @@ test('LivePZ-Abgleich: Vereinsliste öffnen, einfügen, zuordnen, übernehmen', 
   await abschnitt.getByTestId('abgleich-alle').click();
   await expect(abschnitt.getByText('3 Werte übernommen.')).toBeVisible();
   await expect(abschnitt.getByTestId('abgleich-offen')).toHaveText('alle geprüft');
+  // ab 0.23: Übernommene verschwinden, Zahl am Karteireiter nur noch offene
+  await expect(abschnitt.getByTestId('abgleich-person')).toHaveCount(0);
+  await expect(abschnitt.getByTestId('abgleich-verein-fertig')).toBeVisible();
+  await expect(page.getByTestId('tab-abgleich')).toHaveText('Wertung abgleichen');
+  await expect(abschnitt.getByTestId('abgleich-verein-chip')).toContainText('✓');
+  await abschnitt.getByTestId('abgleich-fertige').check();
   await expect(person('Hans-Peter Jensen').getByTestId('abgleich-geprueft')).toContainText('✓ LivePZ geprüft am');
   await expect(person('Hans-Peter Jensen').getByRole('link', { name: 'LivePZ-Verlauf ↗' })).toHaveAttribute('href', /L2P=22496/);
   await bild(page, '96-livepz-uebernommen', abschnitt);
+
+  // ab 0.23: Wertung neu starten – Vermerke offen, bisherige Werte als Vorschlag
+  await expect(abschnitt.getByTestId('abgleich-anleitung')).not.toHaveAttribute('open', '');
+  await abschnitt.getByRole('button', { name: 'Eingefügte Listen verwerfen' }).click();
+  page.once('dialog', (d) => void d.accept());
+  await abschnitt.getByTestId('abgleich-neustart').click();
+  await expect(abschnitt.getByTestId('abgleich-offen')).toHaveText('3 offen');
+  await expect(page.getByTestId('tab-abgleich')).toHaveText('Wertung abgleichen (3)');
+  await expect(person('Hans-Peter Jensen').getByTestId('abgleich-bisher')).toHaveText('1612');
+  await expect(abschnitt.getByTestId('abgleich-alle')).toHaveText('Alle übernehmen (3)');
+  await layoutPruefen(page, abschnitt);
+  await bild(page, '96b-livepz-neustart', abschnitt);
+  await abschnitt.getByTestId('abgleich-alle').click();
+  await expect(abschnitt.getByTestId('abgleich-offen')).toHaveText('alle geprüft');
 
   // Kein Hinweis mehr vor der Auslosung
   await reiterOeffnen(page, 'Konkurrenzen');

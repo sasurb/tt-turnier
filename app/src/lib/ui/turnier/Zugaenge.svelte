@@ -2,6 +2,7 @@
   import { ALLE_AUFGABEN, HELFER_STANDARD, type Aufgabe, type CodeEintrag, type CodeRolle } from '@shared/protokoll';
   import { T } from '../../texte';
   import { api } from '../../dienste';
+  import { app } from '../../app.svelte';
   import { codeAnzeige } from '../../code';
   import { kurzId } from '../../engine/ids';
   import { spielerName } from '../../engine/modell';
@@ -15,6 +16,9 @@
    * Zugänge eines Online-Turniers: je Person eine 8-stellige Kennung.
    * Drei aufklappbare Abschnitte: Turnierleitung, Helfer, Spieler. Ein Spieler kann zusätzlich
    * Helfer sein („Aus Spielern wählen“) – er behält seine eine Kennung.
+   * Ab 0.23 steht neben jedem Namen ein E-Mail-Feld: „Zugang per Mail versenden“ schickt Link und Kennung. Die
+   * Adresse wird nur für den Versand benutzt und nirgends gespeichert (Entscheidung 1A vom 30.11.2026); bei
+   * Jugendturnieren ist es die Adresse der Erziehungsberechtigten (2A).
    */
   let { z, id, token, turnierName }: { z: TurnierZustand; id: string; token: string; turnierName: string } = $props();
 
@@ -31,6 +35,35 @@
   let spielerSuche = $state('');
   let spielerWahl = $state('');
   let offen = $state<{ leitung: boolean; helfer: boolean; spieler: boolean }>({ leitung: true, helfer: false, spieler: false });
+
+  /* ---------- Zugang per Mail (ab 0.23) ---------- */
+  const zentrale = $derived(app.server.art === 'bereit' && !!app.server.info.zentrale);
+  const mailMoeglich = $derived(app.server.art === 'bereit' && !!app.server.info.mail && !!app.server.info.anmeldung && !zentrale);
+  /** Eingetippte Adressen je Kennung (nur bis zum Versand im Speicher dieser Seite) */
+  let adressen = $state<Record<string, string>>({});
+  let leitungMail = $state('');
+  let helferMail = $state('');
+  let versand = $state<Record<string, { ok: boolean; text: string } | 'laeuft'>>({});
+  /** Einfache Adressen wie beim Server (keine Anführungszeichen, Kommas, Leerraum) */
+  const ADRESSE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+  const adresseOk = (x: string | undefined) => !!x && x.trim().length <= 254 && ADRESSE.test(x.trim());
+  const schluessel = (c: { rolle: string; bezug: string }) => `${c.rolle}|${c.bezug}`;
+  async function perMail(c: CodeEintrag, adresse: string) {
+    const k = schluessel(c);
+    const an = adresse.trim();
+    if (!adresseOk(an)) {
+      versand = { ...versand, [k]: { ok: false, text: T.codes.mailUngueltig } };
+      return;
+    }
+    versand = { ...versand, [k]: 'laeuft' };
+    try {
+      await api.codeMail(token, id, c.rolle, c.bezug, an);
+      versand = { ...versand, [k]: { ok: true, text: T.codes.mailGesendet(an) } };
+      adressen = { ...adressen, [k]: '' };
+    } catch (x) {
+      versand = { ...versand, [k]: { ok: false, text: x instanceof Error ? x.message : String(x) } };
+    }
+  }
 
   const basis = appBasis();
   const link = (c: string) => `${basis}#/c/${id}/${c}`;
@@ -99,11 +132,20 @@
   }
   async function anlegen(rolle: 'leitung' | 'helfer', n: string) {
     if (!n.trim()) return;
+    const adresse = (rolle === 'leitung' ? leitungMail : helferMail).trim();
+    if (adresse && !adresseOk(adresse)) {
+      fehler = T.codes.mailUngueltig;
+      return;
+    }
     try {
       const aufgaben = rolle === 'helfer' ? [...T.aufgaben.vorlagen[vorlage]!.aufgaben] : undefined;
-      codes = (await api.codesAnlegen(token, id, [{ rolle, bezug: (rolle === 'leitung' ? 'l-' : 'h-') + kurzId(), name: n.trim(), ...(aufgaben ? { aufgaben } : {}) }])).codes;
-      if (rolle === 'leitung') leitungName = '';
-      else helferName = '';
+      const bezug = (rolle === 'leitung' ? 'l-' : 'h-') + kurzId();
+      codes = (await api.codesAnlegen(token, id, [{ rolle, bezug, name: n.trim(), ...(aufgaben ? { aufgaben } : {}) }])).codes;
+      if (rolle === 'leitung') (leitungName = ''), (leitungMail = '');
+      else (helferName = ''), (helferMail = '');
+      fehler = '';
+      const neu = codes.find((c) => c.rolle === rolle && c.bezug === bezug);
+      if (neu && adresse && mailMoeglich) await perMail(neu, adresse);
     } catch (x) {
       melden(x);
     }
@@ -182,7 +224,28 @@
       {:else}
         <span class="leise">…</span>
       {/if}
+      {#if c && mailMoeglich && !c.gesperrt}
+        {@const k = schluessel(c)}
+        {@const v = versand[k]}
+        <form class="mail-zeile" onsubmit={(e) => (e.preventDefault(), perMail(c, adressen[k] ?? ''))} data-testid="zugang-mail">
+          <input
+            type="email"
+            class="wachsen"
+            value={adressen[k] ?? ''}
+            oninput={(e) => (adressen = { ...adressen, [k]: e.currentTarget.value })}
+            placeholder={z.jugend && c.rolle === 'spieler' ? T.codes.mailEltern : T.codes.mailPlatzhalter}
+            aria-label="{z.jugend && c.rolle === 'spieler' ? T.codes.mailEltern : T.codes.mailFeld}: {titel}"
+            autocomplete="off"
+            maxlength="254"
+          />
+          <button type="submit" class="zweit klein" disabled={!adresseOk(adressen[k]) || v === 'laeuft'}>{v === 'laeuft' ? T.codes.mailLaeuft : T.codes.mailSenden}</button>
+        </form>
+      {/if}
     </div>
+    {#if c && mailMoeglich && versand[schluessel(c)] && versand[schluessel(c)] !== 'laeuft'}
+      {@const v = versand[schluessel(c)] as { ok: boolean; text: string }}
+      <p class="mail-stand" class:ok={v.ok} class:fehler={!v.ok} role="status" data-testid="zugang-mail-stand">{v.text}</p>
+    {/if}
     {#if c}
       <div class="reihe knoepfe">
         <button class="zweit klein" aria-expanded={qrOffen === c.code} onclick={() => (qrOffen = qrOffen === c.code ? null : c.code)}>{T.codes.qr}</button>
@@ -209,6 +272,14 @@
 {/snippet}
 
 <p class="leise">{T.codes.text}</p>
+{#if !laedt}
+  {#if mailMoeglich}
+    <p class="leise mail-hinweis">{T.codes.mailHinweis}<Hilfe text={T.codes.mailHilfe} /></p>
+    {#if z.jugend}<p class="meldung info" data-testid="zugang-jugend">{T.codes.mailJugend}</p>{/if}
+  {:else}
+    <p class="leise mail-hinweis">{zentrale ? T.codes.mailZentrale : T.codes.mailAus}</p>
+  {/if}
+{/if}
 {#if fehler}<div class="meldung fehler" role="alert">{fehler}</div>{/if}
 {#if laedt}
   <p class="leise">{T.app.laden}</p>
@@ -222,9 +293,10 @@
         {@render zeile(c, c.name, true)}
       {/each}
     </ul>
-    <form class="reihe" onsubmit={(e) => (e.preventDefault(), anlegen('leitung', leitungName))}>
+    <form class="reihe neu-form" onsubmit={(e) => (e.preventDefault(), anlegen('leitung', leitungName))}>
       <input class="wachsen" bind:value={leitungName} placeholder={T.codes.leitungName} aria-label={T.codes.leitungName} maxlength="120" autocomplete="off" />
-      <button type="submit" class="zweit ok" disabled={!leitungName.trim()}>{T.codes.leitungAnlegen}</button>
+      {#if mailMoeglich}<input class="wachsen" type="email" bind:value={leitungMail} placeholder={T.codes.mailOptional} aria-label={T.codes.mailOptionalLabel(T.codes.leitung)} maxlength="254" autocomplete="off" />{/if}
+      <button type="submit" class="zweit ok" disabled={!leitungName.trim()}>{leitungMail.trim() && mailMoeglich ? T.codes.anlegenUndMail : T.codes.leitungAnlegen}</button>
     </form>
     {#if leitungen.length}<button class="zweit klein drucken" onclick={() => drucken('leitung')}>{T.codes.drucken}</button>{/if}
     <KontoZugaenge {id} />
@@ -256,10 +328,11 @@
     {:else}
       <form class="reihe" onsubmit={(e) => (e.preventDefault(), anlegen('helfer', helferName))}>
         <input class="wachsen" bind:value={helferName} placeholder={T.codes.helferName} aria-label={T.codes.helferName} maxlength="120" autocomplete="off" />
+        {#if mailMoeglich}<input class="wachsen" type="email" bind:value={helferMail} placeholder={T.codes.mailOptional} aria-label={T.codes.mailOptionalLabel(T.codes.helfer)} maxlength="254" autocomplete="off" />{/if}
         <select bind:value={vorlage} aria-label={T.aufgaben.vorlage} data-testid="helfer-vorlage">
           {#each T.aufgaben.vorlagen as v, i (v.name)}<option value={i}>{v.name}</option>{/each}
         </select>
-        <button type="submit" class="zweit ok" disabled={!helferName.trim()}>{T.codes.helferAnlegen}</button>
+        <button type="submit" class="zweit ok" disabled={!helferName.trim()}>{helferMail.trim() && mailMoeglich ? T.codes.anlegenUndMail : T.codes.helferAnlegen}</button>
       </form>
     {/if}
     {#if helfer.length || spielerHelfer.length}<button class="zweit klein drucken" onclick={() => drucken('helfer')}>{T.codes.drucken}</button>{/if}
@@ -305,9 +378,18 @@
   details.karte > summary { font-size: 1.1rem; font-weight: 700; }
   .code-zeile .oben { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .code-zeile .oben .marke { margin-left: 8px; }
+  .code-zeile .oben > .wachsen { flex: 0 1 auto; min-width: 8rem; }
   .code { font-family: ui-monospace, monospace; font-size: 1.3rem; letter-spacing: 0.1em; color: var(--blau); }
   .gesperrt .code { text-decoration: line-through; color: var(--leise); }
   .knoepfe { margin-top: 8px; }
+  /* ab 0.23: E-Mail-Feld neben Name und Kennung (am Handy darunter) */
+  .mail-zeile { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; flex: 1 1 22rem; min-width: 0; }
+  .mail-zeile input { min-width: 10rem; flex: 1 1 12rem; }
+  .mail-stand { margin: 4px 0 0; font-size: 0.9rem; font-weight: 600; }
+  .mail-stand.ok { color: var(--t-ok); }
+  .mail-stand.fehler { color: var(--rot); }
+  .mail-hinweis { display: flex; align-items: center; flex-wrap: wrap; }
+  .neu-form input[type='email'] { min-width: 12rem; }
   .aufgaben { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
   .chip { min-height: 44px; border-radius: 999px; padding: 0 12px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); font-weight: 600; }
   .chip.aktiv { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); }

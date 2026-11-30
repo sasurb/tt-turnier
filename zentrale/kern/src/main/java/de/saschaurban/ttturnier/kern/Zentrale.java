@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * Übernahme und Rückgabe von Online-Turnieren, Sicherungen über den Online-Server.
  */
 public final class Zentrale implements HttpServer.Bearbeiter {
-    public static final String VERSION = "0.22.0";
+    public static final String VERSION = "0.23.0";
     /** Platzhalter für Namen entfernter Spieler (wie PHP Api::ENTFERNT_NAME) */
     static final String ENTFERNT_NAME = "Entfernt";
     /** Platzhalter für Begleitpersonen in der Sicht der Zuschauer (wie PHP Api::BEGLEITUNG_NAME) */
@@ -319,6 +319,9 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             case "POST code.entfernen": return codeEntfernen(a);
             case "POST code.helfer": return codeHelfer(a);
             case "POST code.aufgaben": return codeAufgaben(a);
+            case "POST code.mail":
+                // ab 0.23: Zugänge per Mail nur online – die Zentrale verschickt keine Mails
+                throw new ApiFehler("nicht_eingerichtet", "Auf der Zentrale können keine Mails versendet werden. Zugänge bitte per QR-Code oder Druckbogen verteilen.");
             case "GET konto.einstellungen": return kontoEinstellungen(a);
             case "POST konto.einstellungen": return kontoEinstellungenSetzen(a);
             case "GET pool": return poolListe(a);
@@ -1971,7 +1974,49 @@ public final class Zentrale implements HttpServer.Bearbeiter {
         List<Object> l = Json.alsListe(einst.get("klassen"));
         List<Object> aus = new ArrayList<>();
         if (l != null) for (Object o : l) if (o instanceof String) aus.add(o);
-        return Json.obj("klassen", aus, "kasse", einst.get("kasse"));
+        return Json.obj("klassen", aus, "kasse", einst.get("kasse"), "skala", einst.get("skala"));
+    }
+
+    private static final String[] SKALA_IDS = {"H1", "H2", "H3", "H4", "E", "D", "C", "B", "A"};
+
+    /** Wertungsskala (ab 0.23) wie PHP Api::skalaLesen; null = Standard */
+    static List<Object> skalaLesen(Object o) {
+        if (o == null) return null;
+        List<Object> roh = Json.alsListe(o);
+        if (roh == null || roh.size() != SKALA_IDS.length) throw new ApiFehler("ungueltig", "Die Skala braucht genau die Stufen H1–H4 und E–A.");
+        List<Object> aus = new ArrayList<>();
+        Long vorher = null;
+        for (int i = 0; i < SKALA_IDS.length; i++) {
+            String id = SKALA_IDS[i];
+            Map<String, Object> x = Json.alsObjekt(roh.get(i));
+            if (x == null || !id.equals(x.get("id"))) throw new ApiFehler("ungueltig", "Die Skala braucht genau die Stufen H1–H4 und E–A.");
+            Object n = x.get("name");
+            String name = n instanceof String ? ((String) n).replaceAll("[\\x00-\\x1F\\x7F]", " ").trim() : "";
+            if (name.isEmpty() || name.codePointCount(0, name.length()) > 40) throw new ApiFehler("ungueltig", id + ": Bitte einen Namen mit höchstens 40 Zeichen.");
+            if (id.equals("A")) {
+                if (x.get("bis") != null) throw new ApiFehler("ungueltig", "A: Die oberste Klasse hat keine Obergrenze.");
+                aus.add(Json.obj("id", id, "name", name, "bis", null));
+                continue;
+            }
+            Long bis = skalaZahl(x.get("bis"));
+            if (bis == null) throw new ApiFehler("ungueltig", id + ": Obergrenze muss eine ganze Zahl von 800 bis 3000 sein.");
+            if (i == 0 || i == 4) vorher = null;
+            if (vorher != null && bis <= vorher) throw new ApiFehler("ungueltig", id + ": Obergrenze muss über der vorigen Stufe liegen.");
+            if (i < 4) {
+                Long start = skalaZahl(x.get("start"));
+                if (start == null || start > bis || (vorher != null && start <= vorher)) throw new ApiFehler("ungueltig", id + ": Startwert muss über der vorigen Stufe und höchstens bei der Obergrenze liegen.");
+                aus.add(Json.obj("id", id, "name", name, "bis", bis, "start", start));
+            } else aus.add(Json.obj("id", id, "name", name, "bis", bis));
+            vorher = bis;
+        }
+        return aus;
+    }
+
+    private static Long skalaZahl(Object o) {
+        if (!(o instanceof Number)) return null;
+        double d = ((Number) o).doubleValue();
+        if (d != Math.rint(d) || d < 800 || d > 3000) return null;
+        return (long) d;
     }
 
     /** Kasse/Quittung (shared/protokoll.ts KasseEinstellungen) wie PHP Api::kasseLesen */
@@ -2021,6 +2066,7 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             einst.put("klassen", klassen);
         }
         if (a.rumpf.containsKey("kasse")) einst.put("kasse", kasseLesen(a.rumpf.get("kasse")));
+        if (a.rumpf.containsKey("skala")) einst.put("skala", skalaLesen(a.rumpf.get("skala")));
         einstSpeichern();
         return kontoEinstellungen(a);
     }

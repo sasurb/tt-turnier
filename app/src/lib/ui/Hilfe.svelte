@@ -3,9 +3,11 @@
    * Kleine Hilfe neben einem Feld: am PC beim Darüberfahren, am Handy zum Antippen (ⓘ).
    * Die Bedienung soll ohne diese Hinweise verständlich sein – sie ergänzen nur.
    */
+  import type { Snippet } from 'svelte';
   import { T } from '../texte';
 
-  let { text, label = T.app.hilfe }: { text: string; label?: string } = $props();
+  /** `inhalt` (ab 0.23): reicher Inhalt statt Text, z. B. eine Farberklärung; `text` bleibt dann der Einleitungssatz */
+  let { text, label = T.app.hilfe, inhalt }: { text: string; label?: string; inhalt?: Snippet } = $props();
   let offen = $state(false);
   /** nach Escape bleibt die Blase auch bei Maus darüber/Fokus zu, bis Maus bzw. Fokus das ⓘ verlassen */
   let unterdrueckt = $state(false);
@@ -72,7 +74,7 @@
       if (offen) ausrichten();
     }}>i</button
   >
-  <span class="blase" role="tooltip" {id} bind:this={blase}>{text}</span>
+  <span class="blase" class:breit={!!inhalt} role="tooltip" {id} bind:this={blase}>{text}{#if inhalt}{@render inhalt()}{/if}</span>
 </span>
 
 <style>
@@ -111,6 +113,7 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
     white-space: normal;
   }
+  .blase.breit { max-width: min(22rem, 86vw); }
   .offen .blase { display: block; }
   @media (hover: hover) {
     .hilfe:not(.unterdrueckt):hover .blase, .hilfe:not(.unterdrueckt) .knopf-hilfe:focus-visible + .blase { display: block; }

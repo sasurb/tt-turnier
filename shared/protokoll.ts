@@ -598,6 +598,17 @@ export interface CodeAufgabenAnfrage {
   bezug: string;
   aufgaben: Aufgabe[];
 }
+/**
+ * POST code.mail (ab 0.23, nur Turnierleitung, nur PHP-Server mit Mailversand und freigegebener Sparte): schickt
+ * Link und Kennung einer Person per Mail. Die Adresse wird nur für den Versand benutzt und nicht gespeichert.
+ * Antwort { ok: true }. Die Zentrale kennt die Route nicht (Fehler nicht_eingerichtet).
+ */
+export interface CodeMailAnfrage {
+  turnier: string;
+  rolle: CodeRolle;
+  bezug: string;
+  email: string;
+}
 export const MAX_CODES_JE_TURNIER = 400;
 /** Ab 0.19: Pause je Eintrag höchstens so lange und für so viele Spieler (spieler.pause) */
 export const PAUSE_MAX_MINUTEN = 120;
@@ -628,7 +639,28 @@ export interface KontoEinstellungen {
   klassen: string[];
   /** Ab 0.11: Vorgaben für Kasse und Quittungen neuer Turniere */
   kasse?: KasseEinstellungen | null;
+  /** Ab 0.23: eigene Wertungsskala der Sparte (null = Standard); ändern darf nur die Spartenleitung */
+  skala?: SkalaStufe[] | null;
 }
+
+/**
+ * Wertungsskala (ab 0.23): Hobby-Stufen H1–H4 und Vereinsklassen E–A mit Namen und Obergrenzen, Hobby-Stufen
+ * zusätzlich mit dem Startwert der Einstufung. Immer genau diese neun Stufen in dieser Reihenfolge; Obergrenzen
+ * innerhalb der Hobby-Stufen bzw. der Klassen E–B aufsteigend, A ohne Obergrenze. Werte 800–3000.
+ */
+export const SKALA_IDS = ['H1', 'H2', 'H3', 'H4', 'E', 'D', 'C', 'B', 'A'] as const;
+export type SkalaId = (typeof SKALA_IDS)[number];
+export interface SkalaStufe {
+  id: SkalaId;
+  name: string;
+  /** Obergrenze einschließlich; null nur bei A */
+  bis: number | null;
+  /** nur Hobby-Stufen: Startwert nach der Einstufung (höchstens die Obergrenze, über der vorigen Stufe) */
+  start?: number;
+}
+export const SKALA_MIN = 800;
+export const SKALA_MAX = 3000;
+export const SKALA_NAME_MAX = 40;
 
 /**
  * Kasse und Quittungen (ab 0.11): steht im Turnier (turnier.daten, Feld kasse) und als Vorgabe im Konto.
@@ -934,6 +966,8 @@ export interface AnmeldungInfo {
   gruppe?: boolean;
   /** Je Konkurrenz: vergebene Plätze und Länge der Warteliste (ohne Namen) */
   belegung: Record<string, { plaetze: number; warteliste: number }>;
+  /** Ab 0.23: Wertungsskala der Sparte für die Einstufung (null = Standard) */
+  skala?: SkalaStufe[] | null;
 }
 /** POST anmeldung.senden – öffentlich, Fangfeld `website`, Bestätigung per Mail */
 export interface AnmeldungSendenAnfrage {

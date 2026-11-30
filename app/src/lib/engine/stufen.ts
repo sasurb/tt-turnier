@@ -1,3 +1,5 @@
+import { SKALA_IDS, SKALA_MAX, SKALA_MIN, SKALA_NAME_MAX, type SkalaStufe } from '@shared/protokoll';
+
 /**
  * Gemeinsame Wertungsskala (ab 0.15): Vereinsspieler nutzen ihren Q-TTR-Wert, Hobbyspieler ohne TTR
  * bekommen über eine Einstufung mit 4 Fragen einen geschätzten Startwert. Beide Werte stehen im Feld
@@ -16,6 +18,7 @@ export interface Stufe {
   punkte?: [number, number];
 }
 
+/** Standard der App (0.15); ab 0.23 kann die Sparte Namen, Obergrenzen und Startwerte anpassen (skalaSetzen) */
 export const STUFEN: readonly Stufe[] = [
   { id: 'H1', name: 'H1 Einsteiger', bis: 950, hobby: true, start: 900, punkte: [0, 2] },
   { id: 'H2', name: 'H2 Geübt', bis: 1100, hobby: true, start: 1025, punkte: [3, 5] },
@@ -27,7 +30,70 @@ export const STUFEN: readonly Stufe[] = [
   { id: 'B', name: 'B-Klasse', bis: 1850, hobby: false },
   { id: 'A', name: 'A-Klasse', bis: null, hobby: false },
 ];
-const stufe = (id: string) => STUFEN.find((s) => s.id === id)!;
+/**
+ * Aktive Skala dieses Geräts: Standard oder die der Sparte (Konto-Einstellungen bzw. Online-Anmeldung). Wirkt nur auf
+ * Vorschläge, Einstufung und Anzeige – die Turnierlogik rechnet mit den Zahlen in den Konkurrenzen, nicht hiermit.
+ */
+let aktiv: readonly Stufe[] = STUFEN;
+export function aktiveStufen(): readonly Stufe[] {
+  return aktiv;
+}
+/** Skala übernehmen (null oder ungültig = Standard); gibt zurück, ob eine eigene Skala gilt */
+export function skalaSetzen(skala: readonly SkalaStufe[] | null | undefined): boolean {
+  const g = skala ? skalaPruefen(skala) : null;
+  aktiv = g && g.ok ? STUFEN.map((st, i) => ({ ...st, name: g.skala[i]!.name, bis: g.skala[i]!.bis, ...(st.hobby ? { start: g.skala[i]!.start } : {}) })) : STUFEN;
+  return aktiv !== STUFEN;
+}
+/** Standard als Skala (für Formulare und „Standard wiederherstellen“) */
+export function standardSkala(): SkalaStufe[] {
+  return STUFEN.map((s) => ({ id: s.id as SkalaStufe['id'], name: s.name, bis: s.bis, ...(s.hobby ? { start: s.start! } : {}) }));
+}
+export function aktiveSkala(): SkalaStufe[] {
+  return aktiv.map((s) => ({ id: s.id as SkalaStufe['id'], name: s.name, bis: s.bis, ...(s.hobby ? { start: s.start! } : {}) }));
+}
+export function istStandardSkala(skala: readonly SkalaStufe[]): boolean {
+  return JSON.stringify(skala) === JSON.stringify(standardSkala());
+}
+
+/**
+ * Skala prüfen (gleiche Regeln wie PHP Api::skalaLesen und Kern Zentrale.skalaLesen): genau H1–H4, E, D, C, B, A in
+ * dieser Reihenfolge; Namen 1–40 Zeichen; Obergrenzen ganze Zahlen 800–3000, innerhalb der Hobby-Stufen und der
+ * Klassen E–B aufsteigend, A ohne; Startwert der Hobby-Stufen über der Obergrenze der vorigen Stufe und höchstens
+ * die eigene Obergrenze.
+ */
+export function skalaPruefen(roh: unknown): { ok: true; skala: SkalaStufe[] } | { ok: false; fehler: string } {
+  if (!Array.isArray(roh) || roh.length !== SKALA_IDS.length) return { ok: false, fehler: 'Die Skala braucht genau die Stufen H1–H4 und E–A.' };
+  const aus: SkalaStufe[] = [];
+  const ganz = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= SKALA_MIN && x <= SKALA_MAX;
+  for (let i = 0; i < SKALA_IDS.length; i++) {
+    const x = roh[i] as Record<string, unknown> | null;
+    const id = SKALA_IDS[i]!;
+    if (!x || typeof x !== 'object' || x.id !== id) return { ok: false, fehler: 'Die Skala braucht genau die Stufen H1–H4 und E–A.' };
+    const name = typeof x.name === 'string' ? x.name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : '';
+    // Länge in Zeichen (Codepoints) wie PHP mb_strlen und Java codePointCount
+    if (!name || [...name].length > SKALA_NAME_MAX) return { ok: false, fehler: `${id}: Bitte einen Namen mit höchstens ${SKALA_NAME_MAX} Zeichen.` };
+    const hobby = i < 4;
+    if (id === 'A') {
+      if (x.bis !== null && x.bis !== undefined) return { ok: false, fehler: 'A: Die oberste Klasse hat keine Obergrenze.' };
+      aus.push({ id, name, bis: null });
+      continue;
+    }
+    if (!ganz(x.bis)) return { ok: false, fehler: `${id}: Obergrenze muss eine ganze Zahl von ${SKALA_MIN} bis ${SKALA_MAX} sein.` };
+    const bis = x.bis as number;
+    const vorher = i === 0 || i === 4 ? null : aus[i - 1]!.bis;
+    if (vorher !== null && bis <= vorher) return { ok: false, fehler: `${id}: Obergrenze muss über der von ${SKALA_IDS[i - 1]} (${vorher}) liegen.` };
+    if (hobby) {
+      if (!ganz(x.start)) return { ok: false, fehler: `${id}: Startwert muss eine ganze Zahl von ${SKALA_MIN} bis ${SKALA_MAX} sein.` };
+      const start = x.start as number;
+      if (start > bis) return { ok: false, fehler: `${id}: Startwert darf nicht über der Obergrenze (${bis}) liegen.` };
+      if (vorher !== null && start <= vorher) return { ok: false, fehler: `${id}: Startwert muss über der Obergrenze von ${SKALA_IDS[i - 1]} (${vorher}) liegen.` };
+      aus.push({ id, name, bis, start });
+    } else aus.push({ id, name, bis });
+  }
+  return { ok: true, skala: aus };
+}
+
+const stufe = (id: string) => aktiv.find((s) => s.id === id)!;
 
 /** Wertebereich der geschätzten Werte (Hobbyspieler) */
 export const WERTUNG_MIN = 800;
@@ -41,7 +107,7 @@ export const EINSTUFUNG_MAX = 12;
 /** Hobby-Stufe zur Punktsumme der Einstufung (0–12) */
 export function stufeAusPunkten(summe: number): Stufe {
   const s = Math.max(0, Math.min(EINSTUFUNG_MAX, Math.round(summe)));
-  return STUFEN.find((x) => x.hobby && s >= x.punkte![0] && s <= x.punkte![1])!;
+  return aktiv.find((x) => x.hobby && s >= x.punkte![0] && s <= x.punkte![1])!;
 }
 
 /** Startwert zur Einstufung; `antworten` je Frage 0–3 */
@@ -53,11 +119,11 @@ export function einstufen(antworten: readonly number[]): { stufe: Stufe; wert: n
 
 /** Hobby-Stufe eines (geschätzten) Werts: die niedrigste, deren Obergrenze er nicht übersteigt; null = über H4 */
 export function hobbyStufe(wert: number): Stufe | null {
-  return STUFEN.find((s) => s.hobby && wert <= s.bis!) ?? null;
+  return aktiv.find((s) => s.hobby && wert <= s.bis!) ?? null;
 }
 /** Vereins-Klasse eines Werts (E–A) */
 export function vereinsKlasse(wert: number): Stufe {
-  return STUFEN.find((s) => !s.hobby && (s.bis === null || wert <= s.bis))!;
+  return aktiv.find((s) => !s.hobby && (s.bis === null || wert <= s.bis))!;
 }
 
 /* ---------- Vorlagen für TTR-Bereiche (Leistungsklassen) ---------- */
@@ -78,7 +144,10 @@ function bereiche(v: KlassenVorlage): Bereich[] {
   const b = (id: string, name = stufe(id).name, verein = !stufe(id).hobby): Bereich => ({ name, bis: stufe(id).bis, verein });
   if (v === 'dttb') return ['E', 'D', 'C', 'B', 'A'].map((id) => b(id, undefined, id !== 'E'));
   if (v === 'hobby') return [...['H1', 'H2', 'H3', 'H4'].map((id) => b(id)), { name: 'Vereinsniveau', bis: null, verein: false }];
-  return [b('H1'), b('H2'), b('H3', 'H3 / E-Klasse', false), b('H4', 'H4 / D-Klasse', true), b('C'), b('B'), b('A')];
+  // „Hobby + Verein“: H3 entspricht E, H4 entspricht D (Obergrenzen der Hobby-Stufen gelten)
+  // Mit Standardnamen kurz „H3 / E-Klasse“, mit eigenen Namen die eigenen
+  const kurz = (id: string) => (stufe(id).name === STUFEN.find((x) => x.id === id)!.name ? id : stufe(id).name);
+  return [b('H1'), b('H2'), b('H3', `${kurz('H3')} / ${stufe('E').name}`, false), b('H4', `${kurz('H4')} / ${stufe('D').name}`, true), b('C'), b('B'), b('A')];
 }
 
 /**

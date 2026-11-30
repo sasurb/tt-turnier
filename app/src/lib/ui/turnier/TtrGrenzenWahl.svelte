@@ -4,6 +4,8 @@
   import { DAMEN_ABZUEGE, KLASSEN_VORLAGEN, vorlageErkennen, vorlageGrenzen, type KlassenVorlage } from '../../engine/stufen';
   import { ttrBereichName } from '../../engine/modell';
   import Hilfe from '../Hilfe.svelte';
+  import { app } from '../../app.svelte';
+  import { linkZu } from '../../router.svelte';
 
   let { wert = $bindable(), id, disabled = false }: { wert: string; id: string; disabled?: boolean } = $props();
 
@@ -20,6 +22,7 @@
 </script>
 
 <div class="label-zeile"><label for="tv-{id}">{T.vorlagen.label}</label><Hilfe text={T.vorlagen.hilfe} /></div>
+{#if app.sitzung}<p class="leise skala-link"><a href={linkZu('konto')} data-testid="skala-link">{T.skala.anpassen} →</a></p>{/if}
 <select id="tv-{id}" bind:value={vorlage} onchange={anwenden} {disabled}>
   {#each ['eigen', ...KLASSEN_VORLAGEN] as v (v)}<option value={v}>{T.vorlagen.wahl[v]}</option>{/each}
 </select>
@@ -35,4 +38,6 @@
 
 <style>
   .bereiche { margin-top: 4px; }
+  .skala-link { margin: 0 0 4px; }
+  .skala-link a { display: inline-flex; align-items: center; min-height: 44px; }
 </style>

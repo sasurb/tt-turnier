@@ -5,6 +5,7 @@
   import { api } from '../dienste';
   import { abmelden, anmeldungAbgelaufen, app, fehlerText, setzeSitzung } from '../app.svelte';
   import PasswortFeld from './PasswortFeld.svelte';
+  import SkalaEinstellung from './SkalaEinstellung.svelte';
   import { klassen, klassenLaden, klassenSpeichern } from '../klassen.svelte';
   import { ApiFehler } from '../engine/api';
   import { aktiveSparte, meineSparten, spartenMoeglich, spartenName } from '../sparte.svelte';
@@ -127,6 +128,8 @@
     </form>
     {#if klassenMeldung}<div class="meldung fehler" role="alert">{klassenMeldung}</div>{/if}
   </details>
+
+  <SkalaEinstellung />
 
   <section class="karte">
     <button class="zweit breit" onclick={abmelden}>{T.konto.abmelden}</button>

@@ -64,9 +64,11 @@ test('Sparte, Einladung einer Turnierleitung, Recht „Turniere anlegen“, Auss
   await expect(page.getByText('Willkommen! Dein Konto ist angelegt.')).toBeVisible();
   expect(letzteMail(sara, /Willkommen/)?.text).toContain('Sparte „Tischtennis“');
 
-  // Sparte über das Konto-Menü
+  // Sparte: ab 0.23 nicht mehr im Konto-Menü, sondern über „Konto“ → Sparten
   await page.getByRole('button', { name: 'Konto-Menü' }).click();
-  await page.getByTestId('menue-sparte').click();
+  await expect(page.getByTestId('menue-sparte')).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Konto' }).click();
+  await page.getByTestId('konto-sparten').getByRole('link').first().click();
   await expect(page.getByTestId('sparte-name')).toHaveText(`SV Nord ${geraet} – Tischtennis`);
   await expect(page.getByTestId('mitglied')).toHaveCount(1);
   await page.getByTestId('einladen').locator('summary').click();
@@ -90,8 +92,7 @@ test('Sparte, Einladung einer Turnierleitung, Recht „Turniere anlegen“, Auss
   await registrieren(p2, 'Tom Turnier', tom, null);
   await expect(p2.getByText('Einladung angenommen. Willkommen!')).toBeVisible();
   await expect(p2.getByTestId('neues-turnier')).toHaveCount(0); // ohne Recht „Turniere anlegen“
-  await p2.getByRole('button', { name: 'Konto-Menü' }).click();
-  await p2.getByTestId('menue-sparte').click();
+  await p2.goto('./#/sparte');
   await expect(p2.getByText('Diese Seite ist für die Spartenleitung')).toBeVisible();
 
   // Spartenleitung gibt das Recht; Tom legt ein Turnier mit Wunschkennung als Jugendturnier an

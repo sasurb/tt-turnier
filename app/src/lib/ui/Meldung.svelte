@@ -1,5 +1,6 @@
 <script lang="ts">
   import Einstufung from './Einstufung.svelte';
+  import { skalaSetzen } from '../engine/stufen';
   import { onMount } from 'svelte';
   import type { AnmeldungInfo, AnmeldungStand } from '@shared/protokoll';
   import { T } from '../texte';
@@ -71,6 +72,7 @@
       if (schluessel) stand = await api.anmeldungStand(turnier, schluessel);
       else {
         info = await api.anmeldungInfo(turnier);
+        skalaSetzen(info.skala ?? null); // ab 0.23: Einstufung mit der Skala der Sparte
         wahl = Object.fromEntries(info.einstellungen.konkurrenzen.map((k) => [k.id, { an: info!.einstellungen.konkurrenzen.length === 1, partner: '', partnerEmail: '' }]));
         if (info.einzel === false && info.gruppe) art = 'gruppe';
       }

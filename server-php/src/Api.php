@@ -10,7 +10,7 @@ namespace TtTurnier;
  */
 final class Api
 {
-    public const VERSION = '0.22.0';
+    public const VERSION = '0.23.0';
     public const PROTOKOLL = 1;
     private const MAX_EREIGNISSE = 200;
     private const MAX_JE_TURNIER = 50000;
@@ -258,6 +258,7 @@ final class Api
                 'POST code.entfernen' => $this->codeEntfernen($a),
                 'POST code.helfer' => $this->codeHelfer($a),
                 'POST code.aufgaben' => $this->codeAufgaben($a),
+                'POST code.mail' => $this->codeMail($a),
                 'GET anmeldung' => $this->anmeldung->info($a),
                 'POST anmeldung.senden' => $this->anmeldung->senden($a),
                 'POST anmeldung.bestaetigen' => $this->anmeldung->bestaetigen($a),
@@ -3253,6 +3254,85 @@ final class Api
         return ['ok' => true];
     }
 
+    /** Zugangsmails (ab 0.23) je Turnier, Sparte und Adresse und Tag */
+    private const ZUGANG_MAILS_JE_TURNIER = 300;
+    private const ZUGANG_MAILS_JE_SPARTE = 400;
+    private const ZUGANG_MAILS_JE_SERVER = 3000;
+    private const ZUGANG_MAILS_JE_KENNUNG = 3;
+    private const ZUGANG_MAILS_JE_ADRESSE = 5;
+    /** Einfache Adressen ohne Anführungszeichen, Kommas, Leerraum (Prüfung 0.23: keine Mehrfachempfänger über MTAs) */
+    private const EINFACHE_ADRESSE = '/^[A-Za-z0-9.!#$%&\'*+\/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/D';
+
+    /**
+     * POST code.mail { turnier, rolle, bezug, email } (ab 0.23, nur Turnierleitung): schickt Link und Kennung einer
+     * Person per Mail. Die Adresse wird nur für diesen Versand benutzt und nirgends gespeichert – auch nicht in der
+     * Mail-Warteschlange (scheitert der Versand, kommt ein Fehler zurück) und nicht im Server-Protokoll. Nur für
+     * freigegebene Sparten (wie Online-Anmeldung und Rundmail), gegen Missbrauch als Mail-Schleuder gedrosselt.
+     */
+    private function codeMail(Anfrage $a): array
+    {
+        $t = $this->turnierLaden((string)($a->rumpf['turnier'] ?? ''));
+        $this->leitungPruefen($a, $t);
+        self::nichtAufZentrale($t);
+        [$rolle, $bezug] = $this->codeZiel($a);
+        $c = $this->codeLaden($t, $rolle, $bezug);
+        if ((int)$c['gesperrt'] === 1) {
+            throw new ApiFehler('konflikt', 'Diese Kennung ist gesperrt. Bitte erst entsperren oder neu ausgeben.');
+        }
+        $roh = $a->rumpf['email'] ?? null;
+        $an = is_string($roh) ? trim($roh) : '';
+        if ($an === '' || strlen($an) > 254 || !preg_match(self::EINFACHE_ADRESSE, $an) || filter_var($an, FILTER_VALIDATE_EMAIL) === false) {
+            throw new ApiFehler('ungueltig', 'Bitte eine gültige E-Mail-Adresse eingeben.');
+        }
+        if (!$this->mailBereit()) {
+            throw new ApiFehler('nicht_eingerichtet', 'Auf diesem Server ist der Mailversand nicht eingerichtet.');
+        }
+        if (!$this->anmeldungFreigabe($t)['erlaubt']) {
+            throw new ApiFehler('keine_berechtigung', 'Zugänge per Mail sind erst möglich, wenn eure Sparte freigegeben ist (neue Sparten nach 7 Tagen oder durch den Administrator). Bis dahin bitte QR-Code oder Druckbogen nutzen.');
+        }
+        $einzeilig = static fn(string $x): string => trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $x));
+        $name = $einzeilig((string)$c['name']);
+        $tname = $einzeilig((string)$t['name']);
+        // Keine Links im frei gewählten Namen bzw. Turniernamen (sonst taugte die Mail für Phishing mit unserem Absender)
+        $link = '~(://|www\.|https?:|@|\b[a-z0-9-]+\.(?:de|com|net|org|info|io|ru|cn|xyz|top|link|app)\b)~iu';
+        if (preg_match($link, $name) || preg_match($link, $tname)) {
+            throw new ApiFehler('ungueltig', 'Name oder Turniername sieht wie ein Link oder eine Adresse aus – so verschickt die App keine Mail.');
+        }
+        // Gleiche Adresse auch mit „+Zusatz“ und anderer Schreibweise zählt gemeinsam
+        [$lokal, $domain] = explode('@', strtolower($an), 2);
+        $adressSchluessel = $this->logKennung(explode('+', $lokal, 2)[0] . '@' . $domain);
+        $grenze = 'Heute wurden schon viele Zugänge verschickt. Bitte morgen wieder oder den QR-Code/Druckbogen nutzen.';
+        $this->begrenzen('zugang-mail|' . $t['id'], self::ZUGANG_MAILS_JE_TURNIER, self::TAG, $grenze);
+        $this->begrenzen('zugang-mail-sparte|' . (int)$t['sparte_id'], self::ZUGANG_MAILS_JE_SPARTE, self::TAG, $grenze);
+        $this->begrenzen('zugang-mail-server', self::ZUGANG_MAILS_JE_SERVER, self::TAG, $grenze);
+        $this->begrenzen('zugang-mail-code|' . $t['id'] . '|' . $rolle . '|' . $bezug, self::ZUGANG_MAILS_JE_KENNUNG, self::TAG, 'Dieser Zugang wurde heute schon mehrmals verschickt. Bitte morgen wieder oder den QR-Code nutzen.');
+        $this->begrenzen('zugang-mail-an|' . $adressSchluessel, self::ZUGANG_MAILS_JE_ADRESSE, self::TAG, $grenze);
+        $code = (string)$c['code'];
+        $codeText = strlen($code) === 8 ? substr($code, 0, 4) . ' ' . substr($code, 4) : $code;
+        $tid = (string)$t['id'];
+        $tidText = strlen($tid) === 8 ? substr($tid, 0, 4) . ' ' . substr($tid, 4) : $tid;
+        $rollenText = match (true) {
+            $rolle === 'leitung' => 'Turnierleitung',
+            $rolle === 'helfer' => 'Helfer',
+            (int)$c['helfer'] === 1 => 'Spieler mit Helfer-Recht',
+            default => 'Spieler',
+        };
+        $datum = $t['datum'] !== null ? ' am ' . gmdate('d.m.Y', (int)strtotime((string)$t['datum'] . 'T12:00:00Z')) : '';
+        $text = "Hallo,\n\nfür „{$name}“ ist ein persönlicher Zugang zum Turnier „{$tname}“{$datum} eingerichtet ({$rollenText}).\n\n"
+            . "Direkt öffnen: " . $this->appUrl() . "#/c/{$tid}/{$code}\n\n"
+            . "Oder in der App „Turnier beitreten“ wählen und eingeben:\nTurnierkennung: {$tidText}\nPersönliche Kennung: {$codeText}\n\n"
+            . "Bitte gib Link und Kennung nicht weiter – wer sie hat, kann unter diesem Namen eintragen. "
+            . "Diese Mail-Adresse hat die App nur für den Versand benutzt und nicht gespeichert. "
+            . "Datenschutzhinweis: " . $this->appUrl() . "#/datenschutz";
+        $antwort = $this->nachrichten->antwortAdresse($a, $t);
+        $ok = $this->mailer->senden(new Mail($an, mb_substr("Dein Zugang: {$tname}", 0, 200), $text . $this->mailFuss($antwort !== null), $antwort));
+        if (!$ok) {
+            error_log('tt-turnier: Zugangsmail konnte nicht gesendet werden (Turnier ' . $tid . ')');
+            throw new ApiFehler('serverfehler', 'Die Mail konnte gerade nicht gesendet werden. Bitte später noch einmal versuchen.');
+        }
+        return ['ok' => true];
+    }
+
     /** Spielerkennung zusätzlich Helfer-Recht geben oder nehmen. Laufende Anmeldungen enden (neu anmelden). */
     private function codeHelfer(Anfrage $a): array
     {
@@ -3301,7 +3381,75 @@ final class Api
         $d = json_decode((string)($k['daten'] ?? ''), true);
         $klassen = is_array($d) && is_array($d['klassen'] ?? null) ? array_values(array_filter($d['klassen'], 'is_string')) : [];
         $kasse = is_array($d) && is_array($d['kasse'] ?? null) ? $d['kasse'] : null;
-        return ['klassen' => $klassen, 'kasse' => $kasse];
+        $skala = is_array($d) && is_array($d['skala'] ?? null) ? $d['skala'] : null;
+        return ['klassen' => $klassen, 'kasse' => $kasse, 'skala' => $skala];
+    }
+
+    /** Wertungsskala einer Sparte (ab 0.23; null = Standard), z. B. für die Einstufung in der Online-Anmeldung */
+    public function skalaDerSparte(?int $sparte): ?array
+    {
+        if ($sparte === null) {
+            return null;
+        }
+        $k = $this->db->eine('SELECT daten FROM sparten WHERE id = ?', [$sparte]);
+        $d = json_decode((string)($k['daten'] ?? ''), true);
+        return is_array($d) && is_array($d['skala'] ?? null) ? $d['skala'] : null;
+    }
+
+    private const SKALA_IDS = ['H1', 'H2', 'H3', 'H4', 'E', 'D', 'C', 'B', 'A'];
+
+    /**
+     * Wertungsskala prüfen (ab 0.23, wie engine/stufen.ts skalaPruefen): genau H1–H4, E, D, C, B, A; Namen 1–40
+     * Zeichen; Obergrenzen 800–3000, aufsteigend innerhalb der Hobby-Stufen bzw. E–B, A ohne; Startwert der
+     * Hobby-Stufen über der vorigen Obergrenze und höchstens die eigene. null = Standard.
+     */
+    public static function skalaLesen(mixed $roh): ?array
+    {
+        if ($roh === null) {
+            return null;
+        }
+        $roh = is_array($roh) ? $roh : null;
+        if ($roh === null || !array_is_list($roh) || count($roh) !== count(self::SKALA_IDS)) {
+            throw new ApiFehler('ungueltig', 'Die Skala braucht genau die Stufen H1–H4 und E–A.');
+        }
+        // ganze Zahlen; 1000.0 (Gleitkomma aus JSON) zählt wie 1000 – wie in der App und der Zentrale
+        $ganz = static fn(mixed $x): bool => (is_int($x) || (is_float($x) && floor($x) === $x)) && $x >= 800 && $x <= 3000;
+        $aus = [];
+        foreach (self::SKALA_IDS as $i => $id) {
+            $x = $roh[$i] instanceof \stdClass ? get_object_vars($roh[$i]) : $roh[$i];
+            if (!is_array($x) || ($x['id'] ?? null) !== $id) {
+                throw new ApiFehler('ungueltig', 'Die Skala braucht genau die Stufen H1–H4 und E–A.');
+            }
+            $name = is_string($x['name'] ?? null) ? trim((string)preg_replace('/[\x00-\x1F\x7F]/u', ' ', $x['name'])) : '';
+            if ($name === '' || mb_strlen($name) > 40) {
+                throw new ApiFehler('ungueltig', "{$id}: Bitte einen Namen mit höchstens 40 Zeichen.");
+            }
+            if ($id === 'A') {
+                if (($x['bis'] ?? null) !== null) {
+                    throw new ApiFehler('ungueltig', 'A: Die oberste Klasse hat keine Obergrenze.');
+                }
+                $aus[] = ['id' => $id, 'name' => $name, 'bis' => null];
+                continue;
+            }
+            $bis = $x['bis'] ?? null;
+            if (!$ganz($bis)) {
+                throw new ApiFehler('ungueltig', "{$id}: Obergrenze muss eine ganze Zahl von 800 bis 3000 sein.");
+            }
+            $vorher = $i === 0 || $i === 4 ? null : $aus[$i - 1]['bis'];
+            if ($vorher !== null && $bis <= $vorher) {
+                throw new ApiFehler('ungueltig', "{$id}: Obergrenze muss über der vorigen Stufe liegen.");
+            }
+            if ($i < 4) {
+                $start = $x['start'] ?? null;
+                if (!$ganz($start) || $start > $bis || ($vorher !== null && $start <= $vorher)) {
+                    throw new ApiFehler('ungueltig', "{$id}: Startwert muss über der vorigen Stufe und höchstens bei der Obergrenze liegen.");
+                }
+                $aus[] = ['id' => $id, 'name' => $name, 'bis' => (int)$bis, 'start' => (int)$start];
+            } else {
+                $aus[] = ['id' => $id, 'name' => $name, 'bis' => (int)$bis];
+            }
+        }
+        return $aus;
     }
 
     /** Kasse/Quittung (shared/protokoll.ts KasseEinstellungen) – Felder gekürzt, IBAN geprüft */
@@ -3370,8 +3518,27 @@ final class Api
             throw new ApiFehler('keine_berechtigung', 'Die Vorgabe für Kasse und Bankverbindung ändert nur die Spartenleitung.');
         }
         $kasse = array_key_exists('kasse', $r) ? self::kasseLesen($r['kasse']) : $alt['kasse'];
-        $this->db->ausfuehren('UPDATE sparten SET daten = ? WHERE id = ?', [json_encode(['klassen' => $klassen, 'kasse' => $kasse], JSON_UNESCAPED_UNICODE), (int)$sp['id']]);
-        return ['klassen' => $klassen, 'kasse' => $kasse];
+        // Ab 0.23: Wertungsskala gilt für die ganze Sparte – nur die Spartenleitung ändert sie
+        if (array_key_exists('skala', $r) && !$sp['_leitung']) {
+            throw new ApiFehler('keine_berechtigung', 'Die Wertungsskala ändert nur die Spartenleitung.');
+        }
+        $skala = array_key_exists('skala', $r) ? self::skalaLesen($r['skala']) : $alt['skala'];
+        // Ab 0.23 (Prüfung): übrige Felder der Sparte (z. B. Favoriten) bleiben erhalten – nur diese drei ersetzen
+        $this->db->anfangen();
+        try {
+            $roh = $this->db->eine('SELECT daten FROM sparten WHERE id = ?', [(int)$sp['id']]);
+            $d = json_decode((string)($roh['daten'] ?? ''), true);
+            $d = is_array($d) ? $d : [];
+            $d['klassen'] = $klassen;
+            $d['kasse'] = $kasse;
+            $d['skala'] = $skala;
+            $this->db->ausfuehren('UPDATE sparten SET daten = ? WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE), (int)$sp['id']]);
+            $this->db->festschreiben();
+        } catch (\Throwable $x) {
+            $this->db->zurueckrollen();
+            throw $x;
+        }
+        return ['klassen' => $klassen, 'kasse' => $kasse, 'skala' => $skala];
     }
 
     /* ---------------- Spielerpool des Kontos ---------------- */

@@ -14,6 +14,7 @@
     filter = null,
     kategorien = [],
     chips = false,
+    mitNamensform = true,
     id,
     sortSetzen,
     nameSetzen,
@@ -26,6 +27,8 @@
     kategorien?: KategorieMitFarbe[];
     /** Farbfilter als Reihe unter den Einstellungen (Leitstand: eigene Schiene neben der Liste) */
     chips?: boolean;
+    /** Namensform hier wählbar (ab 0.23 im Leitstand im Zahnrad statt hier) */
+    mitNamensform?: boolean;
     /** eindeutiger Teil für die ID des Suchfelds */
     id: string;
     sortSetzen: (s: Sortierung) => void;
@@ -43,11 +46,13 @@
       <button type="button" class="textwahl" aria-pressed={sort === w} onclick={() => sortSetzen(w)}>{SORT_TEXT[w]}</button>
     {/each}
   </div>
+  {#if mitNamensform}
   <div class="zeile" role="group" aria-label={T.leitstand.nameNach}>
     <span class="klein-titel">{T.leitstand.nameNach}</span>
     <button type="button" class="textwahl" aria-pressed={nachVorname} onclick={() => nameSetzen(true)}>{T.leitstand.vorname}</button>
     <button type="button" class="textwahl" aria-pressed={!nachVorname} onclick={() => nameSetzen(false)}>{T.leitstand.nachname}</button>
   </div>
+  {/if}
   <div class="zeile suche">
     <label class="klein-titel" for="suche-{id}">{T.leitstand.suchen}</label>
     <input id="suche-{id}" type="search" bind:value={suche} placeholder={T.leitstand.suchenPlatzhalter} autocomplete="off" />

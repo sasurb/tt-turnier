@@ -313,7 +313,7 @@ $mailer = new TestMailer();
 $api = neueApi($mailer);
 rufe($api, 'POST', 'setup', ['code' => 'einrichtung-123456', 'name' => 'Sascha', 'email' => 'admin@example.org', 'passwort' => 'geheim123']);
 [$s, $d] = rufe($api, 'GET', 'info');
-pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.22.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
+pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.23.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
 $probe = ['name' => 'Probe', 'email' => 'probe@example.org', 'passwort' => 'probepass1', 'volljaehrig' => true, 'bedingungen' => true];
 [, $aufgabe] = rufe($api, 'GET', 'registrieraufgabe');
 pruefe($aufgabe['bits'] === 17, 'K6: 17 führende Nullbits sind der Standard');
@@ -1720,10 +1720,57 @@ $oleId = $d['konto']['id'];
 pruefe($s === 403, 'Turnierleitung ändert die Kasse-Vorgabe (IBAN) der Sparte nicht');
 [$s] = rufe($api, 'POST', 'konto.einstellungen', ['klassen' => ['Hobby']], $ole);
 pruefe($s === 200, 'Klassen-Begriffe darf die Turnierleitung pflegen');
+// 0.23: Wertungsskala der Sparte – nur Spartenleitung, geprüft
+$skala = [
+    ['id' => 'H1', 'name' => 'Anfänger', 'bis' => 1000, 'start' => 950], ['id' => 'H2', 'name' => 'H2 Geübt', 'bis' => 1100, 'start' => 1025],
+    ['id' => 'H3', 'name' => 'H3', 'bis' => 1250, 'start' => 1175], ['id' => 'H4', 'name' => 'H4', 'bis' => 1450, 'start' => 1350],
+    ['id' => 'E', 'name' => 'Kreisliga', 'bis' => 1300], ['id' => 'D', 'name' => 'D', 'bis' => 1450], ['id' => 'C', 'name' => 'C', 'bis' => 1650],
+    ['id' => 'B', 'name' => 'B', 'bis' => 1850], ['id' => 'A', 'name' => 'A', 'bis' => null],
+];
+[$s] = rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => $skala], $ole);
+pruefe($s === 403, 'Wertungsskala ändert nur die Spartenleitung');
+[$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => $skala], $lea);
+pruefe($s === 200 && $d['skala'][0]['name'] === 'Anfänger' && $d['skala'][4]['bis'] === 1300 && $d['skala'][8]['bis'] === null && $d['klassen'] !== null, 'Spartenleitung speichert eine eigene Wertungsskala');
+[, $d] = rufe($api, 'GET', 'konto.einstellungen', null, $ole, ['sparte' => $lsp]);
+pruefe(($d['skala'][0]['start'] ?? null) === 950, 'Mitglieder der Sparte bekommen die Skala');
+pruefe(($api->skalaDerSparte($lsp)[0]['name'] ?? null) === 'Anfänger', 'Skala für die Online-Anmeldung abrufbar');
+foreach ([
+    'H2 unter H1' => fn($x) => array_replace($x, [1 => ['id' => 'H2', 'name' => 'x', 'bis' => 900, 'start' => 900]]),
+    'Start über Obergrenze' => fn($x) => array_replace($x, [0 => ['id' => 'H1', 'name' => 'x', 'bis' => 1000, 'start' => 1001]]),
+    'A mit Grenze' => fn($x) => array_replace($x, [8 => ['id' => 'A', 'name' => 'A', 'bis' => 2500]]),
+    'zu wenig Stufen' => fn($x) => array_slice($x, 0, 8),
+    'falsche Reihenfolge' => fn($x) => array_reverse($x),
+    'Name leer' => fn($x) => array_replace($x, [5 => ['id' => 'D', 'name' => "\n", 'bis' => 1450]]),
+    'Zahl als Text' => fn($x) => array_replace($x, [6 => ['id' => 'C', 'name' => 'C', 'bis' => '1650']]),
+    'über 3000' => fn($x) => array_replace($x, [7 => ['id' => 'B', 'name' => 'B', 'bis' => 3001]]),
+] as $was => $f) {
+    [$s] = rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => $f($skala)], $lea);
+    pruefe($s === 400, "Wertungsskala abgewiesen: $was");
+}
+[$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => null], $lea);
+pruefe($s === 200 && $d['skala'] === null && $api->skalaDerSparte($lsp) === null, 'Wertungsskala zurück auf Standard');
+[$s] = rufe($api, 'POST', 'sparte.favoriten', ['sparte' => $lsp, 'favoriten' => [['name' => 'Herren A', 'einst' => ['modus' => 'jgj']]]], $lea);
+rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'klassen' => ['Hobby', 'Profi']], $lea);
+rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => $skala], $lea);
+[, $d] = rufe($api, 'GET', 'sparte.favoriten', null, $lea, ['sparte' => $lsp]);
+pruefe($s === 200 && count($d['favoriten'] ?? []) === 1, 'Favoriten der Sparte bleiben beim Speichern von Klassen und Skala erhalten');
+$skalaF = $skala;
+$skalaF[0]['bis'] = 1000.0;
+[$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => $skalaF], $lea);
+pruefe($s === 200 && $d['skala'][0]['bis'] === 1000, 'Wertungsskala: 1000.0 zählt als ganze Zahl');
+rufe($api, 'POST', 'konto.einstellungen', ['sparte' => $lsp, 'skala' => null], $lea);
 [$s] = rufe($api, 'POST', 'pool.loeschen', ['ids' => ['a']], $ole);
 pruefe($s === 403, 'Turnierleitung ohne Recht löscht nicht im Spielerpool');
 [, $d] = rufe($api, 'POST', 'turnier.anlegen', ['name' => 'Südcup', 'datum' => '2027-03-01'], $lea);
 $sc = $d['turnier']['id'];
+// 0.23: Zugang per Mail nur bei freigegebener Sparte
+[, $d] = rufe($api, 'POST', 'codes.anlegen', ['turnier' => $sc, 'eintraege' => [['rolle' => 'helfer', 'bezug' => 'h-tim', 'name' => 'Tim']]], $lea);
+rufe($api, 'POST', 'sparte.anmeldung', ['id' => $lsp, 'anmeldung' => 'gesperrt'], $adm);
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $sc, 'rolle' => 'helfer', 'bezug' => 'h-tim', 'email' => 'tim@example.org'], $lea);
+pruefe($s === 403 && mailAn($mailerS, 'tim@example.org') === null, 'Zugang per Mail: gesperrte Sparte verschickt nichts');
+rufe($api, 'POST', 'sparte.anmeldung', ['id' => $lsp, 'anmeldung' => 'frei'], $adm);
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $sc, 'rolle' => 'helfer', 'bezug' => 'h-tim', 'email' => 'tim@example.org'], $lea);
+pruefe($s === 200 && mailAn($mailerS, 'tim@example.org') !== null && mailAn($mailerS, 'tim@example.org')->antwortAn === 'lea@example.org', 'Zugang per Mail mit freigegebener Sparte, Antwort an die sendende Leitung');
 rufe($api, 'POST', 'sparte.einladen', ['turnier' => $sc, 'email' => 'ole@example.org', 'name' => 'Ole'], $lea);
 preg_match('~#/einladung/([a-f0-9]{64})~', (string)mailAn($mailerS, 'ole@example.org')?->text, $ex);
 rufe($api, 'POST', 'einladung.annehmen', ['schluessel' => $ex[1] ?? ''], $ole);
@@ -1919,6 +1966,63 @@ pruefe($d['ungelesen'] === 1, 'Helferin bekommt die Nachricht');
 pruefe($s === 200 && $d['ungelesen'] === 0, 'gelesen markieren (nur eigene)');
 [, $d2] = rufe($api, 'GET', 'nachrichten', null, $xTok, ['turnier' => $nt]);
 pruefe($d2['ungelesen'] === 1, 'andere Kennung bleibt ungelesen');
+// 0.23: Zugang per Mail (Adresse nur für den Versand, nicht gespeichert)
+$vorherMails = count($mailer18->mails);
+$wartendVorher = $api->nachrichten->wartend(null);
+[$s, $d] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => 'ole.eltern@example.org'], $adm);
+$zm = mailAn($mailer18, 'ole.eltern@example.org');
+pruefe($s === 200 && $zm !== null && count($mailer18->mails) === $vorherMails + 1 && str_contains($zm->text, 'https://example.org/tt/#/c/' . $nt . '/' . $kennung[$oleId])
+    && str_contains($zm->text, substr($kennung[$oleId], 0, 4) . ' ' . substr($kennung[$oleId], 4)) && str_contains($zm->text, 'Ole Test') && str_contains($zm->text, 'nicht gespeichert')
+    && str_contains($zm->betreff, 'Dein Zugang'), 'Zugang per Mail: Link, Turnier- und persönliche Kennung');
+pruefe($api->nachrichten->wartend(null) === $wartendVorher, 'Zugangsmail geht direkt, nichts in der Warteschlange');
+$dbX = (fn() => $this->db)->call($api);
+$gespeichert = 0;
+foreach (['versuche' => 'schluessel', 'mail_warteschlange' => 'an', 'nachrichten' => 'text', 'codes' => 'name', 'ereignisse' => 'daten'] as $tab => $sp) {
+    $gespeichert += (int)($dbX->eine("SELECT COUNT(*) AS n FROM $tab WHERE $sp LIKE ?", ['%ole.eltern%'])['n'] ?? 0);
+}
+pruefe($gespeichert === 0, 'Zugang per Mail: Adresse nirgends gespeichert (auch nicht in der Drosselung)');
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => 'x@example.org'], $oleTok);
+pruefe($s === 403, 'Zugang per Mail nur Turnierleitung');
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => 'x@example.org'], $evaTok);
+pruefe($s === 403, 'Zugang per Mail: Helfer dürfen es nicht');
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => 'x@example.org']);
+pruefe($s === 401, 'Zugang per Mail: ohne Anmeldung abgewiesen');
+foreach (['kein-mail', "a@example.org\r\nBcc: b@example.org", str_repeat('a', 250) . '@example.org', ''] as $falsch) {
+    [$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => $falsch], $adm);
+    pruefe($s === 400, 'Zugang per Mail: ungültige Adresse abgewiesen (' . substr(json_encode($falsch), 0, 24) . ')');
+}
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => 'gibtsnicht', 'email' => 'x@example.org'], $adm);
+pruefe($s === 404, 'Zugang per Mail: unbekannte Kennung');
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'kaiser', 'bezug' => $oleId, 'email' => 'x@example.org'], $adm);
+pruefe($s === 400, 'Zugang per Mail: ungültige Rolle');
+rufe($api, 'POST', 'code.sperren', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => 'spx', 'gesperrt' => true], $adm);
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => 'spx', 'email' => 'x@example.org'], $adm);
+pruefe($s === 409, 'Zugang per Mail: gesperrte Kennung nicht');
+rufe($api, 'POST', 'code.sperren', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => 'spx', 'gesperrt' => false], $adm);
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'helfer', 'bezug' => 'h-eva', 'email' => 'eva@example.org'], $adm);
+pruefe($s === 200 && str_contains((string)mailAn($mailer18, 'eva@example.org')?->text, '(Helfer)'), 'Zugang per Mail für Helfer');
+$n = 0;
+for ($i = 0; $i < 4; $i++) {
+    [$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => 'spx', 'email' => 'Viel@Example.org'], $adm);
+    $n += $s === 200 ? 1 : ($s === 429 ? 100 : 1000);
+}
+pruefe($n === 103, 'Zugang per Mail: höchstens 3 je Kennung und Tag');
+$n = 0;
+foreach ([['helfer', 'h-eva', 'viel@example.org'], ['helfer', 'h-eva', 'viel+a@example.org'], ['leitung', 'l-lea', 'VIEL+b@example.org']] as [$r, $b, $an]) {
+    [$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => $r, 'bezug' => $b, 'email' => $an], $adm);
+    $n += $s === 200 ? 1 : ($s === 429 ? 100 : 1000);
+}
+pruefe($n === 102, 'Zugang per Mail: höchstens 5 je Adresse und Tag (auch mit „+Zusatz“ und Großschreibung)');
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => '"a,b@evil.org"@example.org'], $adm);
+pruefe($s === 400, 'Zugang per Mail: Adressen mit Anführungszeichen abgewiesen');
+rufe($api, 'POST', 'codes.anlegen', ['turnier' => $nt, 'eintraege' => [['rolle' => 'helfer', 'bezug' => 'h-link', 'name' => 'Konto gesperrt – www.evil.example']]], $adm);
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'helfer', 'bezug' => 'h-link', 'email' => 'opfer@example.org'], $adm);
+pruefe($s === 400 && mailAn($mailer18, 'opfer@example.org') === null, 'Zugang per Mail: Name mit Link wird nicht verschickt');
+[, $d] = rufe($api, 'POST', 'turnier.zugang', ['turnier' => $nt, 'code' => $kennung['l-lea']]);
+[$s] = rufe($api, 'POST', 'code.mail', ['turnier' => $nt, 'rolle' => 'spieler', 'bezug' => $oleId, 'email' => 'kennung-leitung@example.org'], $d['token']);
+$zm = mailAn($mailer18, 'kennung-leitung@example.org');
+pruefe($s === 200 && $zm !== null && $zm->antwortAn === null && str_contains($zm->text, 'Antworten erreichen den Betreiber') && str_contains($zm->text, '#/datenschutz'),
+    'Zugang per Mail mit Leitungskennung: keine Antwortadresse der Leitung, Hinweis auf den Datenschutz');
 [, $d] = rufe($api, 'GET', 'nachrichten', null, $adm, ['turnier' => $nt]);
 pruefe($d['gesendet'] === true && str_contains($d['nachrichten'][0]['text'], 'Posteingang: 3 · E-Mails: 2') && $d['wartend'] === 2, 'Leitung mit Konto sieht „Gesendet“ und wartende Mails');
 $n = $api->nachrichten->abarbeiten(25, 5.0);

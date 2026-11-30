@@ -110,7 +110,7 @@ test('Kasse & Check-in offline, Spieler-Rubrik, Angaben unter Konkurrenzen, Spie
   await page.context().setOffline(true);
   await page.reload();
   await expect(page.getByTestId('offline')).toBeVisible();
-  const zeile = page.getByTestId('kasse-liste').locator('li', { hasText: 'Anna Alpha' });
+  const zeile = page.getByTestId('kasse-liste').locator('li', { hasText: 'Alpha, Anna' });
   await expect(zeile).toContainText('Offen: 5,00 €');
   await zeile.getByTestId('checkin').click();
   await zeile.getByTestId('kassieren').click();
@@ -131,8 +131,8 @@ test('Kasse & Check-in offline, Spieler-Rubrik, Angaben unter Konkurrenzen, Spie
   const p2 = await ctx2.newPage();
   await anmelden(p2);
   await p2.goto(`./#/t/${tid}/kasse`);
-  await expect(p2.getByTestId('kasse-liste').locator('li', { hasText: 'Anna Alpha' })).toContainText('✓ Bezahlt 5,00 €');
-  await expect(p2.getByTestId('kasse-liste').locator('li', { hasText: 'Anna Alpha' }).getByTestId('checkin')).toHaveText('✓ Da');
+  await expect(p2.getByTestId('kasse-liste').locator('li', { hasText: 'Alpha, Anna' })).toContainText('✓ Bezahlt 5,00 €');
+  await expect(p2.getByTestId('kasse-liste').locator('li', { hasText: 'Alpha, Anna' }).getByTestId('checkin')).toHaveText('✓ Da');
   await ctx2.close();
 
   // Alte Adressen …/anmeldung und …/spieler landen bei „Teilnehmer“

@@ -158,3 +158,10 @@ export function geraetKlassen(): string[] {
 export function setzeGeraetKlassen(l: string[]) {
   schreiben('tt.klassen', l);
 }
+/** Ab 0.23: Kopie der Wertungsskala der Sparte (für den Betrieb ohne Netz); null = Standard */
+export function geraetSkala(): unknown {
+  return lesen<unknown>('tt.skala', null);
+}
+export function setzeGeraetSkala(s: unknown) {
+  schreiben('tt.skala', s);
+}

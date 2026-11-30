@@ -2,7 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { ART } from '@shared/protokoll';
   import { T } from '../../texte';
-  import { anstehendeSpiele, beschaeftigt, freierTisch, name, rundeVon, tische, verliererAmTisch } from '../../engine/abfragen';
+  import { anstehendeSpiele, beschaeftigt, freierTisch, name, rundeVon, tischeNachPlan, tische, verliererAmTisch } from '../../engine/abfragen';
   import { autoNochAmTisch, autoSchreiben, geraetAendern, geraetVon } from '../../automatik.svelte';
   import { spielerName, uhrzeitText, type Spiel } from '../../engine/modell';
   import { gelernteSatzMinuten, zeitplanGedrosselt, zeitplanSofort } from '../../engine/zeitplan';
@@ -45,7 +45,8 @@
     return () => clearInterval(t);
   });
 
-  const liste = $derived(tische(z));
+  // ab 0.23 in der Reihenfolge des Hallenplans (Lücken entfallen hier)
+  const liste = $derived(tischeNachPlan(z));
   const naechste = $derived(anstehendeSpiele(z, jetzt));
   const frei = $derived(freierTisch(z));
   const belegt = $derived(beschaeftigt(z));

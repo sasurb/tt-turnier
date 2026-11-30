@@ -6,6 +6,9 @@
   import { meineSparten, spartenMoeglich } from '../sparte.svelte';
   import Symbol from './Symbol.svelte';
 
+  /** Ab 0.23 vorerst ausgeblendet (Wunsch 30.11.); die Seite bleibt über #/sparte und Einladungen erreichbar */
+  const SPARTE_IM_MENUE = false;
+
   let offen = $state(false);
   let wurzel: HTMLDivElement | undefined = $state();
 
@@ -37,7 +40,7 @@
         <a href={linkZu('turniere')} aria-current={route.seite === 'turniere' ? 'page' : undefined}><Symbol name="turniere" />{T.kopf.turniere}</a>
         <a href={linkZu('pool')} aria-current={route.seite === 'pool' ? 'page' : undefined}><Symbol name="pool" />{T.pool.titel}</a>
       {/if}
-      {#if spartenMoeglich() && meineSparten().length}
+      {#if SPARTE_IM_MENUE && spartenMoeglich() && meineSparten().length}
         <a href={linkZu('sparte')} aria-current={route.seite === 'sparte' ? 'page' : undefined}><Symbol name="sparte" />{T.sparte.titel}</a>
       {/if}
     </nav>
@@ -66,7 +69,7 @@
             <a role="menuitem" href={linkZu('turniere')}>{T.kopf.turniere}</a>
             <a role="menuitem" href={linkZu('pool')}>{T.pool.titel}</a>
           {/if}
-          {#if spartenMoeglich() && meineSparten().length}
+          {#if SPARTE_IM_MENUE && spartenMoeglich() && meineSparten().length}
             <a role="menuitem" href={linkZu('sparte')} data-testid="menue-sparte">{T.sparte.titel}</a>
           {/if}
           {#if spartenMoeglich()}

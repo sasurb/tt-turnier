@@ -4,7 +4,8 @@
   import { ART } from '@shared/protokoll';
   import { T } from '../../texte';
   import { gruppenKlassen, name, platzierungen, sichtbar, tabelle, trostPlaetze } from '../../engine/abfragen';
-  import { baumRunden } from '../../engine/ko';
+  import { baumRunden, koRunden, rundenName } from '../../engine/ko';
+  import { naechsteZweierpotenz } from '../../engine/auslosung';
   import { gruppeTitel, gruppenName, type Spiel } from '../../engine/modell';
   import { mischen, neuerZufallswert, zufallAus } from '../../engine/zufall';
   import type { TurnierZustand } from '../../engine/zustand';
@@ -29,6 +30,48 @@
   const zeige = $derived(k ? (leitung ? { tabellen: true, ko: true } : sichtbar(z, k)) : { tabellen: true, ko: true });
   const klassen = $derived(k?.auslosungGruppen ? gruppenKlassen(z, k, k.auslosungGruppen.gruppen) : []);
 
+  /* ---------- Ab 0.23: wahlweise Gruppentabellen, Turnierbaum oder beides (Gruppen + K.-o.), je Konkurrenz ---------- */
+  type BaumWahl = 'beides' | 'tabellen' | 'baum';
+  const ANSICHT = 'tt-tabellen-ansicht';
+  function ansichtLesen(): Record<string, BaumWahl> {
+    try {
+      const x = JSON.parse(localStorage.getItem(ANSICHT) ?? '{}') as unknown;
+      return x && typeof x === 'object' ? (x as Record<string, BaumWahl>) : {};
+    } catch {
+      return {};
+    }
+  }
+  let ansichten = $state<Record<string, BaumWahl>>(ansichtLesen());
+  const mitBaumWahl = $derived(!!k && k.einst.modus === 'gruppen_ko');
+  const ansicht = $derived<BaumWahl>(k && mitBaumWahl && ['beides', 'tabellen', 'baum'].includes(ansichten[k.id] ?? '') ? ansichten[k.id]! : 'beides');
+  function ansichtSetzen(w: BaumWahl) {
+    if (!k) return;
+    ansichten = { ...ansichten, [k.id]: w };
+    try {
+      localStorage.setItem(ANSICHT, JSON.stringify(ansichten));
+    } catch {
+      /* ohne Speicher gilt die Wahl bis zum Neuladen */
+    }
+  }
+  const zeigeTabellen = $derived(ansicht !== 'baum');
+  const zeigeBaum = $derived(ansicht !== 'tabellen');
+  /** Vorschau des K.-o.-Baums vor der Auslosung der Endrunde: Rundennamen, Spielzahl, Stand der Qualifizierten */
+  const vorschau = $derived.by(() => {
+    if (!k || k.einst.modus !== 'gruppen_ko' || k.gestartet.ko || !k.gruppen.length) return null;
+    const q = k.gruppen.length * Math.max(1, k.einst.aufsteiger);
+    if (q < 2) return null;
+    const P = naechsteZweierpotenz(q);
+    const R = koRunden(P);
+    const runden = Array.from({ length: R }, (_, r) => ({ name: rundenName(r + 1, R), spiele: P / 2 ** (r + 1) }));
+    const plaetze = k.gruppen.flatMap((g) =>
+      tabelle(k, g.nr)
+        .zeilen.filter((x) => !x.zurueckgezogen)
+        .slice(0, k.einst.aufsteiger)
+        .map((x) => ({ text: T.tab.platzInGruppe(x.platz, gruppeTitel(k, g.nr)), id: x.id })),
+    );
+    return { runden, freilose: P - q, plaetze };
+  });
+
   async function los(nr: number, gruppen: string[][]) {
     if (!k || !confirm(T.tab.losFrage)) return;
     const zf = zufallAus(neuerZufallswert());
@@ -51,15 +94,23 @@
 
   {@const vorlaeufig = vorlaeufigePlatzierungen(k)}
   <section class="karte">
+    {#if mitBaumWahl}
+      <div class="baum-wahl" role="group" aria-label={T.tab.ansicht} data-testid="tabellen-ansicht">
+        <button class="seg" aria-pressed={ansicht === 'tabellen'} onclick={() => ansichtSetzen('tabellen')}>{T.tab.ansichtTabellen}</button>
+        <button class="seg" aria-pressed={ansicht === 'baum'} onclick={() => ansichtSetzen('baum')} data-testid="ansicht-baum">{T.tab.ansichtBaum}</button>
+        <button class="seg" aria-pressed={ansicht === 'beides'} onclick={() => ansichtSetzen('beides')}>{T.tab.ansichtBeides}</button>
+        <Hilfe text={T.tab.ansichtHilfe} />
+      </div>
+    {/if}
     <h2>{k.einst.name}{#if istRundenModus(k.einst.modus) && wertungVorlaeufig(k)} <span class="marke">{T.druck.vorlaeufig}</span>{/if} <span class="marke">{T.konk.status[istRundenModus(k.einst.modus) && k.status === 'gruppen' ? 'runden' : k.status]}</span></h2>
-    {#if !zeige.tabellen && k.gruppen.length}
+    {#if !zeige.tabellen && k.gruppen.length && zeigeTabellen}
       <p class="meldung info" data-testid="verdeckt">{T.tab.verdeckt}</p>
     {/if}
     {#if istRundenModus(k.einst.modus) && zeige.tabellen}
       <RundenTabelle {z} {k} />
     {/if}
     <div class="gruppen-raster">
-    {#each zeige.tabellen && !istRundenModus(k.einst.modus) ? k.gruppen : [] as g (g.nr)}
+    {#each zeige.tabellen && zeigeTabellen && !istRundenModus(k.einst.modus) ? k.gruppen : [] as g (g.nr)}
       {@const t = tabelle(k, g.nr)}
       {@const ms = k.einst.art === 'mannschaft'}
       {@const platzGruppe = typeof g.platzAb === 'number'}
@@ -119,10 +170,32 @@
       </div>
     {/each}
     </div>
-    {#if k.gruppen.length && zeige.tabellen && !istRundenModus(k.einst.modus) && k.einst.art !== 'mannschaft'}<WertungInfo aktiv={k.einst.wertung} />{/if}
+    {#if k.gruppen.length && zeige.tabellen && zeigeTabellen && !istRundenModus(k.einst.modus) && k.einst.art !== 'mannschaft'}<WertungInfo aktiv={k.einst.wertung} />{/if}
 
     {#if k.einst.modus === 'gruppen_ko' && !k.gestartet.ko}
       <p class="meldung info">{T.tab.endrundeWartet}</p>
+      {#if ansicht === 'baum' && vorschau && zeige.ko}
+        <h3>{T.konk.endrunde} <span class="marke">{T.tab.vorschau}</span></h3>
+        <div class="baum-vorschau" role="region" aria-label={T.tab.vorschauBaum} data-testid="baum-vorschau">
+          {#each vorschau.runden as r, i (i)}
+            <div class="v-runde">
+              <h4>{r.name}</h4>
+              {#each { length: r.spiele } as _, j (j)}
+                <div class="v-box" aria-hidden="true">
+                  {#if i === 0}<span>…</span><span>…</span>{:else}<span>{T.tab.siegerVorher}</span><span>{T.tab.siegerVorher}</span>{/if}
+                </div>
+              {/each}
+            </div>
+          {/each}
+        </div>
+        {#if zeige.tabellen && vorschau.plaetze.length}
+          <h4 class="v-titel">{T.tab.qualifiziertStand}</h4>
+          <ul class="v-plaetze" data-testid="baum-qualifiziert">
+            {#each vorschau.plaetze as p (p.id)}<li><span class="leise">{p.text}</span> {name(z, p.id, k)}</li>{/each}
+          </ul>
+        {/if}
+        {#if vorschau.freilose}<p class="leise">{T.tab.freiloseVorschau(vorschau.freilose)}</p>{/if}
+      {/if}
     {/if}
     {#if k.einst.modus === 'gruppen_platz'}
       {@const gp = zeige.tabellen ? platzierungen(k) : []}
@@ -138,7 +211,7 @@
       {/if}
     {:else if k.gestartet.ko && !zeige.ko}
       <p class="meldung info" data-testid="verdeckt-ko">{T.tab.verdecktKo}</p>
-    {:else if k.gestartet.ko}
+    {:else if k.gestartet.ko && zeigeBaum}
       <h3>{k.einst.modus === 'gruppen_ko' ? T.konk.endrunde : T.konk.modi.ko}</h3>
       <KoBaum {z} {k} {oeffnen} />
       {#if baumRunden(k, 'verlierer')}
@@ -175,6 +248,19 @@
 
 <style>
   .wahl-konk { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+  .baum-wahl { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 8px; padding-left: 2px; }
+  .seg { min-height: 44px; min-width: 44px; padding: 0 14px; margin-left: -1px; border: 1px solid var(--linie); border-radius: 0; background: var(--flaeche); color: var(--text); font-weight: 600; }
+  .seg:first-child { border-radius: 10px 0 0 10px; }
+  .seg:nth-last-child(2) { border-radius: 0 10px 10px 0; }
+  .seg[aria-pressed='true'] { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); position: relative; }
+  .baum-vorschau { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 6px; }
+  .v-runde { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; min-width: 9.5rem; }
+  .v-runde h4 { margin: 0 0 4px; font-size: 0.85rem; color: var(--leise); }
+  .v-box { display: flex; flex-direction: column; border: 1px dashed var(--linie); border-radius: 8px; padding: 4px 8px; font-size: 0.85rem; color: var(--leise); }
+  .v-box span { min-height: 1.3em; }
+  .v-titel { margin: 14px 0 4px; }
+  .v-plaetze { list-style: none; padding: 0; margin: 0; columns: 16rem; }
+  .v-plaetze li { break-inside: avoid; padding: 3px 0; }
   .wahl-konk button { min-height: 44px; background: var(--flaeche); color: var(--text); border: 1px solid var(--linie); white-space: nowrap; }
   .wahl-konk button.aktiv { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); }
   h3 { margin-top: 16px; display: flex; align-items: center; gap: 8px; }

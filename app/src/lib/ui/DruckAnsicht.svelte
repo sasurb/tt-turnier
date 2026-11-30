@@ -22,7 +22,7 @@
   import { aufstellungenKomplett, positionsName, systemVon, teileVon, zwischenstand } from '../engine/mannschaft';
   import Hilfe from './Hilfe.svelte';
   import { euro } from '../engine/modell';
-  import { enthalteneUst, kassenListe, kassenSumme, postenVon, quittungsNr } from '../engine/kasse';
+  import { enthalteneUst, kassenListeAlphabetisch, kassenSumme, postenVon, quittungsNr } from '../engine/kasse';
 
   /**
    * Druckvorlagen: Spielzettel, Gruppenblätter, Turnierbaum, Ergebnisliste, Teilnehmerliste,
@@ -225,7 +225,7 @@
     return d ? new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   }
   /* Kasse */
-  const kassenZeilen = $derived(z && kassenArt ? kassenListe(z).filter((x) => x.soll || x.bezahlt || x.erlassen) : []);
+  const kassenZeilen = $derived(z && kassenArt ? kassenListeAlphabetisch(z).filter((x) => x.soll || x.bezahlt || x.erlassen) : []);
   const summe = $derived(z && kassenArt ? kassenSumme(z) : null);
   const quittungen = $derived(
     z && kassenArt === 'quittungen' ? z.buchungen.filter((b) => b.art !== 'erlassen' && (param ? b.id === param : !b.storniert)) : [],
@@ -287,7 +287,8 @@
             <option value="kasse">{T.druck.kasseArten.kasse}</option>
             <option value="quittungen">{T.druck.kasseArten.quittungen}</option>
           {/if}
-          {#if allesSichtbar && z.auszahlungen.length}<option value="praemien">{T.druck.kasseArten.praemien}</option>{/if}
+          <!-- ab 0.23: Siegprämien nur für die Turnierleitung -->
+          {#if allesSichtbar && zugang.rolle !== 'helfer' && z.auszahlungen.length}<option value="praemien">{T.druck.kasseArten.praemien}</option>{/if}
         </select>
       </div>
       {#if kassenArt || berichtArt}
@@ -416,7 +417,7 @@
             {#each kassenZeilen as x (x.spieler)}
               {@const g = x.buchungen.filter((b) => !b.storniert)}
               <tr>
-                <td>{x.name}{x.verein ? ` (${x.verein})` : ''}</td>
+                <td>{x.sortName}{x.verein ? ` (${x.verein})` : ''}</td>
                 <td class="m">{x.da ? '✓' : '☐'}</td>
                 <td class="z">{euro(x.soll)}</td>
                 <td class="z">{euro(g.filter((b) => b.art === 'bar').reduce((s, b) => s + b.betrag, 0))}</td>

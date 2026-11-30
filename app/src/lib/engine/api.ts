@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { utf8ToBytes } from '@noble/hashes/utils.js';
 import type {
+  CodeMailAnfrage,
   Aufgabe,
   AnmeldeStatus,
   AnmeldungEinstellungen,
@@ -384,6 +385,13 @@ export class Api {
     return this.rufe<{ code: CodeEintrag }>('POST', 'code.aufgaben', {
       token,
       rumpf: { turnier, bezug, aufgaben },
+    });
+  }
+  /** Ab 0.23: Link und Kennung per Mail schicken (Adresse wird nicht gespeichert) */
+  codeMail(token: string, turnier: string, rolle: CodeRolle, bezug: string, email: string) {
+    return this.rufe<{ ok: true }>('POST', 'code.mail', {
+      token,
+      rumpf: { turnier, rolle, bezug, email } satisfies CodeMailAnfrage,
     });
   }
   /* ---------- Online-Anmeldung (ab 0.11) ---------- */

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { ART, PAUSE_MAX_SPIELER, PAUSE_WAHL } from '@shared/protokoll';
   import { T } from '../../texte';
   import {
@@ -9,6 +10,7 @@
     rundeVon,
     spielErgebnisText,
     tischKonkurrenzVon,
+    tischAnordnung,
     tische,
     tischVon,
     verliererAmTisch,
@@ -16,7 +18,7 @@
     type Anstehend,
   } from '../../engine/abfragen';
   import { gruppenName, kuerzelVon, spielerName, uhrzeitText, type KonkurrenzZustand, type Spiel } from '../../engine/modell';
-  import { alleOffenenAufgerufenen, inPause, spielerVon, type TurnierZustand } from '../../engine/zustand';
+  import { alleOffenenAufgerufenen, inPause, spielerVon, TISCHPLAN_MAX_FELDER, TISCHPLAN_MAX_SPALTEN, tischplanLesen, type TurnierZustand } from '../../engine/zustand';
   import { zeitplanGedrosselt, zeitplanSofort } from '../../engine/zeitplan';
   import { automatik, geraetAendern, geraetVon } from '../../automatik.svelte';
   import { alsEineAktion } from '../../aktion';
@@ -29,7 +31,9 @@
    * Leitstand (ab 0.19) für Turnierleitung und Helfer mit „Spielaufruf“, vor allem am PC: Tische in Hallenanordnung,
    * offene Spiele je Konkurrenz (Ziehen auf einen Tisch oder Auswahl „Auf Tisch …“, Vorplanen), Spielerliste mit
    * Sortierung, Farbfiltern und Pausen, Spielzettel-Ablauf (Start, Spielende) und fehlende Ergebnisse. Ab 0.21: alle
-   * Schalter im dunklen Kopf (Spielerliste, Farberklärung, Zahnrad für Reihen, Seite und Tischzahl). Am Handy und
+   * Schalter im dunklen Kopf (Spielerliste, Zahnrad für Reihen, Seite und Tischzahl). Ab 0.23: Turniername, Postfach
+   * und Verbindung stehen im selben Balken (Snippet `titel`), die Farberklärung im ⓘ der Tische, die Namensform im
+   * Zahnrad; die Tische lassen sich wie in der Halle anordnen (Hallenplan, turnier.daten.tischplan). Am Handy und
    * Tablet stehen die Bereiche untereinander.
    */
   let {
@@ -39,6 +43,7 @@
     ich = null,
     eintragen,
     oeffnen,
+    titel,
   }: {
     z: TurnierZustand;
     turnierId: string;
@@ -47,6 +52,8 @@
     ich?: string | null;
     eintragen: (art: string, d: Record<string, unknown>, opt?: { still?: boolean }) => Promise<unknown>;
     oeffnen: (s: Spiel) => void;
+    /** Turniername, Postfach und Verbindung (ab 0.23 im dunklen Balken statt einer eigenen Zeile darüber) */
+    titel?: Snippet;
   } = $props();
 
   let jetzt = $state(Date.now());
@@ -194,7 +201,9 @@
 
   /* ---------- Tische ---------- */
   const tischListe = $derived(tische(z));
-  const spalten = $derived(Math.max(1, Math.ceil(tischListe.length / ansicht.reihen)));
+  /** Ab 0.23: Anordnung wie in der Halle (Hallenplan der Leitung) oder der Reihe nach in `reihen` Reihen */
+  const anordnung = $derived(tischAnordnung(z.tischplan, tischListe, Math.ceil(tischListe.length / ansicht.reihen)));
+  const spalten = $derived(anordnung.spalten);
   const mitVerein = $derived(spalten <= 4);
   const zaehlung = $derived({
     frei: tischListe.filter((t) => !t.spiel && !t.gesperrt).length,
@@ -249,6 +258,79 @@
   }
   async function freigeben(nr: number) {
     await senden(ART.tischGesperrt, { nr, gesperrt: false });
+  }
+
+  /* ---------- Hallenplan bearbeiten (ab 0.23, nur Leitung): Tisch antippen, dann Ziel antippen = tauschen ---------- */
+  let entwurf = $state<{ spalten: number; felder: (number | null)[] } | null>(null);
+  let planWahl = $state<number | null>(null);
+  function planBeginnen() {
+    menue = false;
+    entwurf = { spalten: anordnung.spalten, felder: anordnung.zellen.map((t) => t?.nr ?? null) };
+    planWahl = null;
+  }
+  /** Bearbeitungsraster: alle Felder plus eine leere Reihe, damit Tische auch in neue Plätze rücken können */
+  const planFelder = $derived.by(() => {
+    if (!entwurf) return [];
+    const n = Math.min(TISCHPLAN_MAX_FELDER, Math.ceil(entwurf.felder.length / entwurf.spalten) * entwurf.spalten + entwurf.spalten);
+    return Array.from({ length: n }, (_, i) => entwurf!.felder[i] ?? null);
+  });
+  /** Lücken am Ende weglassen (sonst wüchse das Raster bei jedem Schritt um eine Reihe) */
+  function ohneEnde(f: (number | null)[]): (number | null)[] {
+    const x = [...f];
+    while (x.length && x[x.length - 1] === null) x.pop();
+    return x;
+  }
+  function planTippen(i: number) {
+    if (!entwurf) return;
+    if (planWahl === null) {
+      if (planFelder[i] !== null) planWahl = i;
+      return;
+    }
+    if (planWahl === i) {
+      planWahl = null;
+      return;
+    }
+    const felder = [...planFelder];
+    [felder[planWahl], felder[i]] = [felder[i]!, felder[planWahl]!];
+    entwurf = { ...entwurf, felder: ohneEnde(felder) };
+    planWahl = null;
+  }
+  function planSpalten(n: number) {
+    if (!entwurf || n < 1 || n > TISCHPLAN_MAX_SPALTEN) return;
+    entwurf = { ...entwurf, spalten: n };
+  }
+  function planLueckeEntfernen() {
+    if (!entwurf || planWahl === null) return;
+    const felder = [...planFelder];
+    // Lücke vor dem gewählten Tisch entfernen, sonst die nächste Lücke dahinter
+    const vor = felder.lastIndexOf(null, planWahl);
+    const nach = felder.indexOf(null, planWahl);
+    const weg = vor >= 0 ? vor : nach;
+    if (weg < 0) return;
+    felder.splice(weg, 1);
+    entwurf = { ...entwurf, felder: ohneEnde(felder) };
+    planWahl = weg < planWahl ? planWahl - 1 : planWahl;
+  }
+  function planLueckeEinfuegen() {
+    if (!entwurf || planWahl === null) return;
+    const felder = ohneEnde([...planFelder]);
+    if (felder.length >= TISCHPLAN_MAX_FELDER) return melden(T.leitstand.planZuGross);
+    felder.splice(planWahl, 0, null);
+    entwurf = { ...entwurf, felder: ohneEnde(felder) };
+    planWahl = planWahl + 1;
+  }
+  async function planSpeichern(ohne = false) {
+    if (!entwurf) return;
+    const felder = [...entwurf.felder];
+    while (felder.length && felder[felder.length - 1] === null) felder.pop();
+    const neu = ohne ? null : { spalten: entwurf.spalten, felder };
+    // vorher prüfen wie die Engine – ein ungültiger Plan würde sonst still verworfen
+    if (neu && !tischplanLesen(neu)) return melden(T.leitstand.planZuGross);
+    if (await senden(ART.turnierDaten, { tischplan: neu })) {
+      entwurf = null;
+      planWahl = null;
+      melden(ohne ? T.leitstand.planEntfernt : T.leitstand.planGespeichert);
+    }
   }
 
   /* ---------- Zeitplan (voraussichtlicher Beginn) und Vorplanen ---------- */
@@ -398,23 +480,22 @@
 
 <section class="ls" data-testid="leitstand" aria-label={T.leitstand.titel}>
   <header class="kopf">
-    <h2 class="titel">{T.leitstand.titel}<Hilfe text={T.leitstand.hilfe} /></h2>
-    <button class="kopf-knopf" aria-expanded={ansicht.liste} aria-controls="ls-liste" onclick={() => ansichtSetzen({ liste: !ansicht.liste })} data-testid="ls-liste-umschalten">
+    <div class="ls-titel">
+      <h2 class="unsichtbar">{T.leitstand.titel}</h2>
+      {#if titel}{@render titel()}{:else}<span class="titel" aria-hidden="true">{T.leitstand.titel}</span>{/if}
+      <Hilfe text={T.leitstand.hilfe} label={T.leitstand.hilfeLabel} />
+    </div>
+    <button class="kopf-knopf" aria-expanded={ansicht.liste} aria-controls="ls-liste" aria-label={ansicht.liste ? T.leitstand.listeAusblenden : T.leitstand.listeEinblenden} title={ansicht.liste ? T.leitstand.listeAusblenden : T.leitstand.listeEinblenden} onclick={() => ansichtSetzen({ liste: !ansicht.liste })} data-testid="ls-liste-umschalten">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1.4"></circle><circle cx="4.5" cy="12" r="1.4"></circle><circle cx="4.5" cy="18" r="1.4"></circle></svg>
-      {ansicht.liste ? T.leitstand.listeAusblenden : T.leitstand.listeEinblenden}
+      <!-- ab 0.23 kurz, damit der Balken mit dem Turniernamen in eine Zeile passt -->
+      {T.leitstand.spielerliste}
     </button>
-    <ul class="legende" aria-label={T.leitstand.legendeTitel}>
-      <li><i class="lg frei"></i>{T.leitstand.legende.frei}</li>
-      <li><i class="lg auf"></i>{T.leitstand.legende.aufgerufen}</li>
-      <li><i class="lg lauf"></i>{T.leitstand.legende.laeuft}</li>
-      <li><i class="lg pause"></i>{T.leitstand.legende.pause}</li>
-    </ul>
     <div class="kopf-rechts">
       {#if leitung}
         <div class="auto">
-          <button class="schalter" class:an={geraet.automatisch} aria-pressed={geraet.automatisch} onclick={automatikUmschalten} data-testid="ls-automatik">
+          <button class="schalter" class:an={geraet.automatisch} aria-pressed={geraet.automatisch} aria-label="{T.leitstand.automatik}: {geraet.automatisch ? T.leitstand.automatikAn : T.leitstand.automatikAus}" title={T.leitstand.automatik} onclick={automatikUmschalten} data-testid="ls-automatik">
             <span class="spur" aria-hidden="true"><span class="knopf-rund"></span></span>
-            {T.leitstand.automatik}: {geraet.automatisch ? T.leitstand.automatikAn : T.leitstand.automatikAus}
+            {T.leitstand.automatikKurz}: {geraet.automatisch ? T.leitstand.automatikAn : T.leitstand.automatikAus}
           </button>
           <Hilfe text={T.leitstand.automatikHilfe} />
         </div>
@@ -429,10 +510,21 @@
           <div class="menue" id="ls-menue" role="group" aria-label={T.leitstand.zahnrad} data-testid="ls-menue">
             <div class="menue-zeile">
               <span class="fett">{T.leitstand.reihen}<Hilfe text={T.leitstand.reihenHilfe} /></span>
+              {#if z.tischplan}
+                <span class="leise">{T.leitstand.reihenPlan}</span>
+              {:else}
               <div class="seg-reihe" role="group" aria-label={T.leitstand.reihen}>
                 {#each [1, 2, 3, 4] as n (n)}
                   <button class="seg" aria-pressed={ansicht.reihen === n} aria-label={T.leitstand.reihenLabel(n)} onclick={() => ansichtSetzen({ reihen: n })}>{n}</button>
                 {/each}
+              </div>
+              {/if}
+            </div>
+            <div class="menue-zeile">
+              <span class="fett">{T.leitstand.nameNach}<Hilfe text={T.leitstand.nameNachHilfe} /></span>
+              <div class="seg-reihe" role="group" aria-label={T.leitstand.nameNach} data-testid="ls-namensform">
+                <button class="seg" aria-pressed={ansicht.nachVorname} onclick={() => { ansichtSetzen({ nachVorname: true }); filter = null; }}>{T.leitstand.vorname}</button>
+                <button class="seg" aria-pressed={!ansicht.nachVorname} onclick={() => { ansichtSetzen({ nachVorname: false }); filter = null; }}>{T.leitstand.nachname}</button>
               </div>
             </div>
             <div class="menue-zeile nur-breit">
@@ -443,6 +535,10 @@
               </div>
             </div>
             {#if leitung}
+              <div class="menue-zeile">
+                <span class="fett">{T.leitstand.hallenplan}<Hilfe text={T.leitstand.hallenplanHilfe} /></span>
+                <button class="zweit" onclick={planBeginnen} data-testid="ls-plan-bearbeiten">{z.tischplan ? T.leitstand.planBearbeiten : T.leitstand.planAnlegen}</button>
+              </div>
               <div class="menue-zeile">
                 <span class="fett">{T.leitstand.tischAnzahl}<Hilfe text={T.leitstand.tischAnzahlHilfe} /></span>
                 <div class="zaehler">
@@ -494,6 +590,7 @@
               sort={ansicht.sort}
               nachVorname={ansicht.nachVorname}
               bind:suche
+              mitNamensform={false}
               sortSetzen={(w) => { ansichtSetzen({ sort: w }); filter = null; }}
               nameSetzen={(v) => { ansichtSetzen({ nachVorname: v }); filter = null; }}
             />
@@ -551,10 +648,59 @@
         <div class="reihe">
           <h3>{T.leitstand.tische}</h3>
           <span class="fett leise wachsen" data-testid="ls-tischzahlen">{T.leitstand.tischZahlen(zaehlung.frei, zaehlung.auf, zaehlung.lauf)}</span>
-          <Hilfe text={T.leitstand.tischeHilfe} />
+          <Hilfe text={T.leitstand.tischeHilfe} label={T.leitstand.tischeHilfeLabel}>
+            {#snippet inhalt()}
+              <span class="legende" data-testid="ls-legende">
+                <span class="legende-titel">{T.leitstand.legendeTitel}</span>
+                <span class="lg-zeile"><i class="lg frei"></i>{T.leitstand.legende.frei}</span>
+                <span class="lg-zeile"><i class="lg auf"></i>{T.leitstand.legende.aufgerufen}</span>
+                <span class="lg-zeile"><i class="lg lauf"></i>{T.leitstand.legende.laeuft}</span>
+                <span class="lg-zeile"><i class="lg gesp"></i>{T.leitstand.legende.gesperrt}</span>
+                <span class="lg-zeile"><i class="lg pause"></i>{T.leitstand.legende.pause}</span>
+              </span>
+            {/snippet}
+          </Hilfe>
         </div>
+        {#if entwurf}
+          <div class="plan-werkzeug" role="group" aria-label={T.leitstand.hallenplan} data-testid="ls-hallenplan">
+            <p class="plan-text">{planWahl === null ? T.leitstand.planTippen : T.leitstand.planZiel(planFelder[planWahl] ?? 0)}</p>
+            <div class="plan-reihe">
+              <span class="fett">{T.leitstand.planSpalten}</span>
+              <div class="zaehler">
+                <button class="seg" aria-label={T.leitstand.planSpalteWeniger} disabled={entwurf.spalten <= 1} onclick={() => planSpalten(entwurf!.spalten - 1)}>−</button>
+                <span class="zahl" data-testid="ls-plan-spalten">{entwurf.spalten}</span>
+                <button class="seg" aria-label={T.leitstand.planSpalteMehr} disabled={entwurf.spalten >= TISCHPLAN_MAX_SPALTEN} onclick={() => planSpalten(entwurf!.spalten + 1)}>+</button>
+              </div>
+              <button class="zweit" disabled={planWahl === null} onclick={planLueckeEinfuegen}>{T.leitstand.planLueckeDavor}</button>
+              <button class="zweit" disabled={planWahl === null} onclick={planLueckeEntfernen}>{T.leitstand.planLueckeWeg}</button>
+            </div>
+            <div class="plan-reihe">
+              <button class="ok" onclick={() => planSpeichern()} data-testid="ls-plan-speichern">{T.leitstand.planSpeichern}</button>
+              <button class="zweit" onclick={() => ((entwurf = null), (planWahl = null))}>{T.leitstand.planAbbrechen}</button>
+              {#if z.tischplan}<button class="zweit warn" onclick={() => planSpeichern(true)} data-testid="ls-plan-entfernen">{T.leitstand.planOhne}</button>{/if}
+            </div>
+          </div>
+          <ul class="kacheln plan-raster" style="--spalten:{entwurf.spalten}" data-testid="ls-plan-raster">
+            {#each planFelder as nr, i (i)}
+              <li>
+                <button
+                  class="plan-feld"
+                  class:leer={nr === null}
+                  class:gewaehlt={planWahl === i}
+                  aria-pressed={planWahl === i}
+                  aria-label={nr === null ? T.leitstand.planLeer(Math.floor(i / entwurf.spalten) + 1, (i % entwurf.spalten) + 1) : T.leitstand.planTisch(nr)}
+                  onclick={() => planTippen(i)}
+                  data-testid="ls-plan-feld-{i}"
+                >{nr ?? ''}</button>
+              </li>
+            {/each}
+          </ul>
+        {:else}
         <ul class="kacheln" style="--spalten:{spalten}" data-testid="ls-tische">
-          {#each tischListe as t (t.nr)}
+          {#each anordnung.zellen as t, zi (t ? `t${t.nr}` : `l${zi}`)}
+            {#if !t}
+              <li class="luecke" aria-hidden="true"></li>
+            {:else}
             {@const s = t.spiel}
             {@const zst = t.gesperrt ? 'gesperrt' : !s ? 'frei' : s.gestartet ? 'lauf' : 'auf'}
             {@const eigen = tischKonkurrenzVon(z, t.nr)}
@@ -619,8 +765,10 @@
                 {/if}
               </div>
             </li>
+            {/if}
           {/each}
         </ul>
+        {/if}
       </section>
 
       <section class="spiele-karte" aria-label={T.leitstand.offeneSpiele}>
@@ -747,18 +895,30 @@
   h4 { margin: 0; font-size: 1rem; }
 
   /* Kopf: Titel, Spielerliste, Farberklärung, Automatik, Zahnrad, Uhr */
-  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px; background: #0f172a; color: #fff; border-radius: var(--radius) var(--radius) 0 0; }
-  .titel { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.01em; display: flex; align-items: center; gap: 2px; color: #fff; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; background: #0f172a; color: #fff; border-radius: var(--radius) var(--radius) 0 0; }
+  .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+  .ls-titel { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+  .titel { font-size: 1.45rem; font-weight: 800; color: #fff; }
+  /* Turniername (h1 aus TurnierAnsicht), Postfach und Verbindung auf dunklem Grund */
+  .ls-titel :global(h1) { margin: 0; font-size: 1.45rem; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
+  .ls-titel :global(.status) { color: #e2e8f0; }
+  .ls-titel :global(.marke) { background: #fff; color: #0f172a; }
+  .ls-titel :global(.leise) { color: #cbd5e1; }
+  .ls-titel :global(.hilfe-zeile) { display: contents; }
+  .kopf > .ls-titel :global(.knopf-hilfe), .kopf .auto :global(.knopf-hilfe) { color: #fff; }
   .kopf-knopf { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 10px; border: 2px solid #94a3b8; background: #1e293b; color: #fff; font-size: 0.9rem; font-weight: 700; }
   .kopf-knopf:hover { background: #334155; }
-  .kopf-knopf[aria-expanded='true'] { border-color: #fff; }
+  .kopf-knopf[aria-expanded='true'] { border-color: #fff; background: #334155; }
   .kopf-knopf.rund { width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
-  .legende { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; font-weight: 700; color: #e2e8f0; }
-  .legende li { display: flex; align-items: center; gap: 6px; }
-  .lg { width: 18px; height: 18px; border-radius: 5px; box-sizing: border-box; display: inline-block; }
+  /* Farberklärung im ⓘ der Tische (ab 0.23) */
+  .legende { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgb(255 255 255 / 30%); font-weight: 700; }
+  .legende-titel { font-size: 0.85rem; }
+  .lg-zeile { display: flex; align-items: center; gap: 8px; }
+  .lg { width: 18px; height: 18px; border-radius: 5px; box-sizing: border-box; display: inline-block; flex: none; }
   .lg.frei { border: 4px solid #22c55e; background: #f0fdf4; }
   .lg.auf { border: 4px solid #ca8a04; background: #facc15; }
   .lg.lauf { border: 4px solid #ef4444; background: #fef2f2; }
+  .lg.gesp { border: 4px solid #94a3b8; background: #f1f5f9; }
   .lg.pause { border: 2px dashed #f87171; background: #fef2f2; }
   .kopf-rechts { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-left: auto; }
   .auto { display: flex; align-items: center; gap: 2px; color: #cbd5e1; }
@@ -844,6 +1004,16 @@
   .kacheln { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 10px; }
   .kachel { min-width: 0; border: 3px solid; border-radius: 12px; overflow: hidden; display: flex; outline: 4px solid transparent; outline-offset: 3px; }
   .kachel.ziel { outline: 4px dashed #1d4ed8; }
+  .luecke { min-height: 2rem; border: 2px dashed #e2e8f0; border-radius: 12px; }
+  /* Hallenplan bearbeiten */
+  .plan-werkzeug { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #eff6ff; border: 2px solid #1d4ed8; }
+  .plan-text { margin: 0; font-weight: 700; }
+  .plan-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .plan-reihe button { min-height: 44px; }
+  .plan-raster li { list-style: none; min-width: 0; }
+  .plan-feld { width: 100%; min-height: 64px; border-radius: 12px; border: 3px solid #15803d; background: #f0fdf4; color: #0f172a; font-size: 1.8rem; font-weight: 800; }
+  .plan-feld.leer { border: 2px dashed #94a3b8; background: #fff; font-size: 1rem; }
+  .plan-feld.gewaehlt { border-color: #1d4ed8; background: #dbeafe; outline: 4px solid #1d4ed8; outline-offset: 2px; }
   .kachel.entfaellt { border-style: dashed; }
   .kachel.frei { border-color: #15803d; background: #f0fdf4; --band: #15803d; --band-text: #fff; --status: #166534; }
   .kachel.auf { border-color: #ca8a04; background: #fefce8; --band: #facc15; --band-text: #1c1917; --status: #713f12; }

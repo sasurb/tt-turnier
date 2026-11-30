@@ -40,3 +40,10 @@ export async function teilnehmerTab(page: Page, name: string | RegExp) {
   await link.click();
   await expect(link).toHaveAttribute('aria-current', 'page');
 }
+
+/** Ab 0.23: Namensform (Vorname/Nachname) der Leitstand-Spielerliste steht im Zahnrad */
+export async function namensform(page: Page, form: 'Vorname' | 'Nachname') {
+  await page.getByTestId('ls-zahnrad').click();
+  await page.getByTestId('ls-namensform').getByRole('button', { name: form, exact: true }).click();
+  await page.getByTestId('ls-menue').getByRole('button', { name: 'Fertig' }).click();
+}

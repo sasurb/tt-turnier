@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { angabenSetzen, reiterOeffnen } from './hilfen';
+import { angabenSetzen, reiterOeffnen, namensform } from './hilfen';
 import { mkdirSync } from 'node:fs';
 
 /**
@@ -118,7 +118,7 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   await liste.getByRole('button', { name: 'Alle', exact: true }).click();
   await expect(liste.locator('.sp')).toHaveCount(7);
   await liste.getByRole('button', { name: 'A–Z' }).click();
-  await liste.getByRole('button', { name: 'Nachname' }).click();
+  await namensform(page, 'Nachname');
   await expect(liste.locator('.sp-name').first()).toHaveText('Asmussen, Arne');
   await liste.getByRole('button', { name: 'Gruppe', exact: true }).click();
   await expect(liste.getByTestId('ls-spieler')).toContainText('Herren A (4)');
@@ -171,7 +171,7 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
 
   // Pause: Eva für 10 Minuten → ihre Spiele rot, nicht aufrufbar; × beendet die Pause
   await liste.getByRole('button', { name: 'Verein', exact: true }).click();
-  await liste.getByRole('button', { name: 'Vorname' }).click();
+  await namensform(page, 'Vorname');
   await liste.getByRole('button', { name: '10 Minuten Pause' }).click();
   await liste.locator('.sp').filter({ hasText: 'Eva Ehlers' }).getByRole('checkbox').check();
   await page.getByTestId('ls-pause').click();

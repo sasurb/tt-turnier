@@ -110,6 +110,8 @@ export interface TurnierZustand {
   konkurrenzarten: KonkurrenzAuswahl | null;
   /** Leistungsklassen laut Startassistent (Vorgabe für den Klassen-Assistenten); null = nicht festgelegt */
   klassenVorgabe: KlassenVorgabe | null;
+  /** Ab 0.23: Hallenplan – Anordnung der Tische wie in der Halle (null = der Reihe nach) */
+  tischplan: Tischplan | null;
   /** Check-in am Turniertag: Spieler-ID → da (nur volle Sicht) */
   checkin: Record<string, boolean>;
   /** Ab 0.18: Auslosung erst nach „Check-in abschließen“ je Konkurrenz */
@@ -172,6 +174,7 @@ export function leererZustand(): TurnierZustand {
     appWertung: null,
     konkurrenzarten: null,
     klassenVorgabe: null,
+    tischplan: null,
     checkin: leer(),
     checkinPflicht: false,
     buchungen: [],
@@ -234,6 +237,37 @@ function auswahlLesen(v: unknown, alt: KonkurrenzAuswahl | null): KonkurrenzAusw
   const arten = Array.isArray(x.arten) ? ALLE_ARTEN.filter((a) => (x.arten as unknown[]).includes(a)) : [];
   const modi = Array.isArray(x.modi) ? MODI.filter((m) => (x.modi as unknown[]).includes(m)) : [];
   return arten.length && modi.length ? { arten: arten as KonkurrenzArt[], modi: modi as Modus[] } : alt;
+}
+
+/**
+ * Hallenplan (ab 0.23, turnier.daten.tischplan): Felder eines Rasters mit `spalten` Spalten, Zeile für Zeile; jedes
+ * Feld eine Tischnummer oder null (Lücke, z. B. Gang oder Säule). Tische, die im Plan fehlen, hängt die Anzeige hinten
+ * an; Nummern über der Tischzahl bleiben leer. Reine Anzeige – Aufrufe und Automatik arbeiten weiter mit Nummern.
+ */
+export interface Tischplan {
+  spalten: number;
+  felder: (number | null)[];
+}
+export const TISCHPLAN_MAX_SPALTEN = 20;
+export const TISCHPLAN_MAX_FELDER = 400;
+export function tischplanLesen(v: unknown): Tischplan | null | undefined {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object') return undefined;
+  const x = v as Record<string, unknown>;
+  const spalten = x.spalten;
+  if (typeof spalten !== 'number' || !Number.isInteger(spalten) || spalten < 1 || spalten > TISCHPLAN_MAX_SPALTEN) return undefined;
+  if (!Array.isArray(x.felder) || x.felder.length > TISCHPLAN_MAX_FELDER) return undefined;
+  const gesehen = new Set<number>();
+  const felder: (number | null)[] = [];
+  for (const f of x.felder) {
+    if (f === null) felder.push(null);
+    else if (typeof f === 'number' && Number.isInteger(f) && f >= 1 && f <= 200 && !gesehen.has(f)) {
+      gesehen.add(f);
+      felder.push(f);
+    } else return undefined;
+  }
+  while (felder.length && felder[felder.length - 1] === null) felder.pop();
+  return { spalten, felder };
 }
 
 function klassenVorgabeLesen(v: unknown, alt: KlassenVorgabe | null): KlassenVorgabe | null {
@@ -1030,6 +1064,10 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
       if (d.namen === 'voll' || d.namen === 'kurz') z.namen = d.namen;
       if (typeof d.jugend === 'boolean') z.jugend = d.jugend;
       if (typeof d.checkinPflicht === 'boolean') z.checkinPflicht = d.checkinPflicht;
+      if ('tischplan' in d) {
+        const plan = tischplanLesen(d.tischplan);
+        if (plan !== undefined) z.tischplan = plan;
+      }
       if (typeof d.appWertung === 'boolean' || d.appWertung === null) z.appWertung = d.appWertung as boolean | null;
       const pause = zahl(d.pause, 0, 60);
       if (pause !== undefined && pause !== null) z.pause = pause;
