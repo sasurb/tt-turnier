@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { reiterOeffnen } from './hilfen';
+import { reiterOeffnen, teilnehmerTab } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 
@@ -94,6 +94,7 @@ test('Einstufung, Hobby-Turnier, App-Wertung und Klassen-Vorlagen', async ({ pag
   await expect(zeile('Kai Klub')).not.toContainText('≈');
 
   // Im Hobby-Turnier bekommt der Vereinsspieler einen Hinweis
+  await teilnehmerTab(page, 'Teilnehmer je Konkurrenz');
   const hobby = page.getByTestId('abschnitt-konkurrenz').first();
   await hobby.locator('summary').click();
   await expect(hobby.getByText('⚠ amtlicher TTR (nur Hobby)')).toHaveCount(1);
@@ -153,8 +154,8 @@ test('Einstufung, Hobby-Turnier, App-Wertung und Klassen-Vorlagen', async ({ pag
 
   // Online-Anmeldung mit TTR als Pflichtangabe: Hobbyspieler stufen sich selbst ein
   await reiterOeffnen(page, /^Teilnehmer/);
+  await teilnehmerTab(page, /Online-Anmeldungen/);
   const anm = page.getByTestId('abschnitt-anmeldungen');
-  await anm.locator('summary').first().click();
   const ttrPflicht = anm.getByRole('checkbox', { name: 'TTR-Wert' });
   if (!(await ttrPflicht.isVisible())) await anm.getByText('Einrichten').click();
   await ttrPflicht.check();

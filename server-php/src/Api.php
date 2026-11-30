@@ -10,7 +10,7 @@ namespace TtTurnier;
  */
 final class Api
 {
-    public const VERSION = '0.20.0';
+    public const VERSION = '0.21.0';
     public const PROTOKOLL = 1;
     private const MAX_EREIGNISSE = 200;
     private const MAX_JE_TURNIER = 50000;
@@ -1179,6 +1179,29 @@ final class Api
         ] + ($filter === [] ? [] : ['filter' => self::filterKennung($filter)]);
     }
 
+    /** Daten von spieler.ersetzt (ab 0.21): genau { konkurrenz, alt, neu } mit IDs wie shared/protokoll.ts ID_MUSTER */
+    public static function ersetzungPruefen(mixed $d): ?string
+    {
+        $d = $d instanceof \stdClass ? get_object_vars($d) : $d;
+        if (!is_array($d) || array_is_list($d)) {
+            return 'Ersetzung: Angaben fehlen.';
+        }
+        $felder = array_keys($d);
+        sort($felder);
+        if ($felder !== ['alt', 'konkurrenz', 'neu']) {
+            return 'Ersetzung: Nur Konkurrenz, bisheriger und neuer Spieler sind erlaubt.';
+        }
+        foreach (['konkurrenz', 'alt', 'neu'] as $f) {
+            if (!is_string($d[$f]) || !preg_match('/^[a-z0-9]{1,16}$/D', $d[$f])) {
+                return 'Ersetzung: Kennung ungültig.';
+            }
+        }
+        if ($d['alt'] === $d['neu']) {
+            return 'Ersetzung: Bisheriger und neuer Spieler sind gleich.';
+        }
+        return null;
+    }
+
     /**
      * Mannschaften laut letzter Meldung der Leitung je Konkurrenz: "<konkurrenz>|<id>" → [spieler, fuehrer].
      * @return array<string,array{spieler:list<string>,fuehrer:?string}>
@@ -1720,6 +1743,15 @@ final class Api
                 // Aufstellung des Gegners mit einer ungültigen eigenen aufdecken)
                 if ($rolle !== 'leitung' && is_array($e) && ($e['art'] ?? null) === 'mannschaft.aufgestellt') {
                     $f = $this->aufstellungPruefen((string)$t['id'], $e['daten'] ?? null, $rolle === 'spieler', (bool)$helfer, (string)$bezug);
+                    if ($f !== null) {
+                        $abgelehnt[] = ['id' => $eid, 'fehler' => 'ungueltig', 'meldung' => $f];
+                        continue;
+                    }
+                }
+                // Ersetzung (ab 0.21, nur Leitung – andere lehnt die Liste oben ab): nur Konkurrenz, alter und neuer Spieler,
+                // kein Freitext (z. B. kein Grund wie „krank“ – Gesundheitsdaten gehören nicht ins öffentliche Protokoll)
+                if (is_array($e) && ($e['art'] ?? null) === 'spieler.ersetzt') {
+                    $f = self::ersetzungPruefen($e['daten'] ?? null);
                     if ($f !== null) {
                         $abgelehnt[] = ['id' => $eid, 'fehler' => 'ungueltig', 'meldung' => $f];
                         continue;

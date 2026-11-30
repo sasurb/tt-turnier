@@ -214,9 +214,10 @@
     leitung
       ? [
           ...(mitLeitstand ? ['leitstand' as const] : []),
+          // ab 0.21: „Tabellen“ direkt unter dem Leitstand, erst wenn das Turnier läuft
+          ...(mitTischen ? ['tabellen' as const] : []),
           'spiele',
           ...(mitTischen ? ['tische' as const] : []),
-          'tabellen',
           'teilnehmer',
           'kasse',
           'konkurrenzen',
@@ -226,9 +227,9 @@
           'einstellungen',
         ]
       : rolle === 'spieler'
-        ? ['meine', 'spiele', ...(mitTischen ? ['tische' as const] : []), ...(mitLeitstand ? ['leitstand' as const] : []), 'tabellen', ...(eintrag?.helfer ? ['drucken' as const] : [])]
+        ? ['meine', ...(mitLeitstand ? ['leitstand' as const] : []), ...(mitTischen ? ['tabellen' as const] : []), 'spiele', ...(mitTischen ? ['tische' as const] : []), ...(eintrag?.helfer ? ['drucken' as const] : [])]
         : rolle === 'helfer'
-          ? [...(mitLeitstand ? ['leitstand' as const] : []), 'spiele', ...(mitTischen ? ['tische' as const] : []), 'tabellen', ...(darfAufgabe('kasse') ? ['kasse' as const] : []), 'drucken']
+          ? [...(mitLeitstand ? ['leitstand' as const] : []), ...(mitTischen ? ['tabellen' as const] : []), 'spiele', ...(mitTischen ? ['tische' as const] : []), ...(darfAufgabe('kasse') ? ['kasse' as const] : []), 'drucken']
           : ['tabellen', 'spiele', ...(mitTischen ? ['tische' as const] : [])],
   );
   /** Reiterleiste am Handy: aktiven Reiter in die Mitte rollen (Schatten an den Rändern zeigen „hier geht es weiter“) */
@@ -806,6 +807,8 @@
       case ART.teilnehmerGemeldet:
       case ART.teilnehmerAbgemeldet:
         return `${z ? spName(z, String(d.id)) : ''} ${art}${k ? ` (${k})` : ''}`;
+      case ART.spielerErsetzt:
+        return `${art}: ${z ? `${spName(z, String(d.neu ?? ''))} für ${spName(z, String(d.alt ?? ''))}` : ''}${k ? ` (${k})` : ''}`;
       case ART.eintragZurueck: {
         const n = Array.isArray(d.ereignisse) ? d.ereignisse.length : 0;
         return d.zurueck === false ? T.verlauf.wiederText(n) : T.verlauf.zurueckText(n);
@@ -838,12 +841,14 @@
 {:else}
 <div class="turnier" class:schmal={leisteSchmal} data-bereich={aktiv} data-testid="turnier-raster">
   <section class="kopf">
-    <h1>{name}</h1>
-    <div class="reihe">
-      <StatusAnzeige {status} {lokal} />
+    <div class="titelzeile">
+      <h1>{name}</h1>
       {#if nachrichtenMoeglich && schreibToken}
         {#key schreibToken}<Postfach bind:this={postfach} turnierId={id} token={schreibToken} onNeu={(n) => (postfachHinweis = T.postfach.neuHinweis(n))} />{/key}
       {/if}
+      <StatusAnzeige {status} {lokal} />
+    </div>
+    <div class="reihe">
       {#if zustand?.abgeschlossen}<span class="marke">{T.turnier.abgeschlossen}</span>{/if}
       {#if !lokal && eintrag?.token}
         <span class="leise" data-testid="angemeldet-als">{T.zugang.angemeldet(eintrag.wer ?? '', rolle === 'spieler' && eintrag.helfer ? T.zugang.spielerHelfer : T.rollen[rolle])}</span>
@@ -988,21 +993,27 @@
       <Tabellen z={zustand} {leitung} {eintragen} {oeffnen} />
       <p class="leise live-link"><a href={linkZu(`live/${id}`)} data-testid="live-link">{T.live.linkTabellen}</a></p>
     {:else if aktiv === 'teilnehmer'}
+      {@const mitAnmeldungen = anmeldungMoeglich && !!schreibToken && leitung}
+      {@const tTab = (reiter === 'anmeldung' || weitere[0] === 'anmeldungen') && mitAnmeldungen ? 'anmeldungen' : weitere[0] === 'konkurrenzen' || (!!weitere[0] && !!zustand.konkurrenzen[weitere[0]]) ? 'konkurrenzen' : 'alle'}
       {#if nachrichtenMoeglich && schreibToken && leitung}
         <Rundmail z={zustand} turnierId={id} token={schreibToken} gesendet={() => void postfach?.neuLaden()} />
       {/if}
-      <div class="spalten-pc">
-        <div class="spalte">
-          <SpielerTab z={zustand} {eintragen} />
-        </div>
-        <div class="spalte">
-          {#if anmeldungMoeglich && schreibToken && leitung}
-            <AnmeldungTab z={zustand} turnierId={id} token={schreibToken} {eintragen} neuGesehen={() => (anmeldungNeu = 0)} />
-          {/if}
-          <TeilnehmerJeKonkurrenz z={zustand} turnierId={id} offen={weitere[0] ?? null} {eintragen} />
-          <AppWertung z={zustand} {eintragen} />
-        </div>
-      </div>
+      <!-- ab 0.21: Karteireiter statt Abschnitten nebeneinander -->
+      <nav class="karteireiter" aria-label={T.tspieler.bereiche}>
+        <a href={linkZu(`t/${id}/teilnehmer`)} aria-current={tTab === 'alle' ? 'page' : undefined} data-testid="tab-alle">{T.tspieler.titel} <span class="zahl">({zustand.spielerReihe.length})</span></a>
+        {#if mitAnmeldungen}
+          <a href={linkZu(`t/${id}/teilnehmer/anmeldungen`)} aria-current={tTab === 'anmeldungen' ? 'page' : undefined} data-testid="tab-anmeldungen">{T.anm.abschnitt}{#if anmeldungNeu > 0} <span class="zahl neu" aria-label={T.anm.neuHinweis(anmeldungNeu)}>({anmeldungNeu})</span>{/if}</a>
+        {/if}
+        <a href={linkZu(`t/${id}/teilnehmer/konkurrenzen`)} aria-current={tTab === 'konkurrenzen' ? 'page' : undefined} data-testid="tab-konkurrenzen">{T.tspieler.jeKonkurrenz}</a>
+      </nav>
+      {#if tTab === 'alle'}
+        <SpielerTab z={zustand} turnierId={id} {eintragen} />
+        <AppWertung z={zustand} {eintragen} />
+      {:else if tTab === 'anmeldungen' && schreibToken}
+        <AnmeldungTab z={zustand} turnierId={id} token={schreibToken} {eintragen} neuGesehen={() => (anmeldungNeu = 0)} />
+      {:else}
+        <TeilnehmerJeKonkurrenz z={zustand} turnierId={id} offen={weitere[0] && weitere[0] !== 'konkurrenzen' ? weitere[0] : null} {eintragen} />
+      {/if}
     {:else if aktiv === 'pool'}
       <h2>{T.pool.titel}</h2>
       <p class="leise">{T.pool.textTurnier}</p>
@@ -1114,7 +1125,20 @@
 
 <style>
   .kopf { margin-bottom: 12px; }
-  .kopf h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
+  .kopf h1 { margin: 0; overflow-wrap: anywhere; }
+  /* Karteireiter im Reiter „Teilnehmer“ (ab 0.21) */
+  .karteireiter { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; border-bottom: 3px solid var(--bereich, var(--blau)); }
+  .karteireiter a { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0 16px; border: 2px solid var(--linie); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--flaeche); color: var(--text); font-weight: 700; text-decoration: none; }
+  .karteireiter a:hover { background: var(--hinter, #f1f5f9); }
+  .karteireiter a[aria-current='page'] { background: var(--bereich, var(--blau)); border-color: var(--bereich, var(--blau)); color: var(--auf-bereich, #fff); }
+  .karteireiter .zahl { font-weight: 600; }
+  .karteireiter .zahl.neu { font-weight: 800; }
+  @media (max-width: 560px) {
+    .karteireiter a { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: 0.92rem; }
+  }
+  /* ab 0.21: Briefumschlag (Postfach) und Verbindungsstand direkt neben der Überschrift */
+  .titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 4px; }
+  .kopf .reihe:empty { display: none; }
   .eintrag.wartet { opacity: 0.75; }
   .erinnerung { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--text); border-color: var(--orange); }
   .mitmachen > :global(form) { border: 0; box-shadow: none; padding: 0; margin: 8px 0 0; }

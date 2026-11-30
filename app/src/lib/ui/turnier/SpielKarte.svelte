@@ -1,7 +1,7 @@
 <script lang="ts">
   import { T } from '../../texte';
   import { spielErgebnisText, name, rundeVon, vorgabeVon } from '../../engine/abfragen';
-  import type { KonkurrenzZustand, Spiel } from '../../engine/modell';
+  import { spielerName, type KonkurrenzZustand, type Spiel } from '../../engine/modell';
   import { seiteVon, type TurnierZustand } from '../../engine/zustand';
   import { teileVon, zwischenstand } from '../../engine/mannschaft';
 
@@ -46,6 +46,10 @@
   /** Mannschaften: Zwischenstand der laufenden Begegnung */
   const zwischen = $derived(k.einst.art === 'mannschaft' && !spiel.ergebnis && (spiel.status === 'offen') ? zwischenstand(teileVon(k, spiel)) : null);
   const unentschieden = $derived(spiel.status === 'gespielt' && !!spiel.ergebnis && spiel.ergebnis.gewinner === null);
+  /** Ab 0.21: nach einer Ersetzung, wer dieses Spiel gespielt hat */
+  const vorherText = $derived(
+    spiel.vorher ? (['a', 'b'] as const).filter((x) => spiel.vorher?.[x]).map((x) => spiel.vorher![x]!.map((id) => (z.spieler[id] ? spielerName(z.spieler[id]) : T.konk.entfernterSpieler)).join(' / ')).join(', ') : '',
+  );
   const bitteBestaetigen = $derived(!!seiteIch && spiel.stand === 'eingetragen' && !!spiel.eintrag && !spiel.eintrag.amtlich && spiel.eintrag.seite !== seiteIch);
 </script>
 
@@ -59,6 +63,7 @@
     <span class="leise">–</span>
     <span class:sieger={spiel.gewinner === 'b'} class:ich={seiteIch === 'b'}>{spiel.bFrei ? frei : name(z, spiel.b)}</span>
   </span>
+  {#if vorherText}<span class="ort leise vorher" data-testid="gespielt-von">{T.konk.gespieltVon(vorherText)}</span>{/if}
   <span class="erg">
     {#if spiel.ergebnis}
       <strong>{spielErgebnisText(z, spiel, spiel.ergebnis)}</strong>

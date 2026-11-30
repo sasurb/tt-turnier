@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { angabenSetzen, reiterOeffnen, reiterSichtbarMachen } from './hilfen';
+import { angabenSetzen, reiterOeffnen, reiterSichtbarMachen, teilnehmerTab } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 import { letzteMail } from './mails';
@@ -71,7 +71,7 @@ test('Online-Anmeldung, Warteliste, Übernahme, Kasse mit Quittung, Helfer mit A
 
   // Online-Anmeldung öffnen
   await reiterOeffnen(page, /^Teilnehmer/);
-  await page.getByTestId('abschnitt-anmeldungen').locator('summary').first().click();
+  await teilnehmerTab(page, /Online-Anmeldungen/);
   await page.getByTestId('anmeldung-oeffnen').click();
   await expect(page.getByTestId('anmeldung-status')).toHaveText('Anmeldung geöffnet');
   const link = await page.getByTestId('anmeldung-link').inputValue();

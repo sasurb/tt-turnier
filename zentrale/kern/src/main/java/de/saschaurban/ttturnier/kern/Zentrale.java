@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * Übernahme und Rückgabe von Online-Turnieren, Sicherungen über den Online-Server.
  */
 public final class Zentrale implements HttpServer.Bearbeiter {
-    public static final String VERSION = "0.20.0";
+    public static final String VERSION = "0.21.0";
     /** Platzhalter für Namen entfernter Spieler (wie PHP Api::ENTFERNT_NAME) */
     static final String ENTFERNT_NAME = "Entfernt";
     /** Platzhalter für Begleitpersonen in der Sicht der Zuschauer (wie PHP Api::BEGLEITUNG_NAME) */
@@ -368,6 +368,21 @@ public final class Zentrale implements HttpServer.Bearbeiter {
     /* ======================================================================
      * Hilfen
      * ==================================================================== */
+
+    /** Daten von spieler.ersetzt (ab 0.21): genau { konkurrenz, alt, neu } mit IDs wie shared/protokoll.ts ID_MUSTER */
+    static String ersetzungPruefen(Object daten) {
+        if (!(daten instanceof Map)) return "Ersetzung: Angaben fehlen.";
+        Map<?, ?> d = (Map<?, ?>) daten;
+        if (d.size() != 3 || !d.containsKey("konkurrenz") || !d.containsKey("alt") || !d.containsKey("neu")) {
+            return "Ersetzung: Nur Konkurrenz, bisheriger und neuer Spieler sind erlaubt.";
+        }
+        for (String f : new String[] {"konkurrenz", "alt", "neu"}) {
+            Object v = d.get(f);
+            if (!(v instanceof String) || !((String) v).matches("[a-z0-9]{1,16}")) return "Ersetzung: Kennung ungültig.";
+        }
+        if (d.get("alt").equals(d.get("neu"))) return "Ersetzung: Bisheriger und neuer Spieler sind gleich.";
+        return null;
+    }
 
     /** Gerätezeit eines neuen Eintrags (ab 0.19): ISO in UTC und höchstens 10 Minuten nach der Uhr der Zentrale */
     private boolean zeitPlausibel(Object zeit) {
@@ -1368,7 +1383,12 @@ public final class Zentrale implements HttpServer.Bearbeiter {
         for (Object o : liste) {
             Map<String, Object> roh = Json.alsObjekt(o);
             String eid = roh == null || Json.alsText(roh.get("id")) == null ? "" : kuerzen(Json.alsText(roh.get("id")), 64);
-            if (erlaubt != null && (roh == null || !erlaubt.contains(roh.get("art")))) {
+            // Kein Objekt: einzeln ablehnen wie PHP (vorher NullPointerException → ganze Sendung 500)
+            if (roh == null) {
+                abgelehnt.add(Json.obj("id", "", "fehler", "ungueltig", "meldung", "Ereignis muss ein Objekt sein."));
+                continue;
+            }
+            if (erlaubt != null && !erlaubt.contains(roh.get("art"))) {
                 abgelehnt.add(Json.obj("id", eid, "fehler", "keine_berechtigung", "meldung",
                     "helfer".equals(rolle) ? "Diese Aufgabe hat deine Helferkennung nicht." : "Mit dieser Kennung dürfen nur Ergebnisse eingetragen werden."));
                 continue;
@@ -1390,6 +1410,14 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             if (ARTEN_MIT_ZEITPRUEFUNG.contains(roh.get("art")) && !zeitPlausibel(roh.get("zeit"))) {
                 abgelehnt.add(Json.obj("id", eid, "fehler", "ungueltig", "meldung", "Die Uhrzeit des Geräts weicht zu stark ab. Bitte die Uhr des Geräts prüfen."));
                 continue;
+            }
+            // Ersetzung (ab 0.21, nur Leitung): genau Konkurrenz, alter und neuer Spieler – kein Freitext (wie PHP)
+            if ("spieler.ersetzt".equals(roh.get("art"))) {
+                String f = ersetzungPruefen(roh.get("daten"));
+                if (f != null) {
+                    abgelehnt.add(Json.obj("id", eid, "fehler", "ungueltig", "meldung", f));
+                    continue;
+                }
             }
             try {
                 geprueft.add(ereignisPruefen(o));

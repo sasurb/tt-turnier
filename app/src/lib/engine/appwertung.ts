@@ -68,8 +68,11 @@ export function appWertungen(z: TurnierZustand, bisher: (spieler: string) => num
     for (const sp of Object.values(k.spiele)) {
       const e = sp.ergebnis;
       if (!e || e.art === 'kampflos' || !sp.a || !sp.b || sp.aFrei || sp.bFrei || sp.kampflosDurchRueckzug) continue;
-      if (!aus[sp.a] && !aus[sp.b]) continue;
-      spiele.push({ zeit: sp.eintrag?.zeit ?? '', id: `${kid}|${sp.id}`, a: sp.a, b: sp.b, s: e.gewinner === 'a' ? 1 : e.gewinner === 'b' ? 0 : 0.5 });
+      // Nach einer Ersetzung (ab 0.21) zählt das Spiel für den, der es gespielt hat
+      const a = sp.vorher?.a?.[0] ?? sp.a;
+      const b = sp.vorher?.b?.[0] ?? sp.b;
+      if (!aus[a] && !aus[b]) continue;
+      spiele.push({ zeit: sp.eintrag?.zeit ?? '', id: `${kid}|${sp.id}`, a, b, s: e.gewinner === 'a' ? 1 : e.gewinner === 'b' ? 0 : 0.5 });
     }
   }
   spiele.sort((x, y) => (x.zeit < y.zeit ? -1 : x.zeit > y.zeit ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0));

@@ -830,6 +830,13 @@ export const ART = {
    */
   auslosungGeaendert: 'auslosung.geaendert',
   /**
+   * Ab 0.21: Spieler in einer laufenden Einzel-, Doppel- oder Mixed-Konkurrenz ersetzen (nur Leitung), z. B. bei
+   * Krankheit mit Zustimmung der Gegner. Daten: { konkurrenz, alt: Spieler-ID, neu: Spieler-ID } – ohne Grund (keine
+   * Gesundheitsdaten). Der neue Spieler übernimmt den Startplatz mit den bisherigen Ergebnissen; gespielte Spiele
+   * merken sich, wer sie gespielt hat (Spiel.vorher). Mannschaften ändert die Leitung über mannschaft.gemeldet.
+   */
+  spielerErsetzt: 'spieler.ersetzt',
+  /**
    * Ab 0.10: Rückgängig machen bzw. wiederherstellen (nur Leitung). Daten: { ereignisse: [IDs], zurueck: true|false }.
    * Die genannten früheren Einträge zählen nicht mehr (zurueck=true) bzw. wieder (false). Nichts wird gelöscht.
    */

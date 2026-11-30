@@ -151,7 +151,7 @@ export function zeitplan(z: TurnierZustand, jetzt: number = Date.now()): Zeitpla
   const satzMinuten = z.satzMinuten ?? gelernt ?? STANDARD_SATZ_MIN;
   const basis = Math.max(jetzt, z.beginn ? uhrzeitMs(z.beginn, jetzt) : jetzt);
 
-  const tische = tischListe(z).filter((t) => !t.gesperrt);
+  const tische = tischListe(z).filter((t) => !t.gesperrt && !t.entfaellt);
   const frei = new Map<number, number>(tische.map((t) => [t.nr, basis]));
   const spielerFrei = new Map<string, number>();
   const ergebnis = new Map<string, PlanEintrag>();

@@ -41,7 +41,7 @@
   }
 </script>
 
-<h2 class="zwischen">{T.tspieler.jeKonkurrenz}<Hilfe text={T.tspieler.jeKonkurrenzHilfe} /></h2>
+<p class="leise zwischen">{T.tspieler.jeKonkurrenzText}<Hilfe text={T.tspieler.jeKonkurrenzHilfe} /></p>
 {#if z.konkurrenzReihe.length === 0}
   <p class="leise karte">{T.tspieler.keineKonkurrenz} <a href={linkZu(`t/${turnierId}/konkurrenzen`)}>{T.tspieler.konkurrenzAnlegen}</a></p>
 {:else}
@@ -65,7 +65,7 @@
 {/if}
 
 <style>
-  .zwischen { font-size: 1.1rem; margin: 22px 0 8px; display: flex; align-items: center; gap: 6px; }
+  .zwischen { margin: 0 0 10px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .abschnitt > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 44px; cursor: pointer; }
   .abschnitt > summary .titel { font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
   .weiter { margin-top: 12px; }

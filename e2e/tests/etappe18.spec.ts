@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { reiterOeffnen } from './hilfen';
+import { reiterOeffnen, teilnehmerTab } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 import { letzteMail } from './mails';
@@ -228,7 +228,7 @@ test('Gruppenanmeldung mit Mannschaft, Übernahme, Mannschafts-Check-in, Auslosu
 
   // Online-Anmeldung mit Gruppenanmeldung öffnen
   await reiterOeffnen(page, /^Teilnehmer/);
-  await page.getByTestId('abschnitt-anmeldungen').locator('summary').first().click();
+  await teilnehmerTab(page, /Online-Anmeldungen/);
   await expect(page.getByTestId('anmeldeform')).toHaveValue('gruppe');
   await expect(page.getByTestId('gruppen-an')).toBeChecked();
   await page.getByTestId('anmeldung-oeffnen').click();
@@ -282,6 +282,7 @@ test('Gruppenanmeldung mit Mannschaft, Übernahme, Mannschafts-Check-in, Auslosu
   await expect(page.getByText(/Änderung\(en\) übernommen/)).toBeVisible();
   await layoutPruefen(page, page.locator('main'));
   await bild(page, '18-13-gruppe-leitung');
+  await teilnehmerTab(page, /Alle Teilnehmer/);
   await expect(page.getByTestId('abschnitt-spieler')).toContainText('Begleitperson');
 
   // Kasse: Auslosung erst nach Check-in; Mannschaft auf einmal einchecken
@@ -345,6 +346,8 @@ test('Schnelles Spiel, Übernahme in die Sparte, Favorit, Siegprämie', async ({
 
   // Siegprämie einrichten (voraussichtlich, Steuerhinweis)
   await reiterOeffnen(page, /Kasse/);
+  // ab 0.21 unter „Beträge und Siegprämien“ (aufklappbar)
+  await page.getByTestId('kasse-betraege').locator('summary').click();
   const pr = page.getByTestId('kasse-praemien');
   await expect(pr).toContainText('Gemeinnützigkeit');
   await pr.getByTestId('praemie-einrichten').click();

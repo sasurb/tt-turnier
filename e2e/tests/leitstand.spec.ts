@@ -135,8 +135,9 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   await erstes.getByTestId('ls-auf-tisch').selectOption({ label: 'Tisch 1' });
   const t1 = ls.getByTestId('ls-tisch-1');
   await expect(t1).toHaveClass(/\bauf\b/);
-  await expect(t1).toContainText('Aufruf');
-  for (const n of namen) await expect(t1).toContainText(n);
+  await expect(t1).toContainText('Aufgerufen');
+  // Kacheln zeigen „Vorname N.“ (ab 0.21)
+  for (const n of namen) await expect(t1).toContainText(n.replace(/^(\S+) (\S).*$/, '$1 $2.'));
   await expect(page.getByTestId('ls-meldung')).toContainText('Tisch 1:');
   await expect(herren.getByTestId('ls-spiel')).toHaveCount(5);
   // Spiele der aufgerufenen Spieler sind grau und gesperrt
@@ -171,7 +172,7 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   // Pause: Eva für 10 Minuten → ihre Spiele rot, nicht aufrufbar; × beendet die Pause
   await liste.getByRole('button', { name: 'Verein', exact: true }).click();
   await liste.getByRole('button', { name: 'Vorname' }).click();
-  await liste.getByRole('button', { name: '10 Min.' }).click();
+  await liste.getByRole('button', { name: '10 Minuten Pause' }).click();
   await liste.locator('.sp').filter({ hasText: 'Eva Ehlers' }).getByRole('checkbox').check();
   await page.getByTestId('ls-pause').click();
   await expect(page.getByTestId('ls-meldung')).toContainText('in Pause bis');
@@ -189,8 +190,8 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   await page.getByTestId('ls-automatik').click();
   await expect(page.getByTestId('ls-automatik')).toHaveAttribute('aria-pressed', 'true');
   await expect(t4).toHaveClass(/\bauf\b/);
-  await expect(t4).toContainText('Frida Friis');
-  await expect(t4).toContainText('Gesa Groth');
+  await expect(t4).toContainText('Frida F.');
+  await expect(t4).toContainText('Gesa G.');
   await expect(page.getByTestId('ls-tischzahlen')).toHaveText(/aufgerufen/);
   await page.getByTestId('ls-automatik').click();
   await expect(page.getByTestId('ls-automatik')).toHaveAttribute('aria-pressed', 'false');
@@ -220,17 +221,25 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   }
 
   // Ansicht: Reihen, Liste rechts (PC), kein waagerechtes Scrollen bei 1–4 Reihen
+  // (ab 0.21 im Menü hinter dem Zahnrad)
+  const menue = ls.getByTestId('ls-menue');
   for (const n of ['1 Reihe', '4 Reihen', '2 Reihen']) {
-    await ls.getByRole('button', { name: n }).click();
+    if (!(await menue.isVisible())) await ls.getByTestId('ls-zahnrad').click();
+    await menue.getByRole('button', { name: n }).click();
+    await page.keyboard.press('Escape');
     await layoutPruefen(page, ls);
   }
   if (breit) {
-    await ls.getByRole('button', { name: 'Rechts', exact: true }).click();
+    await ls.getByTestId('ls-zahnrad').click();
+    await menue.getByRole('button', { name: 'Rechts', exact: true }).click();
+    await page.keyboard.press('Escape');
     const lb = (await liste.boundingBox())!;
     const tb = (await ls.getByTestId('ls-tische').boundingBox())!;
     expect(lb.x).toBeGreaterThan(tb.x);
     await bild(page, '74-leitstand-rechts');
-    await ls.getByRole('button', { name: 'Links', exact: true }).click();
+    await ls.getByTestId('ls-zahnrad').click();
+    await menue.getByRole('button', { name: 'Links', exact: true }).click();
+    await page.keyboard.press('Escape');
   }
   if (handy) {
     for (const breite of [320, 390]) {

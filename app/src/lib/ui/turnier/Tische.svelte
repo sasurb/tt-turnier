@@ -159,6 +159,11 @@
   async function pauseSetzen(min: number) {
     await eintragen(ART.turnierDaten, { pause: min });
   }
+  /** Ab 0.21: Tischzahl auch im laufenden Turnier (wegfallende Tische mit Spiel bleiben bis zum Spielende) */
+  const tischZahl = $derived(z.tische ?? liste.length);
+  async function tischeSetzen(n: number) {
+    if (n >= 1 && n <= 200) await eintragen(ART.turnierDaten, { tische: n });
+  }
 
   /* ---------- Einstellungen am Gerät: Ansage und automatisch belegen ---------- */
   const geraet = $derived(geraetVon(turnierId));
@@ -423,7 +428,7 @@
   {#if naechste.length === 0}
     <p class="leise">{T.tische.keineNaechsten}</p>
   {:else}
-    <ul class="liste" data-testid="naechste">
+    <ul class="liste naechste-liste" data-testid="naechste">
       {#each naechste.slice(0, 20) as a (a.spiel.konkurrenz + a.spiel.id)}
         {@const geschaetzt = plan.spiele.get(`${a.spiel.konkurrenz}/${a.spiel.id}`)}
         <li class="naechstes" class:wartet={!a.bereit} class:gezogen={ziehen?.spiel === a.spiel}>
@@ -481,6 +486,12 @@
       <select id="pause" value={z.pause} onchange={(e) => pauseSetzen(Number(e.currentTarget.value))} data-testid="pause">
         {#each PAUSEN.includes(z.pause) ? PAUSEN : [...PAUSEN, z.pause].sort((a, b) => a - b) as p (p)}<option value={p}>{p === 0 ? T.tische.pauseAus : T.tische.pauseMin(p)}</option>{/each}
       </select>
+      <div class="label-zeile"><span class="fett">{T.leitstand.tischAnzahl}</span><Hilfe text={T.leitstand.tischAnzahlHilfe} /></div>
+      <div class="reihe zaehler">
+        <button class="zweit" aria-label={T.leitstand.tischWeniger} disabled={tischZahl <= 1} onclick={() => tischeSetzen(tischZahl - 1)} data-testid="tische-weniger">−</button>
+        <strong class="zahl" data-testid="tischanzahl">{tischZahl}</strong>
+        <button class="zweit" aria-label={T.leitstand.tischMehr} disabled={tischZahl >= 200} onclick={() => tischeSetzen(tischZahl + 1)} data-testid="tische-mehr">+</button>
+      </div>
     {/if}
   </details>
 {/if}
@@ -597,13 +608,16 @@
   .links, .rechts { display: contents; }
   .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; }
   .o1:empty, .o3:empty, .o5:empty { display: none; }
+  /* ab 0.21: nächste Spiele über die ganze Breite in mehreren Spalten, Gerät und Zeitplan darunter nebeneinander */
   @media (min-width: 1100px) {
-    .tische-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr); gap: 0 var(--abstand); align-items: start; }
-    .o2 { grid-column: 1 / -1; grid-row: 1; }
-    .links { grid-column: 1; grid-row: 2; }
-    .rechts { grid-column: 2; grid-row: 2; }
-    .links, .rechts { display: block; min-width: 0; }
+    .tische-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--abstand); align-items: start; }
+    .o2 { grid-row: 1; }
+    .links { grid-row: 2; display: block; min-width: 0; }
+    .rechts { grid-row: 3; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 var(--abstand); align-items: start; }
+    .rechts > .o1:empty + .o6 { grid-column: 1 / -1; }
   }
+  .naechste-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 8px 14px; }
+  .naechste-liste > li { border: 1px solid var(--linie); border-radius: 10px; padding: 6px 8px; min-width: 0; }
   h2 { display: flex; align-items: center; }
   .geraet summary .marke { margin-left: 8px; }
   .marke.an { color: var(--gruen); border-color: var(--gruen); }
@@ -648,6 +662,9 @@
   .tisch.ziel, .bahn.ziel { outline: 3px solid var(--orange); outline-offset: 2px; }
   .ablage { margin-top: 6px; border: 2px dashed var(--blau); border-radius: 8px; padding: 6px; text-align: center; color: var(--blau); font-weight: 600; }
   .geplant { color: var(--blau); font-weight: 600; }
+  .zaehler button { min-width: 48px; font-size: 1.2rem; }
+  .zaehler .zahl { min-width: 2.5rem; text-align: center; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .fett { font-weight: 700; }
   .geist {
     position: fixed;
     z-index: 40;

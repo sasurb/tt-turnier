@@ -32,7 +32,8 @@ export const SYMBOLE: Record<Bereich | 'einklappen' | 'ausklappen' | 'hilfe' | '
   tabellen: [{ d: 'M2 20h20M3 20v-6h6v6M9 20V9h6v11M15 20v-4h6v4' }],
   teilnehmer: [{ c: [9, 8, 3.5] }, { d: 'M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2.4.6 4 2.4 4 5.4' }],
   kasse: [{ c: [12, 12, 9] }, { d: 'M15.5 8.6a4.5 4.5 0 1 0 0 6.8M7 10.8h6M7 13.4h6' }],
-  konkurrenzen: [{ d: 'M3 5h6v6h4M3 17h6v-6M13 11h8M17 7v8' }],
+  // ab 0.21: zwei gekreuzte Schläger mit Ball (Wettkampf/Duell) statt Turnierklammer
+  konkurrenzen: [{ c: [7.5, 8, 4.5] }, { c: [16.5, 8, 4.5] }, { d: 'M10.6 11.4l5.4 5.6M13.4 11.4L8 17' }, { c: [12, 20.5, 1.5] }],
   zugaenge: [{ c: [8, 15, 4] }, { d: 'M11 12l9-9M17 6l3 3M14.5 8.5l2 2' }],
   drucken: [{ d: 'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2' }, { d: 'M7 14h10v7H7z' }],
   pool: [{ e: [12, 5, 8, 3] }, { d: 'M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3' }],

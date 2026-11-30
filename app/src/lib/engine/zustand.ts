@@ -644,10 +644,25 @@ function gruppenAnlegen(k: KonkurrenzZustand) {
   }
 }
 
-/** Gruppenspiel anlegen (ID „g<Gruppe>-<A>-<B>“) und an die Spielfolge hängen */
+/**
+ * Vorhandene Gruppenspiele als Schlüssel „<Gruppe>|<A>|<B>“ (beide Richtungen). Nicht über die ID: Nach einer
+ * Ersetzung (ab 0.21) behält ein Spiel seine ID „g<Gruppe>-<A>-<B>“, obwohl dort jetzt ein anderer Teilnehmer steht.
+ */
+function gruppenPaarungen(k: KonkurrenzZustand): Set<string> {
+  const aus = new Set<string>();
+  for (const s of Object.values(k.spiele)) {
+    if (s.phase !== 'gruppen' || s.gruppe === null) continue;
+    aus.add(`${s.gruppe}|${s.a}|${s.b}`);
+    aus.add(`${s.gruppe}|${s.b}|${s.a}`);
+  }
+  return aus;
+}
+
+/** Gruppenspiel anlegen (ID „g<Gruppe>-<A>-<B>“) und an die Spielfolge hängen. Die Paarung prüft der Aufrufer. */
 function gruppenSpielAnlegen(k: KonkurrenzZustand, nr: number, a: string, b: string, runde: number, index: number): boolean {
-  const id = `g${nr}-${a}-${b}`;
-  if (k.spiele[id]) return false;
+  // Nach Ersetzungen kann die übliche ID schon an ein anderes Spiel vergeben sein: dann mit Zusatz „-2“, „-3“ …
+  let id = `g${nr}-${a}-${b}`;
+  for (let n = 2; k.spiele[id]; n++) id = `g${nr}-${a}-${b}-${n}`;
   k.spiele[id] = {
           id,
           konkurrenz: k.id,
@@ -787,6 +802,7 @@ function gruppenAendern(k: KonkurrenzZustand, neu: string[][]) {
   for (const s of wegfallendeGruppenspiele(k, neu)) delete k.spiele[s.id];
   k.reihenfolge = k.reihenfolge.filter((id) => k.spiele[id]);
   let index = Math.max(-1, ...Object.values(k.spiele).map((s) => s.index)) + 1;
+  const vorhanden = gruppenPaarungen(k);
   neu.forEach((m, nr) => {
     const g = k.gruppen[nr]!;
     if (!gleicheMenge(g.mitglieder, m) || g.mitglieder.some((x, i) => m[i] !== x)) g.los = leer();
@@ -796,7 +812,7 @@ function gruppenAendern(k: KonkurrenzZustand, neu: string[][]) {
       for (const [x, y] of runde) {
         const a = m[x]!;
         const b = m[y]!;
-        if (k.spiele[`g${nr}-${a}-${b}`] || k.spiele[`g${nr}-${b}-${a}`]) continue;
+        if (vorhanden.has(`${nr}|${a}|${b}`)) continue;
         gruppenSpielAnlegen(k, nr, a, b, r + 1, index++);
       }
     });
@@ -1254,6 +1270,15 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
       statusAktualisieren(k);
       break;
     }
+    case ART.spielerErsetzt: {
+      if (!nurLeitung()) break;
+      const k = konkurrenz();
+      if (!k) break;
+      const f = ersetzen(z, k, d, e.zeit);
+      if (f) warnen(f);
+      statusAktualisieren(k);
+      break;
+    }
     case ART.setzliste: {
       if (!nurLeitung()) break;
       const k = konkurrenz();
@@ -1604,6 +1629,12 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
         warnen(`Tisch ${tisch} ist gesperrt.`);
         break;
       }
+      // Ab 0.21: Tische über der eingestellten Zahl (auch nach dem Verringern) werden nicht neu belegt
+      const ausserhalb = (nr: number) => z.tische !== null && nr > z.tische && s.tisch !== nr && s.tisch2 !== nr;
+      if (ausserhalb(tisch)) {
+        warnen(`Tisch ${tisch} gibt es nicht (${z.tische} Tische).`);
+        break;
+      }
       const laufend = alleOffenenAufgerufenen(z).filter((x) => !(x.id === s.id && x.konkurrenz === s.konkurrenz));
       const belegt = laufend.find((x) => x.tisch === tisch || x.tisch2 === tisch);
       if (belegt) {
@@ -1613,7 +1644,7 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
       // Mannschaften mit zwei Tischen je Begegnung: zweiter Tisch (frei, nicht gesperrt, nicht derselbe)
       const t2 = istMannschaft(k) && k.einst.zweiTische ? zahl(d.tisch2, 1, 200) : null;
       if (t2 !== undefined && t2 !== null) {
-        if (t2 === tisch || z.tischeGesperrt.includes(t2) || laufend.some((x) => x.tisch === t2 || x.tisch2 === t2)) {
+        if (t2 === tisch || z.tischeGesperrt.includes(t2) || ausserhalb(t2) || laufend.some((x) => x.tisch === t2 || x.tisch2 === t2)) {
           warnen(`Tisch ${t2} ist nicht frei.`);
           break;
         }
@@ -1820,6 +1851,83 @@ function mannschaftMelden(z: TurnierZustand, k: KonkurrenzZustand, d: Record<str
   }
   k.meldungen.push(id);
   return null;
+}
+
+/**
+ * Ab 0.21: Kann `neu` den Spieler `alt` in der laufenden Konkurrenz ersetzen? Ergebnis: Fehlertext oder der
+ * Teilnehmer (Startplatz). Einzel, Doppel und Mixed; Mannschaften ändert die Leitung über die Mannschaftsmeldung.
+ * Gesperrt, solange ein Spiel des Startplatzes am Tisch steht, ohne Ergebnis beendet oder strittig ist – sonst
+ * wäre unklar, wer es gespielt hat.
+ */
+export function ersetzenPruefen(z: TurnierZustand, k: KonkurrenzZustand, d: Record<string, unknown>): string | { alt: string; neu: string; teilnehmer: string } {
+  const alt = typeof d.alt === 'string' ? d.alt : '';
+  const neu = typeof d.neu === 'string' ? d.neu : '';
+  const sa = z.spieler[alt];
+  const sn = z.spieler[neu];
+  if (!sa || !sn || alt === neu) return 'Spieler für die Ersetzung nicht gefunden.';
+  if (k.einst.art === 'mannschaft') return 'In Mannschaften die Mannschaft bearbeiten und den Spieler dort austauschen.';
+  if (!begonnen(k)) return 'Vor dem Start einfach die Meldung ändern.';
+  if (k.status === 'beendet') return `„${k.einst.name}“ ist schon beendet.`;
+  // Begleitpersonen filtert die Oberfläche; die Engine darf das Merkmal nicht nutzen (Zuschauer-Sichten sehen es anders)
+  const teilnehmer = teilnehmerVon(k, alt);
+  if (!teilnehmer) return `${spielerName(sa)} spielt in „${k.einst.name}“ nicht (mehr) mit.`;
+  const spiele = Object.values(k.spiele);
+  if (teilnehmerVon(k, neu) || spiele.some((s) => spielerVon(k, s.a).includes(neu) || spielerVon(k, s.b).includes(neu))) return `${spielerName(sn)} ist in „${k.einst.name}“ schon gemeldet.`;
+  // Wer schon Spiele für einen anderen Startplatz gespielt hat, übernimmt keinen zweiten (zurück auf den eigenen geht)
+  if (spiele.some((s) => (s.a !== teilnehmer && !!s.vorher?.a?.includes(neu)) || (s.b !== teilnehmer && !!s.vorher?.b?.includes(neu))))
+    return `${spielerName(sn)} hat in „${k.einst.name}“ schon für einen Startplatz gespielt.`;
+  if (zurueckgezogen(k).includes(teilnehmer)) return 'Wer zurückgezogen hat, lässt sich nicht mehr ersetzen.';
+  const eigene = spiele.filter((s) => s.a === teilnehmer || s.b === teilnehmer);
+  if (eigene.some((s) => s.status === 'offen' && s.tisch !== null)) return `${spielerName(sa)} steht gerade an einem Tisch. Erst den Aufruf zurücknehmen bzw. das Spiel beenden.`;
+  if (eigene.some((s) => s.status === 'offen' && !!s.ende)) return 'Erst das Ergebnis des beendeten Spiels eintragen.';
+  if (eigene.some((s) => s.stand === 'angefochten' || s.stand === 'konflikt')) return 'Erst die strittigen Spiele entscheiden.';
+  if (eigene.some((s) => s.stand === 'eingetragen' && s.eintrag && !s.eintrag.amtlich)) return 'Erst die noch nicht bestätigten Spieler-Ergebnisse bestätigen lassen (oder von der Leitung eintragen).';
+  return { alt, neu, teilnehmer };
+}
+
+function ersetzen(z: TurnierZustand, k: KonkurrenzZustand, d: Record<string, unknown>, zeit: string): Pruefung {
+  const p = ersetzenPruefen(z, k, d);
+  if (typeof p === 'string') return p;
+  const { alt, neu, teilnehmer } = p;
+  // Gespielte Spiele merken sich, wer sie gespielt hat (nur die erste Ersetzung zählt)
+  for (const s of Object.values(k.spiele)) {
+    for (const seite of ['a', 'b'] as const) {
+      if (s[seite] !== teilnehmer || s.status !== 'gespielt' || s[seite === 'a' ? 'aFrei' : 'bFrei']) continue;
+      if (!s.vorher?.[seite]) s.vorher = { ...(s.vorher ?? {}), [seite]: spielerVon(k, teilnehmer) };
+    }
+  }
+  const paar = k.paare[teilnehmer];
+  if (paar) {
+    paar.spieler = paar.spieler.map((x) => (x === alt ? neu : x)) as [string, string];
+  } else {
+    teilnehmerUmbenennen(k, alt, neu);
+  }
+  (k.ersetzungen ??= []).push({ alt, neu, teilnehmer: paar ? teilnehmer : neu, zeit });
+  return null;
+}
+
+/** Einzel: Startplatz `alt` heißt jetzt `neu` – überall außer in den Spiel-IDs (die bleiben, siehe gruppenPaarungen) */
+function teilnehmerUmbenennen(k: KonkurrenzZustand, alt: string, neu: string) {
+  const m = (x: string) => (x === alt ? neu : x);
+  k.meldungen = k.meldungen.map(m);
+  if (k.setzliste) k.setzliste = k.setzliste.map(m);
+  if (k.auslosungGruppen) k.auslosungGruppen = { ...k.auslosungGruppen, gruppen: k.auslosungGruppen.gruppen.map((g) => g.map(m)) };
+  if (k.auslosungKo) k.auslosungKo = { ...k.auslosungKo, plaetze: k.auslosungKo.plaetze.map((x) => (x === null ? null : m(x))) };
+  for (const g of k.gruppen) {
+    g.mitglieder = g.mitglieder.map(m);
+    const los = leer<string[]>();
+    for (const reihe of Object.values(g.los)) {
+      const neuReihe = reihe.map(m);
+      los[[...neuReihe].sort().join('|')] = neuReihe;
+    }
+    g.los = los;
+  }
+  for (const s of Object.values(k.spiele)) {
+    if (s.a === alt) s.a = neu;
+    if (s.b === alt) s.b = neu;
+  }
+  k.rueckzuege = k.rueckzuege.map((r) => ({ ...r, teilnehmer: m(r.teilnehmer) }));
+  if (k.vorHauptrunde) k.vorHauptrunde = k.vorHauptrunde.map(m);
 }
 
 /** Aufstellung abgeben: Leitung, Helfer (Ergebnisse/Oberschiedsrichter) oder die Mannschaftsführung der eigenen Mannschaft */
@@ -2082,6 +2190,8 @@ function spielEreignis(
   const oberschiri = leitung || aufgaben.includes('oberschiri');
   const amtlich = leitung || (rolle === 'helfer' && traegtEin) || (rolle === 'spieler' && e.autor?.helfer === true && !meineSeite);
   if (!amtlich && !meineSeite) return rolle === 'spieler' ? 'Spieler dürfen nur ihre eigenen Spiele eintragen.' : 'Mit dieser Kennung lassen sich keine Ergebnisse eintragen.';
+  // Ab 0.21: Spiele, die vor einer Ersetzung ein anderer gespielt hat, ändert der Ersatz nicht (auch nicht bestätigen/anfechten)
+  if (!amtlich && meineSeite && s.vorher?.[meineSeite]) return 'Dieses Spiel hat ein anderer Spieler gespielt – Änderungen trägt die Turnierleitung oder ein Helfer ein.';
 
   switch (e.art) {
     case ART.spielErgebnis: {

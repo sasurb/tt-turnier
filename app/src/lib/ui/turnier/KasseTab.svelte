@@ -136,25 +136,15 @@
   function zeit(iso: string) {
     return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   }
-  /** PC: rechte Spalte nur, wenn sie etwas zeigt */
-  const mitNeben = $derived(
-    (z.checkinPflicht && offeneKonkurrenzen.length > 0) || (mitStartgeld && (leitung || z.konkurrenzReihe.some((id) => z.konkurrenzen[id]!.einst.praemie))) || mannschaften.length > 0,
-  );
+  /** Beträge und Siegprämien (ab 0.21 unten, aufklappbar) – Aufklapp-Zustand selbst gemerkt */
+  let betraegeAuf = $state(false);
 </script>
 
-<div class="kasse-raster" class:ohneNeben={!mitNeben}>
+<!-- ab 0.21: oben Check-in, darunter die Meldungen (mehrspaltig), Beträge und Siegprämien aufklappbar am Ende -->
+<div class="kasse-raster">
 <section class="karte uebersicht">
   <h2>{T.kasse.titel}<Hilfe text={T.kasse.hilfe} /></h2>
-  <p class="leise" data-testid="kasse-checkin">{T.kasse.summeText(summe.da, summe.gemeldet)}</p>
-  {#if mitStartgeld}
-    <dl class="summe" data-testid="kasse-summe">
-      <div><dt>{T.kasse.soll}</dt><dd>{euro(summe.soll)}</dd></div>
-      <div><dt>{T.kasse.arten.bar}</dt><dd>{euro(summe.bar)}</dd></div>
-      <div><dt>{T.kasse.arten.ueberweisung}</dt><dd>{euro(summe.ueberweisung)}</dd></div>
-      <div><dt>{T.kasse.erlassen}</dt><dd>{euro(summe.erlassen)}</dd></div>
-      <div><dt>{T.kasse.offen}</dt><dd class:rot={summe.offen > 0}>{euro(summe.offen)}</dd></div>
-    </dl>
-  {/if}
+  <p class="leise" data-testid="kasse-checkin">{T.kasse.summeText(summe.da, summe.gemeldet)}{#if mitStartgeld && summe.offen > 0} · <span class="rot">{T.kasse.offen}: {euro(summe.offen)}</span>{/if}</p>
   <div class="reihe">
     <a class="knopf zweit" href={linkZu(`druck/${turnierId}/kasse`)}>{T.kasse.kassenliste}</a>
     {#if leitung}
@@ -162,29 +152,19 @@
       <Hilfe text={T.kasse.streichenHilfe} />
     {/if}
   </div>
-  {#if leitung && !z.kasse?.aussteller && mitStartgeld}<p class="leise">{T.kasse.einrichtenText}</p>{/if}
   {#if leitung}
     <div class="label-zeile pflicht"><label class="haken"><input type="checkbox" checked={z.checkinPflicht} onchange={(e) => pflichtSetzen(e.currentTarget.checked)} data-testid="checkin-pflicht" /> {T.checkin.pflicht}</label><Hilfe text={T.checkin.pflichtHilfe} /></div>
   {/if}
 </section>
 
-<div class="neben">
+{#if (z.checkinPflicht && offeneKonkurrenzen.length) || mannschaften.length}
+<div class="neben raster-pc">
 {#if z.checkinPflicht && offeneKonkurrenzen.length}
   <section class="karte" data-testid="checkin-konkurrenzen">
     <h2>{T.checkin.konkurrenzen}</h2>
     {#each offeneKonkurrenzen as k (k.id)}
       <h3>{k.einst.name}</h3>
       <CheckinKonkurrenz {z} {k} {leitung} {eintragen} />
-    {/each}
-  </section>
-{/if}
-
-{#if mitStartgeld && (leitung || z.konkurrenzReihe.some((id) => z.konkurrenzen[id]!.einst.praemie))}
-  <section class="karte" data-testid="kasse-praemien">
-    <h2>{T.praemie.titel}<Hilfe text={T.praemie.hilfe} /></h2>
-    <p class="meldung info steuer">{T.praemie.steuer}</p>
-    {#each z.konkurrenzReihe.map((id) => z.konkurrenzen[id]!).filter((k) => k.einst.startgeld && (leitung || k.einst.praemie)) as k (k.id)}
-      <PraemieKarte {z} {k} {leitung} {turnierId} {eintragen} />
     {/each}
   </section>
 {/if}
@@ -208,8 +188,8 @@
     </ul>
   </section>
 {/if}
-
 </div>
+{/if}
 
 <div class="hinweise">
 {#if hinweis}<div class="meldung ok" role="status">{hinweis}</div>{/if}
@@ -288,6 +268,31 @@
   </ul>
 {/if}
 </div>
+
+{#if mitStartgeld}
+  <details class="karte betraege" bind:open={betraegeAuf} data-testid="kasse-betraege">
+    <summary><h2>{T.kasse.betraegeTitel}</h2><span class="leise">{T.kasse.betraegeKurz(euro(summe.soll), euro(summe.offen))}</span></summary>
+    <dl class="summe" data-testid="kasse-summe">
+      <div><dt>{T.kasse.soll}</dt><dd>{euro(summe.soll)}</dd></div>
+      <div><dt>{T.kasse.arten.bar}</dt><dd>{euro(summe.bar)}</dd></div>
+      <div><dt>{T.kasse.arten.ueberweisung}</dt><dd>{euro(summe.ueberweisung)}</dd></div>
+      <div><dt>{T.kasse.erlassen}</dt><dd>{euro(summe.erlassen)}</dd></div>
+      <div><dt>{T.kasse.offen}</dt><dd class:rot={summe.offen > 0}>{euro(summe.offen)}</dd></div>
+    </dl>
+    {#if leitung && !z.kasse?.aussteller}<p class="leise">{T.kasse.einrichtenText}</p>{/if}
+    {#if leitung || z.konkurrenzReihe.some((id) => z.konkurrenzen[id]!.einst.praemie)}
+      <section class="praemien" data-testid="kasse-praemien">
+        <h3>{T.praemie.titel}<Hilfe text={T.praemie.hilfe} /></h3>
+        <p class="meldung info steuer">{T.praemie.steuer}</p>
+        <div class="praemien-raster">
+          {#each z.konkurrenzReihe.map((id) => z.konkurrenzen[id]!).filter((k) => k.einst.startgeld && (leitung || k.einst.praemie)) as k (k.id)}
+            <PraemieKarte {z} {k} {leitung} {turnierId} {eintragen} />
+          {/each}
+        </div>
+      </section>
+    {/if}
+  </details>
+{/if}
 </div>
 
 <style>
@@ -312,17 +317,17 @@
   .buchungen { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
   .buchungen li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .buchungen li.storniert .wachsen { text-decoration: line-through; color: var(--leise); }
-  /* PC: Check-in-Liste links groß, Check-in je Konkurrenz, Prämien und Mannschaften rechts (ab 0.20) */
+  /* Meldungen mehrspaltig je nach Breite (ab 0.21) */
+  ul[data-testid='kasse-liste'] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 24px; }
+  .neben { margin-bottom: var(--abstand); }
+  .neben > .karte { margin-bottom: 0; }
+  .betraege { margin-top: var(--abstand); }
+  .betraege > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 44px; cursor: pointer; }
+  .betraege > summary h2 { margin: 0; font-size: 1.15rem; }
+  .praemien h3 { display: flex; align-items: center; gap: 4px; }
+  .praemien-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 12px; }
   @media (min-width: 1100px) {
-    .kasse-raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); grid-template-rows: auto auto 1fr; gap: 0 var(--abstand); align-items: start; }
-    .uebersicht { grid-column: 1; grid-row: 1; }
-    .neben { grid-column: 2; grid-row: 1 / 4; min-width: 0; }
-    .hinweise { grid-column: 1; grid-row: 2; }
-    .haupt { grid-column: 1; grid-row: 3; min-width: 0; }
     .werkzeug { flex-direction: row; align-items: center; flex-wrap: wrap; }
-    .werkzeug input { flex: 1 1 18rem; width: auto; }
-    .kasse-raster.ohneNeben { grid-template-columns: minmax(0, 1fr); }
-    .kasse-raster.ohneNeben ul[data-testid='kasse-liste'] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0 24px; }
-    .kasse-raster.ohneNeben ul[data-testid='kasse-liste'] > li:first-child { border-top: 1px solid var(--linie); padding-top: 12px; }
+    .werkzeug input { flex: 1 1 18rem; width: auto; max-width: 28rem; }
   }
 </style>

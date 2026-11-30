@@ -17,15 +17,20 @@
   } from '../../engine/abfragen';
   import { gruppenName, kuerzelVon, spielerName, uhrzeitText, type KonkurrenzZustand, type Spiel } from '../../engine/modell';
   import { alleOffenenAufgerufenen, inPause, spielerVon, type TurnierZustand } from '../../engine/zustand';
+  import { zeitplanGedrosselt, zeitplanSofort } from '../../engine/zeitplan';
   import { automatik, geraetAendern, geraetVon } from '../../automatik.svelte';
   import { alsEineAktion } from '../../aktion';
+  import { anzeigeName, dauerText, filtern, kategorienVon, kontext, kurzName, spaltenVerteilen, vereinVon, zeilenVon, type Sortierung } from '../../spielerliste';
   import Hilfe from '../Hilfe.svelte';
+  import SpielerFilter from '../SpielerFilter.svelte';
+  import PlanenDialog from './PlanenDialog.svelte';
 
   /**
    * Leitstand (ab 0.19) für Turnierleitung und Helfer mit „Spielaufruf“, vor allem am PC: Tische in Hallenanordnung,
-   * offene Spiele je Konkurrenz (Ziehen auf einen Tisch oder Auswahl „Auf Tisch …“), Spielerliste mit Sortierung,
-   * Farbfiltern und Pausen, Spielzettel-Ablauf (Start, Spielende) und fehlende Ergebnisse. Am Handy und Tablet
-   * stehen die Bereiche untereinander, die Spielerliste ist aufklappbar.
+   * offene Spiele je Konkurrenz (Ziehen auf einen Tisch oder Auswahl „Auf Tisch …“, Vorplanen), Spielerliste mit
+   * Sortierung, Farbfiltern und Pausen, Spielzettel-Ablauf (Start, Spielende) und fehlende Ergebnisse. Ab 0.21: alle
+   * Schalter im dunklen Kopf (Spielerliste, Farberklärung, Zahnrad für Reihen, Seite und Tischzahl). Am Handy und
+   * Tablet stehen die Bereiche untereinander.
    */
   let {
     z,
@@ -51,7 +56,6 @@
   });
 
   /* ---------- Ansicht (je Gerät gemerkt) ---------- */
-  type Sortierung = 'gruppe' | 'klasse' | 'verein' | 'name';
   interface Ansicht {
     seite: 'links' | 'rechts';
     liste: boolean;
@@ -91,6 +95,21 @@
     }
   }
 
+  /* ---------- Zahnrad: Tischreihen, Seite der Spielerliste, Tischzahl ---------- */
+  let menue = $state(false);
+  let menueOrt: HTMLElement | undefined = $state();
+  function menueAussen(e: MouseEvent) {
+    if (menue && menueOrt && !menueOrt.contains(e.target as Node)) menue = false;
+  }
+  function menueTaste(e: KeyboardEvent) {
+    if (menue && e.key === 'Escape') menue = false;
+  }
+  const tischZahl = $derived(z.tische ?? tische(z).length);
+  async function tischeSetzen(n: number) {
+    if (!leitung || n < 1 || n > 200) return;
+    if (await senden(ART.turnierDaten, { tische: n })) melden(n < tischZahl && tischListe.some((t) => t.nr > n && t.spiel) ? T.leitstand.tischeWeniger(n) : T.leitstand.tischeGesetzt(n));
+  }
+
   /* ---------- Meldungen ---------- */
   let meldung = $state('');
   let meldungTimer: ReturnType<typeof setTimeout> | undefined;
@@ -118,7 +137,6 @@
   }
 
   /* ---------- Hilfsdaten ---------- */
-  const FARBEN = ['#1d4ed8', '#6d28d9', '#0f766e', '#be185d', '#92400e', '#334155', '#0e7490', '#a21caf'];
   const laufend = $derived(alleOffenenAufgerufenen(z));
   /** Spieler → Spiel am Tisch (aufgerufen oder laufend) */
   const amTisch = $derived.by(() => {
@@ -130,105 +148,17 @@
     return m;
   });
   const warten = $derived(wartezeiten(z, jetzt));
-
-  /** Verein → Kürzel (z. B. „TTC Husum“ → „HUS“), eindeutig je Turnier */
-  const vereine = $derived.by(() => {
-    const namen = [...new Set(z.spielerReihe.map((id) => (z.spieler[id]?.verein ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-    const aus = new Map<string, { kurz: string; farbe: string }>();
-    const vergeben = new Set<string>();
-    namen.forEach((v, i) => {
-      const wort = v.split(/[\s.\-/]+/).filter((w) => /\p{L}/u.test(w)).sort((a, b) => b.length - a.length)[0] ?? v;
-      let kurz = wort.slice(0, 3).toUpperCase();
-      for (let n = 2; vergeben.has(kurz); n++) kurz = `${wort.slice(0, 3).toUpperCase()}${n}`;
-      vergeben.add(kurz);
-      aus.set(v, { kurz, farbe: FARBEN[i % FARBEN.length]! });
-    });
-    return aus;
-  });
-  function vereinVon(id: string | undefined): { name: string; kurz: string; farbe: string } {
-    const v = (id ? z.spieler[id]?.verein : '')?.trim() ?? '';
-    const x = vereine.get(v);
-    return { name: v, kurz: x?.kurz ?? '', farbe: x?.farbe ?? '#94a3b8' };
-  }
-
-  /** Erste Gruppe (bzw. Konkurrenz) je Spieler, für Sortierung „Gruppe“ */
-  const gruppeVon = $derived.by(() => {
-    const m = new Map<string, { schluessel: string; titel: string; kurz: string; rang: number }>();
-    z.konkurrenzReihe.forEach((kid, ki) => {
-      const k = z.konkurrenzen[kid]!;
-      const kurz = kuerzelVon(k.einst);
-      const eintragen = (tn: string, schluessel: string, titel: string, kurzG: string, rang: number) => {
-        for (const id of spielerVon(k, tn)) if (!m.has(id)) m.set(id, { schluessel, titel, kurz: kurzG, rang });
-      };
-      if (k.gruppen.length) {
-        k.gruppen.forEach((g, gi) => {
-          const mehr = k.gruppen.length > 1;
-          for (const tn of g.mitglieder) eintragen(tn, `${kid}#${gi}`, T.leitstand.gruppeTitel(k.einst.name, mehr ? `Gruppe ${gruppenName(gi)}` : null), mehr ? `${kurz} ${gruppenName(gi)}` : kurz, ki * 1000 + gi);
-        });
-      }
-      for (const tn of k.meldungen) eintragen(tn, kid, k.einst.name, kurz, ki * 1000 + 999);
-    });
-    return m;
-  });
+  const lk = $derived(kontext(z, ansicht.sort, ansicht.nachVorname));
 
   /* ---------- Spielerliste ---------- */
   let suche = $state('');
   let filter = $state<string | null>(null);
   let auswahl = $state<Record<string, boolean>>({});
   const listeSpieler = $derived(z.spielerReihe.filter((id) => z.spieler[id] && !z.spieler[id]!.begleitung));
-  function anzeigeName(id: string): string {
-    const s = z.spieler[id]!;
-    return ansicht.nachVorname ? spielerName(s) : s.nachname ? `${s.nachname}, ${s.vorname}` : s.vorname;
-  }
-  interface Kategorie {
-    schluessel: string;
-    titel: string;
-    kurz: string;
-    rang: number | string;
-    farbe: string;
-  }
-  function kategorieVon(id: string): Omit<Kategorie, 'farbe'> {
-    const s = z.spieler[id]!;
-    switch (ansicht.sort) {
-      case 'gruppe': {
-        const g = gruppeVon.get(id);
-        return g ? { schluessel: g.schluessel, titel: g.titel, kurz: g.kurz, rang: g.rang } : { schluessel: '~', titel: T.leitstand.ohneGruppe, kurz: '–', rang: 1e9 };
-      }
-      case 'klasse': {
-        const k = (s.klasse ?? '').trim();
-        return k ? { schluessel: k.toLowerCase(), titel: k, kurz: k.slice(0, 4), rang: k.toLowerCase() } : { schluessel: '~', titel: T.leitstand.ohneKlasse, kurz: '–', rang: '￿' };
-      }
-      case 'verein': {
-        const v = vereinVon(id);
-        return v.name ? { schluessel: v.name, titel: v.name, kurz: v.kurz, rang: v.name.toLowerCase() } : { schluessel: '~', titel: T.leitstand.ohneVerein, kurz: '–', rang: '￿' };
-      }
-      default: {
-        const b = ((ansicht.nachVorname ? s.vorname : s.nachname || s.vorname)[0] ?? '?').toUpperCase();
-        return { schluessel: b, titel: T.leitstand.anfang(ansicht.nachVorname, b), kurz: b, rang: b };
-      }
-    }
-  }
-  const kategorien = $derived.by(() => {
-    const m = new Map<string, Omit<Kategorie, 'farbe'> & { anzahl: number }>();
-    for (const id of listeSpieler) {
-      const k = kategorieVon(id);
-      const x = m.get(k.schluessel);
-      if (x) x.anzahl++;
-      else m.set(k.schluessel, { ...k, anzahl: 1 });
-    }
-    const l = [...m.values()].sort((a, b) => (typeof a.rang === 'number' && typeof b.rang === 'number' ? a.rang - b.rang : String(a.rang).localeCompare(String(b.rang), 'de')));
-    return l.map((k, i) => ({ ...k, farbe: ansicht.sort === 'verein' ? vereinVon(listeSpieler.find((id) => kategorieVon(id).schluessel === k.schluessel)).farbe : FARBEN[i % FARBEN.length]! }));
-  });
+  const kategorien = $derived(kategorienVon(lk, listeSpieler));
   const aktiverFilter = $derived(filter && kategorien.some((k) => k.schluessel === filter) ? filter : null);
-  const gezeigt = $derived.by(() => {
-    const q = suche.trim().toLowerCase();
-    return listeSpieler.filter((id) => (!q || spielerName(z.spieler[id]).toLowerCase().includes(q)) && (!aktiverFilter || kategorieVon(id).schluessel === aktiverFilter));
-  });
-  const zeilen = $derived(
-    kategorien
-      .map((k) => ({ k, ids: gezeigt.filter((id) => kategorieVon(id).schluessel === k.schluessel).sort((a, b) => anzeigeName(a).localeCompare(anzeigeName(b), 'de')) }))
-      .filter((x) => x.ids.length),
-  );
+  const gezeigt = $derived(filtern(lk, listeSpieler, suche, aktiverFilter));
+  const zeilen = $derived(zeilenVon(lk, gezeigt));
   const ausgewaehlt = $derived(Object.keys(auswahl).filter((id) => auswahl[id] && z.spieler[id]));
   function waehlen(id: string) {
     auswahl = { ...auswahl, [id]: !auswahl[id] };
@@ -265,7 +195,6 @@
   /* ---------- Tische ---------- */
   const tischListe = $derived(tische(z));
   const spalten = $derived(Math.max(1, Math.ceil(tischListe.length / ansicht.reihen)));
-  const nurNachname = $derived(spalten >= 6);
   const mitVerein = $derived(spalten <= 4);
   const zaehlung = $derived({
     frei: tischListe.filter((t) => !t.spiel && !t.gesperrt).length,
@@ -276,28 +205,31 @@
     const t = iso ? Date.parse(iso) : NaN;
     return Number.isFinite(t) ? Math.max(0, Math.floor((jetzt - t) / 60_000)) : 0;
   }
-  function seiteText(s: Spiel, seite: 'a' | 'b'): { name: string; verein: string; farbe: string; titel: string } {
+  /** Seite eines Spiels: Name (Kacheln immer „Vorname N.“), Vereinskürzel und -farbe */
+  function seiteText(s: Spiel, seite: 'a' | 'b', kurz: boolean): { name: string; verein: string; farbe: string; titel: string } {
     const k = z.konkurrenzen[s.konkurrenz]!;
     const tn = seite === 'a' ? s.a : s.b;
     const ids = spielerVon(k, tn);
-    const v = vereinVon(ids[0]);
+    const v = vereinVon(lk, ids[0]);
     const einzel = ids.length === 1 && tn === ids[0];
     const voll = name(z, tn, k);
+    const m = tn ? k.mannschaften?.[tn] : undefined;
     return {
-      name: einzel && nurNachname ? z.spieler[ids[0]!]?.nachname || voll : voll,
+      name: kurz && !m ? ids.map((id) => kurzName(z.spieler[id])).join(' / ') || voll : voll,
       verein: einzel ? v.kurz : '',
       farbe: v.farbe,
-      titel: einzel && v.name ? `${voll} · ${v.name}` : voll,
+      titel: einzel && v.name ? `${spielerName(z.spieler[ids[0]!])} · ${v.name}` : voll,
     };
   }
   function paarText(s: Spiel): string {
     const k = z.konkurrenzen[s.konkurrenz]!;
     return `${name(z, s.a, k)} – ${name(z, s.b, k)}`;
   }
-  function ortKurz(s: Spiel): string {
+  /** Konkurrenz und Gruppe eines Spiels in Worten, z. B. „Herren A · Gruppe B“ */
+  function ortLang(s: Spiel): string {
     const k = z.konkurrenzen[s.konkurrenz]!;
-    const g = s.phase === 'gruppen' && s.gruppe !== null && k.gruppen.length > 1 ? ` ${gruppenName(s.gruppe)}` : '';
-    return `${kuerzelVon(k.einst)}${g}`;
+    const g = s.phase === 'gruppen' && s.gruppe !== null && k.gruppen.length > 1 ? ` · Gruppe ${gruppenName(s.gruppe)}` : '';
+    return `${k.einst.name}${g}`;
   }
   async function tischKonkurrenzSetzen(nr: number, kid: string) {
     await senden(ART.tischKonkurrenz, { tisch: nr, konkurrenz: kid || null });
@@ -319,6 +251,24 @@
     await senden(ART.tischGesperrt, { nr, gesperrt: false });
   }
 
+  /* ---------- Zeitplan (voraussichtlicher Beginn) und Vorplanen ---------- */
+  // svelte-ignore state_referenced_locally
+  let plan = $state.raw(zeitplanSofort(z, jetzt));
+  $effect(() => {
+    const zz = z;
+    const jj = jetzt;
+    zeitplanGedrosselt(zz, jj, (p) => (plan = p));
+  });
+  let planen = $state<Spiel | null>(null);
+  function planZeile(s: Spiel): string {
+    const g = plan.spiele.get(`${s.konkurrenz}/${s.id}`);
+    return [
+      g && !g.laeuft ? T.spiele.ca(uhrzeitText(g.start)) : '',
+      s.plan?.tisch ? T.leitstand.geplantTisch(s.plan.tisch) : '',
+      s.plan?.zeit ? T.spiele.ab(s.plan.zeit) : '',
+    ].filter(Boolean).join(' · ');
+  }
+
   /* ---------- Offene Spiele ---------- */
   const anstehend = $derived(anstehendeSpiele(z, jetzt));
   const konkurrenzSpalten = $derived(
@@ -335,6 +285,10 @@
         };
       }),
   );
+  /** Breite des Bereichs „Offene Spiele“: daraus die Zahl der Spalten (mindestens 15,5rem je Spalte) */
+  let spaltenBreite = $state(0);
+  const verteilung = $derived(spaltenVerteilen(Math.floor((spaltenBreite + 14) / (15.5 * 16 + 14)), konkurrenzSpalten.map((sp) => sp.liste.length)));
+  const gesamtSpalten = $derived(verteilung.nebeneinander ? verteilung.je.reduce((a, b) => a + b, 0) : 1);
   function namen(ids: string[]): string {
     return ids.map((id) => spielerName(z.spieler[id])).join(', ');
   }
@@ -363,7 +317,7 @@
       const eigen = tischKonkurrenzVon(z, t.nr);
       if (!t.spiel) aus.push({ wert: t.nr, text: eigen && eigen !== k.id ? T.leitstand.tischOptionFremd(t.nr, z.konkurrenzen[eigen]!.einst.name) : T.leitstand.tischOption(t.nr) });
     }
-    for (const t of tischListe) if (t.spiel && !t.spiel.gestartet && !t.gesperrt) aus.push({ wert: t.nr, text: T.leitstand.tischOptionErsetzen(t.nr) });
+    for (const t of tischListe) if (t.spiel && !t.spiel.gestartet && !t.gesperrt && !t.entfaellt) aus.push({ wert: t.nr, text: T.leitstand.tischOptionErsetzen(t.nr) });
     return aus;
   }
 
@@ -372,6 +326,7 @@
     const t = tischListe.find((x) => x.nr === nr);
     if (!t) return;
     if (t.gesperrt) return melden(T.leitstand.tischGesperrt(nr));
+    if (t.entfaellt) return melden(T.leitstand.tischEntfaellt(nr));
     const alt = t.spiel;
     if (alt && alt.id === s.id && alt.konkurrenz === s.konkurrenz) return;
     if (alt?.gestartet) return melden(T.leitstand.laeuftSchon(nr));
@@ -439,51 +394,71 @@
   }
 </script>
 
+<svelte:window onclick={menueAussen} onkeydown={menueTaste} />
+
 <section class="ls" data-testid="leitstand" aria-label={T.leitstand.titel}>
   <header class="kopf">
-    <div class="titel">
-      <span class="ueber">{T.leitstand.titel.toUpperCase()}<Hilfe text={T.leitstand.hilfe} /></span>
-      <span class="name">{z.name}</span>
-    </div>
-    {#if leitung}
-      <div class="auto">
-        <button class="schalter" class:an={geraet.automatisch} aria-pressed={geraet.automatisch} onclick={automatikUmschalten} data-testid="ls-automatik">
-          <span class="spur" aria-hidden="true"><span class="knopf-rund"></span></span>
-          {T.leitstand.automatik}: {geraet.automatisch ? T.leitstand.automatikAn : T.leitstand.automatikAus}
+    <h2 class="titel">{T.leitstand.titel}<Hilfe text={T.leitstand.hilfe} /></h2>
+    <button class="kopf-knopf" aria-expanded={ansicht.liste} aria-controls="ls-liste" onclick={() => ansichtSetzen({ liste: !ansicht.liste })} data-testid="ls-liste-umschalten">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1.4"></circle><circle cx="4.5" cy="12" r="1.4"></circle><circle cx="4.5" cy="18" r="1.4"></circle></svg>
+      {ansicht.liste ? T.leitstand.listeAusblenden : T.leitstand.listeEinblenden}
+    </button>
+    <ul class="legende" aria-label={T.leitstand.legendeTitel}>
+      <li><i class="lg frei"></i>{T.leitstand.legende.frei}</li>
+      <li><i class="lg auf"></i>{T.leitstand.legende.aufgerufen}</li>
+      <li><i class="lg lauf"></i>{T.leitstand.legende.laeuft}</li>
+      <li><i class="lg pause"></i>{T.leitstand.legende.pause}</li>
+    </ul>
+    <div class="kopf-rechts">
+      {#if leitung}
+        <div class="auto">
+          <button class="schalter" class:an={geraet.automatisch} aria-pressed={geraet.automatisch} onclick={automatikUmschalten} data-testid="ls-automatik">
+            <span class="spur" aria-hidden="true"><span class="knopf-rund"></span></span>
+            {T.leitstand.automatik}: {geraet.automatisch ? T.leitstand.automatikAn : T.leitstand.automatikAus}
+          </button>
+          <Hilfe text={T.leitstand.automatikHilfe} />
+        </div>
+      {:else if geraet.automatisch}
+        <span class="marke-auto">{T.leitstand.automatik}: {T.leitstand.automatikAn}</span>
+      {/if}
+      <div class="zahnrad-ort" bind:this={menueOrt}>
+        <button class="kopf-knopf rund" aria-label={T.leitstand.zahnrad} title={T.leitstand.zahnrad} aria-expanded={menue} aria-controls="ls-menue" onclick={() => (menue = !menue)} data-testid="ls-zahnrad">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
         </button>
-        <Hilfe text={T.leitstand.automatikHilfe} />
+        {#if menue}
+          <div class="menue" id="ls-menue" role="group" aria-label={T.leitstand.zahnrad} data-testid="ls-menue">
+            <div class="menue-zeile">
+              <span class="fett">{T.leitstand.reihen}<Hilfe text={T.leitstand.reihenHilfe} /></span>
+              <div class="seg-reihe" role="group" aria-label={T.leitstand.reihen}>
+                {#each [1, 2, 3, 4] as n (n)}
+                  <button class="seg" aria-pressed={ansicht.reihen === n} aria-label={T.leitstand.reihenLabel(n)} onclick={() => ansichtSetzen({ reihen: n })}>{n}</button>
+                {/each}
+              </div>
+            </div>
+            <div class="menue-zeile nur-breit">
+              <span class="fett">{T.leitstand.listeSeite}</span>
+              <div class="seg-reihe" role="group" aria-label={T.leitstand.listeSeite}>
+                <button class="seg" aria-pressed={ansicht.seite === 'links'} onclick={() => ansichtSetzen({ seite: 'links', liste: true })}>{T.leitstand.links}</button>
+                <button class="seg" aria-pressed={ansicht.seite === 'rechts'} onclick={() => ansichtSetzen({ seite: 'rechts', liste: true })}>{T.leitstand.rechts}</button>
+              </div>
+            </div>
+            {#if leitung}
+              <div class="menue-zeile">
+                <span class="fett">{T.leitstand.tischAnzahl}<Hilfe text={T.leitstand.tischAnzahlHilfe} /></span>
+                <div class="zaehler">
+                  <button class="seg" aria-label={T.leitstand.tischWeniger} disabled={tischZahl <= 1} onclick={() => tischeSetzen(tischZahl - 1)} data-testid="ls-tische-weniger">−</button>
+                  <span class="zahl" aria-live="polite" data-testid="ls-tischanzahl">{tischZahl}</span>
+                  <button class="seg" aria-label={T.leitstand.tischMehr} disabled={tischZahl >= 200} onclick={() => tischeSetzen(tischZahl + 1)} data-testid="ls-tische-mehr">+</button>
+                </div>
+              </div>
+            {/if}
+            <button class="zweit fertig" onclick={() => (menue = false)}>{T.leitstand.menueFertig}</button>
+          </div>
+        {/if}
       </div>
-    {:else if geraet.automatisch}
-      <span class="marke-auto">{T.leitstand.automatik}: {T.leitstand.automatikAn}</span>
-    {/if}
-    <span class="uhr" aria-label={T.leitstand.uhr}>{uhrzeitText(jetzt)}</span>
+      <span class="uhr" aria-label={T.leitstand.uhr}>{uhrzeitText(jetzt)}</span>
+    </div>
   </header>
-
-  <div class="leiste">
-    <div class="gruppe">
-      <span class="fett">{T.leitstand.spielerliste}</span>
-      <div class="seg-reihe nur-breit" role="group" aria-label={T.leitstand.spielerliste}>
-        <button class="seg" aria-pressed={ansicht.seite === 'links'} onclick={() => ansichtSetzen({ seite: 'links', liste: true })}>{T.leitstand.links}</button>
-        <button class="seg" aria-pressed={ansicht.seite === 'rechts'} onclick={() => ansichtSetzen({ seite: 'rechts', liste: true })}>{T.leitstand.rechts}</button>
-      </div>
-      <button class="zweit klein" aria-expanded={ansicht.liste} onclick={() => ansichtSetzen({ liste: !ansicht.liste })} data-testid="ls-liste-umschalten">{ansicht.liste ? T.leitstand.ausblenden : T.leitstand.einblenden}</button>
-    </div>
-    <div class="gruppe">
-      <span class="fett">{T.leitstand.reihen}</span>
-      <div class="seg-reihe" role="group" aria-label={T.leitstand.reihen}>
-        {#each [1, 2, 3, 4] as n (n)}
-          <button class="seg" aria-pressed={ansicht.reihen === n} aria-label={T.leitstand.reihenLabel(n)} onclick={() => ansichtSetzen({ reihen: n })}>{n}</button>
-        {/each}
-      </div>
-      <Hilfe text={T.leitstand.reihenHilfe} />
-    </div>
-    <div class="legende" aria-hidden="true">
-      <span><i class="lg frei"></i>{T.leitstand.legende.frei}</span>
-      <span><i class="lg auf"></i>{T.leitstand.legende.aufgerufen}</span>
-      <span><i class="lg lauf"></i>{T.leitstand.legende.laeuft}</span>
-      <span><i class="lg pause"></i>{T.leitstand.legende.pause}</span>
-    </div>
-  </div>
 
   {#if meldung}
     <div class="meldungsband" role="status" data-testid="ls-meldung">
@@ -494,41 +469,38 @@
 
   <div class="flaeche" class:rechts={ansicht.seite === 'rechts'}>
     {#if ansicht.liste}
-      <aside class="liste" aria-label={T.leitstand.spielerliste} data-testid="ls-spielerliste">
+      <aside class="liste" id="ls-liste" aria-label={T.leitstand.spielerliste} data-testid="ls-spielerliste">
         <div class="liste-inhalt">
           {#if !ich}
-          <div class="pause-kopf">
-            <h2>{T.leitstand.pause}<Hilfe text={T.leitstand.pauseHilfe} /></h2>
-            <div class="seg-reihe drei" role="group" aria-label={T.leitstand.pause}>
-              {#each PAUSE_WAHL as m (m)}
-                <button class="seg" aria-pressed={ansicht.pauseMin === m} onclick={() => ansichtSetzen({ pauseMin: m })}>{T.leitstand.pauseMin(m)}</button>
-              {/each}
-            </div>
-            <div class="reihe">
-              <button class="wachsen warn" onclick={pauseVergeben} data-testid="ls-pause">{T.leitstand.inPauseSchicken(ausgewaehlt.length)}</button>
-              <button class="zweit warn" onclick={() => pauseBeenden(ausgewaehlt)}>{T.leitstand.pauseBeenden}</button>
-            </div>
-          </div>
-          {/if}
-          <div class="sortierung">
-            <span class="klein-titel">{T.leitstand.sortieren}</span>
-            <div class="seg-reihe vier" role="group" aria-label={T.leitstand.sortieren}>
-              {#each [['gruppe', T.leitstand.sortGruppe], ['klasse', T.leitstand.sortKlasse], ['verein', T.leitstand.sortVerein], ['name', T.leitstand.sortName]] as [w, l] (w)}
-                <button class="seg" aria-pressed={ansicht.sort === w} onclick={() => { ansichtSetzen({ sort: w as Sortierung }); filter = null; }}>{l}</button>
-              {/each}
-            </div>
-            <div class="reihe">
-              <span class="klein-titel">{T.leitstand.nameNach}</span>
-              <div class="seg-reihe" role="group" aria-label={T.leitstand.nameNach}>
-                <button class="seg" aria-pressed={ansicht.nachVorname} onclick={() => { ansichtSetzen({ nachVorname: true }); filter = null; }}>{T.leitstand.vorname}</button>
-                <button class="seg" aria-pressed={!ansicht.nachVorname} onclick={() => { ansichtSetzen({ nachVorname: false }); filter = null; }}>{T.leitstand.nachname}</button>
+            <div class="pause-kopf">
+              <div class="pause-zeile">
+                <h3>{T.leitstand.pause}<Hilfe text={T.leitstand.pauseHilfe} /></h3>
+                <div class="seg-reihe klein-seg" role="group" aria-label={T.leitstand.pauseDauer}>
+                  {#each PAUSE_WAHL as m (m)}
+                    <button class="seg" aria-pressed={ansicht.pauseMin === m} aria-label={T.leitstand.pauseMinLang(m)} onclick={() => ansichtSetzen({ pauseMin: m })}>{m}</button>
+                  {/each}
+                </div>
+                <span class="leise einheit">{T.leitstand.minuten}</span>
+              </div>
+              <div class="pause-knoepfe">
+                <button class="warn" onclick={pauseVergeben} data-testid="ls-pause">{T.leitstand.inPauseSchicken(ausgewaehlt.length)}</button>
+                <button class="zweit warn" onclick={() => pauseBeenden(ausgewaehlt)}>{T.leitstand.pauseBeenden}</button>
               </div>
             </div>
-            <label class="suche">{T.leitstand.suchen}<input type="search" bind:value={suche} placeholder={T.leitstand.suchenPlatzhalter} autocomplete="off" /></label>
-            <div class="reihe">
-              <span class="fett wachsen" aria-live="polite">{T.leitstand.ausgewaehlt(ausgewaehlt.length)}</span>
-              <button class="zweit klein" onclick={alleGezeigten}>{T.leitstand.alleGezeigten}</button>
-              <button class="zweit klein" onclick={() => (auswahl = {})}>{T.leitstand.keine}</button>
+          {/if}
+          <div class="sortierung">
+            <SpielerFilter
+              id="ls"
+              sort={ansicht.sort}
+              nachVorname={ansicht.nachVorname}
+              bind:suche
+              sortSetzen={(w) => { ansichtSetzen({ sort: w }); filter = null; }}
+              nameSetzen={(v) => { ansichtSetzen({ nachVorname: v }); filter = null; }}
+            />
+            <div class="wahl-zeile">
+              {#if ausgewaehlt.length}<span class="fett" aria-live="polite" data-testid="ls-ausgewaehlt">{T.leitstand.ausgewaehlt(ausgewaehlt.length)}</span>{/if}
+              <button class="textwahl" onclick={alleGezeigten}>{T.leitstand.alleGezeigten}</button>
+              <button class="textwahl" onclick={() => (auswahl = {})}>{T.leitstand.keine}</button>
             </div>
           </div>
           <ul class="spieler" data-testid="ls-spieler">
@@ -542,14 +514,14 @@
                   <label>
                     <input type="checkbox" checked={!!auswahl[id]} onchange={() => waehlen(id)} />
                     <span class="sp-text">
-                      <span class="sp-name">{anzeigeName(id)}</span>
-                      <span class="sp-meta">{[z.spieler[id]!.verein, gruppeVon.get(id)?.kurz, z.spieler[id]!.klasse].filter(Boolean).join(' · ')}</span>
+                      <span class="sp-name">{anzeigeName(z.spieler[id]!, ansicht.nachVorname)}</span>
+                      <span class="sp-meta">{[z.spieler[id]!.verein, lk.gruppen.get(id)?.kurz, z.spieler[id]!.klasse].filter(Boolean).join(' · ')}</span>
                       {#if sp}
                         <span class="chip" class:lauf={!!sp.gestartet} class:auf={!sp.gestartet}>{sp.gestartet ? T.leitstand.chipSpielt(sp.tisch!) : T.leitstand.chipAufgerufen(sp.tisch!)}</span>
                       {:else if pause}
                         <span class="chip pause">{T.leitstand.chipPause(uhrzeitText(Date.parse(z.pausen[id]!)), Math.max(1, Math.ceil((Date.parse(z.pausen[id]!) - jetzt) / 60_000)))}</span>
                       {:else if w !== undefined}
-                        <span class="chip leise-chip">{T.leitstand.chipWartet(w)}</span>
+                        <span class="chip leise-chip">{T.leitstand.chipWartet(dauerText(w))}</span>
                       {/if}
                     </span>
                   </label>
@@ -572,14 +544,12 @@
           {/each}
         </nav>
       </aside>
-    {:else}
-      <button class="zweit einblenden nur-breit" onclick={() => ansichtSetzen({ liste: true })}>{T.leitstand.listeEinblenden}</button>
     {/if}
 
     <div class="mitte">
       <section class="tische-karte" aria-label={T.leitstand.tische}>
         <div class="reihe">
-          <h2>{T.leitstand.tische}</h2>
+          <h3>{T.leitstand.tische}</h3>
           <span class="fett leise wachsen" data-testid="ls-tischzahlen">{T.leitstand.tischZahlen(zaehlung.frei, zaehlung.auf, zaehlung.lauf)}</span>
           <Hilfe text={T.leitstand.tischeHilfe} />
         </div>
@@ -589,12 +559,14 @@
             {@const zst = t.gesperrt ? 'gesperrt' : !s ? 'frei' : s.gestartet ? 'lauf' : 'auf'}
             {@const eigen = tischKonkurrenzVon(z, t.nr)}
             {@const eigenK = eigen ? z.konkurrenzen[eigen]! : null}
+            {@const seit = s ? minutenSeit(s.gestartet ?? s.aufgerufen) : 0}
             <li
               class="kachel {zst}"
               class:ziel={ziehen?.ziel === t.nr && zst !== 'lauf' && zst !== 'gesperrt'}
+              class:entfaellt={t.entfaellt}
               data-ls-tisch={t.nr}
               data-testid="ls-tisch-{t.nr}"
-              aria-label={T.leitstand.tischAria(t.nr, zst === 'frei' ? T.leitstand.zustandFrei : zst === 'auf' ? T.leitstand.zustandAufgerufen(minutenSeit(s?.aufgerufen)) : zst === 'lauf' ? T.leitstand.zustandLaeuft(minutenSeit(s?.gestartet)) : T.leitstand.zustandGesperrt, s ? paarText(s) : '', eigenK?.einst.name ?? null)}
+              aria-label={T.leitstand.tischAria(t.nr, zst === 'frei' ? T.leitstand.zustandFrei : zst === 'auf' ? T.leitstand.zustandAufgerufen(dauerText(seit)) : zst === 'lauf' ? T.leitstand.zustandLaeuft(dauerText(seit)) : T.leitstand.zustandGesperrt, s ? paarText(s) : '', eigenK?.einst.name ?? null)}
             >
               <div class="band">
                 <span class="nr">{t.nr}</span>
@@ -614,25 +586,31 @@
               <div class="koerper">
                 <div class="status">
                   {#if zst === 'frei'}<span aria-hidden="true">○</span>{:else if zst === 'auf'}<span aria-hidden="true">🔔</span>{:else if zst === 'lauf'}<span aria-hidden="true">▶</span>{:else}<span aria-hidden="true">🔒</span>{/if}
-                  <span>{zst === 'frei' ? T.leitstand.frei : zst === 'auf' ? T.leitstand.aufruf : zst === 'lauf' ? T.leitstand.laeuft : T.leitstand.gesperrt}</span>
-                  {#if s}<span class="zusatz">{ortKurz(s)} · {minutenSeit(s.gestartet ?? s.aufgerufen)}′</span>{/if}
+                  <span>{zst === 'frei' ? T.leitstand.frei : zst === 'auf' ? T.leitstand.aufgerufen : zst === 'lauf' ? T.leitstand.laeuft : T.leitstand.gesperrt}</span>
+                  {#if s}<span class="seit" data-testid="ls-seit-{t.nr}">{T.leitstand.seit(dauerText(seit))}</span>{/if}
                 </div>
                 {#if s}
-                  {#each SEITEN as seite (seite)}
-                    {@const x = seiteText(s, seite)}
-                    <span class="seite" title={x.titel}><i style="background:{x.farbe}"></i><span class="nm">{x.name}</span>{#if mitVerein && x.verein}<small>{x.verein}</small>{/if}</span>
-                  {/each}
-                  {#if s.tisch2}<span class="klein-hinweis">{T.tische.mitTisch(s.tisch === t.nr ? s.tisch2 : s.tisch!)}</span>{/if}
-                  {#if s.tisch === t.nr}
-                    {#if !s.gestartet}
+                  <div class="k-inhalt">
+                    <div class="namen">
+                      {#each SEITEN as seite (seite)}
+                        {@const x = seiteText(s, seite, true)}
+                        <span class="seite" title={x.titel}><i style="background:{x.farbe}"></i><span class="nm">{x.name}</span>{#if mitVerein && x.verein}<small>{x.verein}</small>{/if}</span>
+                      {/each}
+                      <span class="konk" title={ortLang(s)}>{ortLang(s)}</span>
+                      {#if s.tisch2}<span class="klein-hinweis">{T.tische.mitTisch(s.tisch === t.nr ? s.tisch2 : s.tisch!)}</span>{/if}
+                    </div>
+                    {#if s.tisch === t.nr}
                       <div class="knoepfe">
-                        <button class="start" aria-label={T.leitstand.startLabel(t.nr)} onclick={() => starten(s)} data-testid="ls-start-{t.nr}">{T.leitstand.start}</button>
-                        <button class="zweit warn" aria-label={T.leitstand.zurueckLabel(t.nr)} title={T.leitstand.zurueckLabel(t.nr)} onclick={() => aufrufZurueck(s)} data-testid="ls-zurueck-{t.nr}">{T.leitstand.zurueck}</button>
+                        {#if !s.gestartet}
+                          <button class="start" aria-label={T.leitstand.startLabel(t.nr)} onclick={() => starten(s)} data-testid="ls-start-{t.nr}">{T.leitstand.start}</button>
+                          <button class="zweit warn" aria-label={T.leitstand.zurueckLabel(t.nr)} title={T.leitstand.zurueckLabel(t.nr)} onclick={() => aufrufZurueck(s)} data-testid="ls-zurueck-{t.nr}">{T.leitstand.zurueck}</button>
+                        {:else}
+                          <button class="ende" aria-label={T.leitstand.endeLabel(t.nr)} onclick={() => spielende(s)} data-testid="ls-ende-{t.nr}">{T.leitstand.spielende}</button>
+                        {/if}
                       </div>
-                    {:else}
-                      <button class="ende" aria-label={T.leitstand.endeLabel(t.nr)} onclick={() => spielende(s)} data-testid="ls-ende-{t.nr}">{T.leitstand.spielende}</button>
                     {/if}
-                  {/if}
+                  </div>
+                  {#if t.entfaellt}<span class="klein-hinweis fett">{T.leitstand.entfaelltNachSpiel}</span>{/if}
                 {:else if zst === 'frei'}
                   <span class="frei-text">{T.leitstand.wartetAuf(eigenK?.einst.name ?? null)}</span>
                   <span class="klein-hinweis">{T.leitstand.hierherZiehen}</span>
@@ -658,20 +636,21 @@
           {#if !konkurrenzSpalten.length}
             <p class="leise">{T.leitstand.keineKonkurrenz}</p>
           {/if}
-          <div class="spalten">
-            {#each konkurrenzSpalten as sp (sp.k.id)}
+          <div class="spalten" bind:clientWidth={spaltenBreite} style="--gesamt:{gesamtSpalten}" data-spalten={verteilung.nebeneinander ? gesamtSpalten : (verteilung.je[0] ?? 1)}>
+            {#each konkurrenzSpalten as sp, i (sp.k.id)}
               {@const optionen = tischOptionen(sp.k)}
-              <div class="spalte" data-testid="ls-spalte-{sp.k.id}">
+              <div class="spalte" style="--span:{verteilung.nebeneinander ? (verteilung.je[i] ?? 1) : 1}; --innen:{verteilung.je[i] ?? 1}" data-testid="ls-spalte-{sp.k.id}">
                 <div class="spalte-kopf">
-                  <h3>{sp.k.einst.name} <span class="leise">({kuerzelVon(sp.k.einst)})</span></h3>
+                  <h4>{sp.k.einst.name} <span class="leise">({kuerzelVon(sp.k.einst)})</span></h4>
                   <span class="leise fett">{T.leitstand.spaltenZahlen(sp.liste.length, sp.amTisch, sp.fertig)}</span>
                 </div>
                 <ul>
                   {#each sp.liste as a (a.spiel.id)}
                     {@const grund = grundVon(a)}
                     {@const gesperrt = gesperrtFuerAufruf(a)}
-                    {@const xa = seiteText(a.spiel, 'a')}
-                    {@const xb = seiteText(a.spiel, 'b')}
+                    {@const xa = seiteText(a.spiel, 'a', false)}
+                    {@const xb = seiteText(a.spiel, 'b', false)}
+                    {@const pz = planZeile(a.spiel)}
                     <li class="spiel" class:pause={grund?.art === 'pause'} class:belegt={grund?.art === 'tisch'} class:gezogen={ziehen?.spiel === a.spiel} data-testid="ls-spiel">
                       <div class="spiel-oben">
                         {#if !gesperrt}
@@ -686,22 +665,26 @@
                           >
                         {/if}
                         <div class="spiel-text">
-                          <span class="klein-titel">{rundeVon(sp.k, a.spiel)} · {T.leitstand.wartet(a.wartet)}</span>
+                          <span class="klein-titel">{rundeVon(sp.k, a.spiel)} · {a.wartet === null ? T.leitstand.wartetSeitBeginn : T.leitstand.wartet(dauerText(a.wartet))}</span>
                           <span class="seite"><i style="background:{xa.farbe}"></i><span class="nm">{name(z, a.spiel.a, sp.k)}</span>{#if xa.verein}<small>{xa.verein}</small>{/if}</span>
                           <span class="seite"><i style="background:{xb.farbe}"></i><span class="nm">{name(z, a.spiel.b, sp.k)}</span>{#if xb.verein}<small>{xb.verein}</small>{/if}</span>
+                          {#if pz}<span class="plan-zeile" data-testid="ls-plan">{pz}</span>{/if}
                         </div>
                       </div>
                       {#if grund}<span class="grund {grund.art}">{grund.text}</span>{/if}
-                      <select
-                        value=""
-                        disabled={gesperrt || !optionen.length}
-                        aria-label={T.leitstand.tischWahl(paarText(a.spiel))}
-                        onchange={(e) => { const v = Number(e.currentTarget.value); e.currentTarget.value = ''; if (v) void zuweisen(a.spiel, v); }}
-                        data-testid="ls-auf-tisch"
-                      >
-                        <option value="">{gesperrt ? T.leitstand.nichtSpielbar : optionen.length ? T.leitstand.aufTisch : T.leitstand.keinTischFrei}</option>
-                        {#each optionen as o (o.wert)}<option value={o.wert}>{o.text}</option>{/each}
-                      </select>
+                      <div class="spiel-unten">
+                        <select
+                          value=""
+                          disabled={gesperrt || !optionen.length}
+                          aria-label={T.leitstand.tischWahl(paarText(a.spiel))}
+                          onchange={(e) => { const v = Number(e.currentTarget.value); e.currentTarget.value = ''; if (v) void zuweisen(a.spiel, v); }}
+                          data-testid="ls-auf-tisch"
+                        >
+                          <option value="">{gesperrt ? T.leitstand.nichtSpielbar : optionen.length ? T.leitstand.aufTisch : T.leitstand.keinTischFrei}</option>
+                          {#each optionen as o (o.wert)}<option value={o.wert}>{o.text}</option>{/each}
+                        </select>
+                        {#if leitung}<button class="zweit planen" aria-label={T.leitstand.planenLabel(paarText(a.spiel))} onclick={() => (planen = a.spiel)} data-testid="ls-planen">{T.tische.planen}</button>{/if}
+                      </div>
                     </li>
                   {:else}
                     <li class="leer">{T.leitstand.keineOffenen}</li>
@@ -742,13 +725,17 @@
   </div>
 </section>
 
+{#if planen}
+  <PlanenDialog {z} spiel={planen} {tischListe} {eintragen} schliessen={() => (planen = null)} />
+{/if}
+
 {#if ziehen}
   <div class="geist" style="left:{ziehen.x}px; top:{ziehen.y}px" aria-hidden="true">{paarText(ziehen.spiel)}</div>
 {/if}
 
 <style>
   /* Feste Farben (auch im dunklen Modus): Status muss auf jedem Bildschirm und bei Sonnenlicht eindeutig sein */
-  .ls { --ls-text: #0f172a; --ls-leise: #334155; --ls-linie: #cbd5e1; color: var(--ls-text); background: #e2e8f0; border-radius: var(--radius); overflow: hidden; margin-bottom: var(--abstand); }
+  .ls { --ls-text: #0f172a; --ls-leise: #334155; --ls-linie: #cbd5e1; --ls-akzent: #1d4ed8; color: var(--ls-text); background: #e2e8f0; border-radius: var(--radius); margin-bottom: var(--abstand); }
   .ls :global(.hilfe-knopf) { color: inherit; }
   .fett { font-weight: 700; }
   .leise { color: var(--ls-leise); font-size: 0.9rem; }
@@ -756,13 +743,24 @@
   .reihe { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .reihe.zwischen { justify-content: space-between; }
   .wachsen { flex: 1 1 auto; min-width: 0; }
-  h2 { margin: 0; font-size: 1.05rem; display: flex; align-items: center; gap: 4px; }
-  h3 { margin: 0; font-size: 1rem; }
+  h3 { margin: 0; font-size: 1.05rem; display: flex; align-items: center; gap: 4px; }
+  h4 { margin: 0; font-size: 1rem; }
 
-  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 16px; background: #0f172a; color: #fff; }
-  .titel { display: flex; flex-direction: column; flex: 1 1 14rem; min-width: 0; }
-  .ueber { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; color: #cbd5e1; display: flex; align-items: center; }
-  .name { font-size: 1.2rem; font-weight: 800; overflow-wrap: anywhere; }
+  /* Kopf: Titel, Spielerliste, Farberklärung, Automatik, Zahnrad, Uhr */
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px; background: #0f172a; color: #fff; border-radius: var(--radius) var(--radius) 0 0; }
+  .titel { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.01em; display: flex; align-items: center; gap: 2px; color: #fff; }
+  .kopf-knopf { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 10px; border: 2px solid #94a3b8; background: #1e293b; color: #fff; font-size: 0.9rem; font-weight: 700; }
+  .kopf-knopf:hover { background: #334155; }
+  .kopf-knopf[aria-expanded='true'] { border-color: #fff; }
+  .kopf-knopf.rund { width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+  .legende { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; font-weight: 700; color: #e2e8f0; }
+  .legende li { display: flex; align-items: center; gap: 6px; }
+  .lg { width: 18px; height: 18px; border-radius: 5px; box-sizing: border-box; display: inline-block; }
+  .lg.frei { border: 4px solid #22c55e; background: #f0fdf4; }
+  .lg.auf { border: 4px solid #ca8a04; background: #facc15; }
+  .lg.lauf { border: 4px solid #ef4444; background: #fef2f2; }
+  .lg.pause { border: 2px dashed #f87171; background: #fef2f2; }
+  .kopf-rechts { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-left: auto; }
   .auto { display: flex; align-items: center; gap: 2px; color: #cbd5e1; }
   .schalter { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 8px; border-radius: 999px; border: 2px solid #cbd5e1; background: #334155; color: #fff; font-size: 0.9rem; }
   .schalter.an { background: #15803d; }
@@ -771,35 +769,35 @@
   .knopf-rund { width: 18px; height: 18px; border-radius: 50%; background: #0f172a; }
   .marke-auto { font-size: 0.85rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #15803d; }
   .uhr { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .zahnrad-ort { position: relative; }
+  .menue { position: absolute; right: 0; top: calc(100% + 8px); z-index: 32; width: min(22rem, calc(100vw - 32px)); box-sizing: border-box; padding: 12px; border-radius: 12px; background: #fff; color: #0f172a; box-shadow: 0 12px 32px rgb(0 0 0 / 35%); display: flex; flex-direction: column; gap: 12px; }
+  .menue-zeile { display: flex; flex-direction: column; gap: 6px; }
+  .menue-zeile .fett { display: flex; align-items: center; }
+  .zaehler { display: flex; align-items: center; gap: 0; }
+  .zaehler .seg { font-size: 1.3rem; width: 52px; }
+  .zaehler .seg:first-child { border-radius: 10px 0 0 10px; }
+  .zaehler .zahl { min-width: 56px; min-height: 44px; display: flex; align-items: center; justify-content: center; border-top: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8; font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; box-sizing: border-box; }
+  .zaehler .seg:last-child { border-radius: 0 10px 10px 0; margin-left: 0; }
+  .menue .fertig { align-self: flex-end; background: #fff; color: #0f172a; border: 2px solid #94a3b8; }
 
-  .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 8px 16px; background: #fff; border-bottom: 2px solid var(--ls-linie); }
-  .gruppe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .seg-reihe { display: inline-flex; flex-wrap: wrap; padding-left: 2px; }
-  .seg-reihe.drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .seg-reihe.vier { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .seg { min-height: 44px; min-width: 44px; padding: 0 12px; margin-left: -2px; border: 2px solid #94a3b8; border-radius: 0; background: #fff; color: #0f172a; font-size: 0.88rem; font-weight: 700; }
   .seg:first-child { border-radius: 10px 0 0 10px; }
   .seg:last-child { border-radius: 0 10px 10px 0; }
   .seg:hover { background: #f1f5f9; }
+  .seg:disabled { opacity: 0.45; }
   .seg[aria-pressed='true'] { background: #0f172a; color: #fff; border-color: #0f172a; position: relative; }
-  .legende { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-left: auto; font-size: 0.8rem; font-weight: 700; }
-  .legende span { display: flex; align-items: center; gap: 6px; }
-  .lg { width: 18px; height: 18px; border-radius: 5px; box-sizing: border-box; display: inline-block; }
-  .lg.frei { border: 4px solid #15803d; background: #f0fdf4; }
-  .lg.auf { border: 4px solid #ca8a04; background: #facc15; }
-  .lg.lauf { border: 4px solid #b91c1c; background: #fef2f2; }
-  .lg.pause { border: 2px dashed #b91c1c; background: #fef2f2; }
 
   .meldungsband { display: flex; align-items: center; gap: 12px; padding: 4px 16px; background: #1e3a8a; color: #fff; font-weight: 600; }
   .meldungsband span { flex: 1; }
   .zu { width: 44px; height: 44px; min-height: 44px; padding: 0; background: transparent; color: #fff; font-size: 1.5rem; }
 
   .flaeche { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; align-items: flex-start; }
-  .flaeche.rechts .liste, .flaeche.rechts .einblenden { order: 2; }
+  .flaeche.rechts .liste { order: 2; }
   .mitte { order: 1; flex: 999 1 36rem; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 
   /* Spielerliste */
-  .liste { flex: 1 1 22rem; max-width: 26rem; min-width: 0; display: flex; background: #fff; border: 2px solid var(--ls-linie); border-radius: 14px; overflow: hidden; }
+  .liste { flex: 1 1 24rem; max-width: 27rem; min-width: 0; display: flex; background: #fff; border: 2px solid var(--ls-linie); border-radius: 14px; overflow: hidden; }
   .liste-inhalt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .schiene { order: 2; width: 76px; flex: none; background: #f1f5f9; border-left: 2px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; overflow-y: auto; max-height: 64rem; box-sizing: border-box; }
   .flaeche.rechts .schiene { order: 0; border-left: 0; border-right: 2px solid #e2e8f0; }
@@ -809,12 +807,17 @@
   .schiene .farbe { border: 0; color: #fff; outline: 3px solid transparent; outline-offset: 2px; overflow-wrap: anywhere; }
   .schiene .farbe[aria-pressed='true'] { outline-color: #0f172a; }
   .schiene small { font-size: 0.7rem; font-weight: 600; }
-  .pause-kopf { padding: 12px; border-bottom: 2px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; background: #f8fafc; }
-  .pause-kopf .reihe button { min-height: 44px; }
-  .sortierung { padding: 12px 12px 6px; display: flex; flex-direction: column; gap: 8px; }
-  .sortierung .seg { padding: 0 4px; }
-  .suche { margin: 0; font-size: 0.82rem; color: #475569; display: flex; flex-direction: column; gap: 4px; }
-  .suche input { min-height: 44px; padding: 8px 12px; background: #fff; color: #0f172a; border: 2px solid #94a3b8; }
+  .pause-kopf { padding: 10px 12px; border-bottom: 2px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; background: #f8fafc; }
+  .pause-zeile { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .klein-seg .seg { min-width: 44px; padding: 0 8px; font-size: 0.82rem; }
+  .einheit { font-size: 0.82rem; }
+  .pause-knoepfe { display: flex; gap: 6px; }
+  .pause-knoepfe button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; font-size: 0.88rem; white-space: nowrap; }
+  .sortierung { padding: 6px 12px 2px; display: flex; flex-direction: column; gap: 0; }
+  .wahl-zeile { display: flex; align-items: center; gap: 2px 4px; flex-wrap: wrap; }
+  .wahl-zeile .fett { margin-right: 6px; font-size: 0.9rem; }
+  .textwahl { min-height: 44px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--ls-akzent); font-size: 0.85rem; font-weight: 700; }
+  .textwahl:hover { background: #f1f5f9; text-decoration: underline; }
   .spieler { list-style: none; margin: 0; padding: 0 0 12px; overflow-y: auto; max-height: 40rem; }
   .kopfzeile { position: sticky; top: 0; z-index: 1; padding: 10px 12px 6px; display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 800; background: #fff; }
   .kopfzeile i, .seite i { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
@@ -835,13 +838,13 @@
   .x { width: 44px; height: 44px; min-height: 44px; padding: 0; flex: none; background: transparent; color: #0f172a; font-size: 1.4rem; border-radius: 50%; }
   .x:hover { background: #e2e8f0; }
   .leer { padding: 12px; color: #475569; font-size: 0.9rem; list-style: none; }
-  .einblenden { writing-mode: vertical-rl; min-height: 12rem; min-width: 48px; padding: 12px 0; background: #fff; }
 
   /* Tische */
   .tische-karte, .spiele-karte { background: #fff; border: 2px solid var(--ls-linie); border-radius: 14px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .kacheln { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 10px; }
   .kachel { min-width: 0; border: 3px solid; border-radius: 12px; overflow: hidden; display: flex; outline: 4px solid transparent; outline-offset: 3px; }
   .kachel.ziel { outline: 4px dashed #1d4ed8; }
+  .kachel.entfaellt { border-style: dashed; }
   .kachel.frei { border-color: #15803d; background: #f0fdf4; --band: #15803d; --band-text: #fff; --status: #166534; }
   .kachel.auf { border-color: #ca8a04; background: #fefce8; --band: #facc15; --band-text: #1c1917; --status: #713f12; }
   .kachel.lauf { border-color: #b91c1c; background: #fef2f2; --band: #b91c1c; --band-text: #fff; --status: #991b1b; }
@@ -852,41 +855,59 @@
   .kwahl:focus-within { outline: 3px solid #1d4ed8; outline-offset: 2px; }
   .kwahl select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
   .kkurz { min-height: 28px; display: flex; align-items: center; font-size: 0.8rem; font-weight: 800; padding: 0 6px; border-radius: 6px; border: 2px solid currentColor; }
-  .koerper { flex: 1; min-width: 0; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 3px; }
-  .status { display: flex; align-items: center; gap: 5px; min-height: 20px; font-size: 0.8rem; font-weight: 800; color: var(--status); }
-  .zusatz { margin-left: auto; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .seite { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 700; font-size: 0.9rem; line-height: 1.3; }
+  .koerper { flex: 1; min-width: 0; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 3px; container-type: inline-size; }
+  .status { display: flex; align-items: center; flex-wrap: wrap; gap: 0 5px; min-height: 20px; font-size: 0.82rem; font-weight: 800; color: var(--status); }
+  .seit { font-weight: 700; white-space: nowrap; }
+  .k-inhalt { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .namen { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .seite { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 700; font-size: 0.92rem; line-height: 1.3; }
   .seite .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seite small { flex: none; font-size: 0.68rem; font-weight: 700; color: #475569; }
+  .konk { font-size: 0.76rem; font-weight: 700; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .frei-text { font-size: 0.8rem; font-weight: 700; color: #166534; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .klein-hinweis { font-size: 0.75rem; color: #334155; }
-  .knoepfe { display: flex; gap: 6px; margin-top: auto; padding-top: 3px; }
+  .knoepfe { display: flex; gap: 6px; }
   .knoepfe button, .koerper > button { flex: 1; min-width: 0; min-height: 44px; padding: 0 6px; font-size: 0.88rem; }
   .koerper > button { margin-top: auto; }
+  /* Breite Kachel: Knöpfe rechts neben den Namen */
+  @container (min-width: 12rem) {
+    .k-inhalt { flex-direction: row; align-items: center; }
+    .knoepfe { flex-direction: column; width: 5.8rem; flex: none; }
+  }
+  /* Sehr schmale Kachel (Handy): Knöpfe untereinander, ohne Vereinskürzel, Zeit darf umbrechen */
+  @container (max-width: 9.9rem) {
+    .knoepfe { flex-direction: column; }
+    .seite small { display: none; }
+    .seit { white-space: normal; }
+  }
   button.start { background: #b91c1c; border-color: #b91c1c; }
   button.start:hover { background: #991b1b; }
   button.ende { background: #15803d; border-color: #15803d; }
   button.ende:hover { background: #166534; }
   .kachel button.zweit { background: #fff; color: #0f172a; border: 2px solid #94a3b8; }
 
-  /* Offene Spiele */
+  /* Offene Spiele: mehrere Spalten je Konkurrenz, je nach Breite */
   .hinweis-zeile { gap: 2px; }
-  .spalten { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-  .spalte { flex: 1 1 17rem; min-width: 0; border: 2px solid #e2e8f0; border-radius: 12px; background: #f8fafc; display: flex; flex-direction: column; }
+  .spalten { display: grid; grid-template-columns: repeat(var(--gesamt), minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .spalte { grid-column: span var(--span); min-width: 0; border: 2px solid #e2e8f0; border-radius: 12px; background: #f8fafc; display: flex; flex-direction: column; }
   .spalte-kopf { padding: 10px 12px; border-bottom: 2px solid #e2e8f0; display: flex; flex-direction: column; gap: 2px; }
-  .spalte ul { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-  .spiel { background: #fff; border: 2px solid var(--ls-linie); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .spalte ul { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(var(--innen), minmax(0, 1fr)); gap: 8px; align-items: start; }
+  .spalte ul .leer { grid-column: 1 / -1; }
+  .spiel { background: #fff; border: 2px solid var(--ls-linie); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .spiel.pause { background: #fef2f2; border: 2px dashed #b91c1c; }
   .spiel.belegt { background: #f1f5f9; }
   .spiel.gezogen { opacity: 0.5; }
   .spiel-oben { display: flex; align-items: flex-start; gap: 8px; }
   .spiel-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .plan-zeile { font-size: 0.8rem; font-weight: 800; color: #1d4ed8; }
   .griff { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.3rem; touch-action: none; cursor: grab; flex: none; background: #fff; color: #475569; border: 2px solid #94a3b8; }
   .grund { align-self: flex-start; font-size: 0.76rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; color: #fff; background: #475569; }
   .grund.pause { background: #b91c1c; }
   .grund.zurueck { background: #92400e; }
   .grund.hinweis { background: #e2e8f0; color: #334155; }
-  .spiel select { min-height: 44px; padding: 0 8px; border: 2px solid #94a3b8; background: #fff; color: #0f172a; font-size: 0.9rem; font-weight: 600; }
+  .spiel-unten { display: flex; gap: 6px; align-items: center; }
+  .spiel select { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 8px; border: 2px solid #94a3b8; background: #fff; color: #0f172a; font-size: 0.9rem; font-weight: 600; }
+  .spiel .planen { flex: none; min-height: 44px; padding: 0 10px; background: #fff; color: #1d4ed8; border: 2px solid #94a3b8; font-size: 0.88rem; }
 
   /* Ergebnisse */
   .ergebnisse { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -906,8 +927,13 @@
   }
   @media (max-width: 699px) {
     .flaeche { padding: 8px; gap: 10px; }
-    .leiste, .kopf { padding-left: 10px; padding-right: 10px; }
-    .legende { margin-left: 0; }
+    .kopf { padding-left: 10px; padding-right: 10px; }
+    .titel { font-size: 1.35rem; }
+    .kopf-rechts { margin-left: 0; width: 100%; justify-content: space-between; }
+    /* Menü am Kopf ausrichten, damit es nicht über den Rand ragt */
+    .kopf { position: relative; }
+    .zahnrad-ort { position: static; }
+    .menue { left: 10px; right: 10px; width: auto; top: calc(100% - 4px); }
     .kacheln { grid-template-columns: repeat(min(var(--spalten), 2), minmax(0, 1fr)); gap: 8px; }
     .band { width: 54px; }
     .nr { font-size: 1.6rem; }
@@ -919,7 +945,5 @@
     .seg-reihe.tabs .seg:first-child { border-radius: 10px 10px 0 0; margin-top: 0; }
     .seg-reihe.tabs .seg:last-child { border-radius: 0 0 10px 10px; }
     .schiene button { min-width: 48px; flex: 0 0 auto; padding: 4px 8px; }
-    .spalte { flex-basis: 100%; }
-    .seg-reihe.vier .seg { font-size: 0.8rem; }
   }
 </style>

@@ -58,8 +58,8 @@
   let gruppen = $state(true);
   // svelte-ignore state_referenced_locally
   let appHinweis = $state(appHinweisAn(turnierId));
-  /** Aufgeklappt: bei neuen Anmeldungen gleich offen */
-  let aufgeklappt = $state(false);
+  /** Aufgeklappt (ab 0.21 eigener Karteireiter, daher gleich offen): wer ihn sieht, hat die neuen Anmeldungen gesehen */
+  let aufgeklappt = $state(true);
   let neuAnzahl = $state(0);
   function appHinweisSetzen(an: boolean) {
     appHinweis = an;

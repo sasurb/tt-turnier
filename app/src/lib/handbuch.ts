@@ -60,7 +60,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Bedienung am PC und Laptop',
         text: [
-          'Ab einer Fensterbreite von etwa 1100 Pixeln stehen die Bereiche eines Turniers in einer Leiste links; die Inhalte nutzen die ganze Breite und stehen nebeneinander (z. B. Spiele in zwei Spalten, Teilnehmer neben „Teilnehmer je Konkurrenz“, Tische oben und die nächsten Spiele darunter).',
+          'Ab einer Fensterbreite von etwa 1100 Pixeln stehen die Bereiche eines Turniers in einer Leiste links; die Inhalte nutzen die ganze Breite und stehen nebeneinander (z. B. Spiele, Teilnehmer, Meldungen der Kasse und nächste Spiele in mehreren Spalten – je nach Bildschirmbreite). Neben der Turnier-Überschrift stehen der Briefumschlag (Postfach) und der Verbindungsstand. „Tabellen“ steht im Menü direkt unter dem Leitstand, sobald eine Konkurrenz läuft.',
           'Unten in der Leiste klappt „Leiste einklappen“ sie auf Symbole zusammen – im Leitstand passiert das von selbst. Die Wahl merkt sich das Gerät. Oben in der Kopfzeile führen „Meine Turniere“, „Spielerpool“ und „Sparte“ direkt zu den Übersichten.',
         ],
       },
@@ -142,8 +142,8 @@ export const HANDBUCH: HandbuchKapitel[] = [
         text: [
           '1. Angemeldet „Neues Turnier“ wählen, Name und Datum eintragen. „Weiter: Turnier einrichten“ führt in 8 Schritten durch alles Wesentliche (siehe unten); „Turnier anlegen“ legt sofort an und lässt alles offen.',
           '2. Unter „Konkurrenzen“ ganz oben festlegen, welche Angaben du führst (TTR, Klasse, Geschlecht, Jahrgang) und wie viele Tische es gibt; darunter die Konkurrenzen mit Modus, Gewinnsätzen und Wertung anlegen.',
-          '3. Unter „Teilnehmer“ alle Teilnehmenden anlegen – aus dem Spielerpool, über die Online-Anmeldung oder von Hand. Mit „Gleich melden für“ landen sie direkt in den angehakten Konkurrenzen.',
-          '4. Darunter, unter „Teilnehmer je Konkurrenz“, für jede Konkurrenz festlegen, wer mitspielt – nicht jeder spielt überall mit. Im Doppel bildest du dort die Paare, bei Mannschaften die Teams.',
+          '3. Unter „Teilnehmer“ im Karteireiter „Alle Teilnehmer“ alle Teilnehmenden anlegen – aus dem Spielerpool oder von Hand; Online-Anmeldungen stehen im eigenen Karteireiter (neue Anmeldungen als Zahl in Klammern). Mit „Gleich melden für“ landen sie direkt in den angehakten Konkurrenzen. Die Liste lässt sich wie die Spielerliste im Leitstand sortieren und nach Verein, Gruppe, Klasse oder Anfangsbuchstabe filtern.',
+          '4. Im Karteireiter „Teilnehmer je Konkurrenz“ für jede Konkurrenz festlegen, wer mitspielt – nicht jeder spielt überall mit. Im Doppel bildest du dort die Paare, bei Mannschaften die Teams.',
           'Das Startdatum und ein optionales Enddatum lassen sich unter „Einstellungen“ ändern. Das Enddatum gilt bis zum Tagesende in Europe/Berlin. Zum Verlängern speichert die Leitung ein späteres Datum.',
           'Wer ein Konto erstellt, erhält zuerst einen Bestätigungslink per E-Mail. Über diesen Link lässt sich die Registrierung innerhalb von 24 Stunden abschließen.',
           '5. Unter „Konkurrenzen“ auslosen, Vorschau prüfen, starten. Was Spieler und Zuschauer sehen, stellst du unter „Einstellungen“ ein.',
@@ -217,6 +217,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
           'Bei Gleichstand entscheiden der Reihe nach: mehr Pluspunkte, weniger Minuspunkte, Satzdifferenz und Balldifferenz aller Gruppenspiele, dann die Spiele der Gleichstehenden untereinander, zuletzt das Los. Nach ITTF zählt der direkte Vergleich zuerst.',
           'Zieht jemand zurück, werden nach der Wettspielordnung seine Spiele gestrichen (umschaltbar: gespielte bleiben, der Rest gilt als kampflos verloren). Bei Gruppen + Platzierungsgruppen gilt das je Stufe: Ein Rückzug in der Platzierungsrunde ändert die Vorrundentabellen nicht.',
           'War der Rückzug ein Versehen, nimmt „Spielt wieder mit“ ihn zurück – solange dadurch kein Spiel mit Ergebnis anders ausginge (im K.-o. also nicht mehr, wenn der Gegner schon weitergespielt hat).',
+          'Fällt jemand im laufenden Turnier aus (z. B. Krankheit) und sind die Gegner einverstanden, kann die Turnierleitung unter „Teilnehmer“ → „Teilnehmer je Konkurrenz“ → „Spieler ersetzen“ einen anderen Spieler einsetzen (Einzel, Doppel, Mixed). Er übernimmt den Startplatz mit den bisherigen Ergebnissen; gespielte Spiele zeigen „gespielt von …“. Das geht nur, solange kein Spiel des Startplatzes am Tisch steht, ohne Ergebnis beendet oder strittig ist. Einen Grund speichert die App bewusst nicht. In Mannschaften tauscht die Leitung den Spieler über „Mannschaften bearbeiten“ aus.',
         ],
       },
     ],
@@ -314,7 +315,10 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Aufbau',
         text: [
-          'Oben die Tische als farbige Kacheln: grün = frei, gelb = aufgerufen, rot = Spiel läuft. Mit „Tischreihen 1–4“ stehen die Kacheln so wie die Tische in der Halle. Darunter die offenen Spiele je Konkurrenz und der Bereich „Ergebnisse eintragen“. Die Spielerliste steht links oder rechts und lässt sich ausblenden; am Handy und Tablet steht sie oben und wird bei Bedarf eingeblendet.',
+          'Im dunklen Balken oben: „Spielerliste ein-/ausblenden“, die Farberklärung der Tische (grün = frei, gelb = aufgerufen, rot = Spiel läuft, rot gestrichelt = Pause), die Automatik, das Zahnrad und die Uhr. Über das Zahnrad stellst du die Tischreihen (1–4, so wie die Tische in der Halle stehen), die Seite der Spielerliste (links oder rechts) und – als Turnierleitung – die Anzahl der Tische ein.',
+          'Jede Tischkachel zeigt, seit wann aufgerufen ist bzw. gespielt wird („seit 12 Min.“, „seit 1 Std. 5 Min.“), die Namen kurz als „Vorname N.“ und darunter die Konkurrenz des Spiels. „Start“, „Zurück“ und „Spielende“ stehen auf breiten Kacheln neben den Namen, auf schmalen darunter.',
+          'Darunter die offenen Spiele je Konkurrenz – je nach Bildschirmbreite in mehreren Spalten – mit voraussichtlichem Beginn („ca. 14:35“) und dem Knopf „Planen“ (Tisch und/oder Uhrzeit vorab festlegen, nur Leitung), daneben der Bereich „Ergebnisse eintragen“. Am Handy und Tablet steht die Spielerliste oben und wird bei Bedarf eingeblendet.',
+          'Die Anzahl der Tische lässt sich auch im laufenden Turnier ändern (Zahnrad oder Reiter „Tische“ → „Aufruf auf diesem Gerät“). Wird ein Tisch weggenommen, auf dem gerade gespielt wird, bleibt er gestrichelt sichtbar, bis das Spiel beendet ist, und wird danach nicht mehr belegt.',
           'Jede Konkurrenz hat ein Kürzel (z. B. „HA“ für „Herren A“). Die App schlägt es aus dem Namen vor; ändern lässt es sich in den Einstellungen der Konkurrenz.',
         ],
       },
@@ -335,7 +339,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Pause',
         text: [
-          'In der Spielerliste Dauer wählen (10, 15 oder 30 Minuten), Spieler anhaken und „In Pause schicken“. Ihre Spiele werden rot gestrichelt markiert und weder von Hand noch automatisch aufgerufen. Wer gerade am Tisch steht, wird übersprungen. Die Pause endet von selbst oder vorher über das × am Spieler bzw. „Pause beenden“.',
+          'In der Spielerliste Dauer wählen (10, 15 oder 30 Minuten), Spieler anhaken und „In Pause“. Ihre Spiele werden rot gestrichelt markiert und weder von Hand noch automatisch aufgerufen. Wer gerade am Tisch steht, wird übersprungen. Die Pause endet von selbst oder vorher über das × am Spieler bzw. „Pause beenden“.',
         ],
       },
       {
@@ -348,7 +352,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Spielerliste',
         text: [
-          'Sortieren nach Gruppe, Klasse, Verein oder Alphabet (Vor- oder Nachname). Die farbigen Knöpfe neben der Liste zeigen nur die Spieler eines Vereins, einer Gruppe, einer Klasse bzw. eines Anfangsbuchstabens. An jedem Spieler steht, ob er spielt, aufgerufen ist, Pause macht oder wie lange er schon wartet.',
+          'Sortieren nach Gruppe, Klasse, Verein oder A–Z und „Name nach“ Vor- oder Nachname: einfach auf das Wort tippen, die Wahl ist unterstrichen. Dieselbe Sortierung und dieselben Farbfilter gibt es im Reiter „Teilnehmer“. Die farbigen Knöpfe neben der Liste zeigen nur die Spieler eines Vereins, einer Gruppe, einer Klasse bzw. eines Anfangsbuchstabens. An jedem Spieler steht, ob er spielt, aufgerufen ist, Pause macht oder wie lange er schon wartet.',
         ],
       },
     ],
@@ -492,12 +496,12 @@ export const HANDBUCH: HandbuchKapitel[] = [
     id: 'kasse',
     titel: 'Kasse, Check-in und Quittungen',
     fuer: ['leitung', 'helfer'],
-    einleitung: 'Im Reiter „Kasse & Check-in“ checkst du Spieler am Turniertag ein und buchst das Startgeld.',
+    einleitung: 'Im Reiter „Kasse & Check-in“ checkst du Spieler am Turniertag ein und buchst das Startgeld. Oben stehen Check-in-Stand und Knöpfe, darunter die Meldungen (Da/Nicht da, je nach Breite mehrspaltig); Beträge und Siegprämien klappst du ganz unten unter „Beträge und Siegprämien“ auf.',
     abschnitte: [
       {
         titel: 'Siegprämien',
         text: [
-          'Unter „Kasse & Check-in“ → „Siegprämien“ richtet die Turnierleitung je Konkurrenz mit Startgeld eine Prämie ein: Einbehalt des Vereins (Prozent oder fester Betrag) und Verteilung (Prozent-Vorlage wie 50/30/20 oder feste Beträge je Platz).',
+          'Unter „Kasse & Check-in“ → „Beträge und Siegprämien“ richtet die Turnierleitung je Konkurrenz mit Startgeld eine Prämie ein: Einbehalt des Vereins (Prozent oder fester Betrag) und Verteilung (Prozent-Vorlage wie 50/30/20 oder feste Beträge je Platz).',
           'Grundlage ist nur das tatsächlich bezahlte Startgeld (Erlassenes zählt nicht). Beträge werden auf volle Euro abgerundet, der Rest bleibt beim Verein. Geteilte Plätze teilen sich die Prämien, je Paar bzw. Mannschaft gibt es eine. Bis zum Ende der Konkurrenz steht „voraussichtlich“.',
           'Ausgezahlt wird an der Kasse mit Beleg (Unterschrift der Empfängerin bzw. des Empfängers); eine falsche Auszahlung storniert die Turnierleitung. Bitte vor dem ersten Einsatz den Hinweis zur Gemeinnützigkeit (§ 67a AO) mit eurer Steuerberatung klären.',
         ],

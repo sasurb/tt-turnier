@@ -12,10 +12,44 @@
   import { hobbyStufe } from '../../engine/stufen';
   import { imPool, pool, poolLaden, poolSpeichern } from '../../pool.svelte';
   import { klassenLaden } from '../../klassen.svelte';
+  import { anzeigeName, filtern, kategorienVon, kontext, zeilenVon, type Sortierung } from '../../spielerliste';
   import Hilfe from '../Hilfe.svelte';
+  import SpielerFilter from '../SpielerFilter.svelte';
   import SpielerForm from './SpielerForm.svelte';
 
-  let { z, eintragen }: { z: TurnierZustand; eintragen: (art: string, d: Record<string, unknown>) => Promise<unknown> } = $props();
+  /**
+   * Karteireiter „Alle Teilnehmer“ (ab 0.21): Teilnehmer anlegen, aus dem Spielerpool übernehmen, bearbeiten und
+   * entfernen. Die Liste steht je nach Breite in mehreren Spalten und lässt sich wie die Spielerliste im Leitstand
+   * sortieren und filtern (Gruppe, Klasse, Verein, A–Z; Farbfilter, Suche).
+   */
+  let { z, turnierId, eintragen }: { z: TurnierZustand; turnierId: string; eintragen: (art: string, d: Record<string, unknown>) => Promise<unknown> } = $props();
+
+  /* ---------- Sortierung und Filter (je Gerät gemerkt) ---------- */
+  const LISTE_SCHLUESSEL = 'tt-teilnehmerliste';
+  function listeLesen(): { sort: Sortierung; nachVorname: boolean } {
+    try {
+      const x = JSON.parse(localStorage.getItem(LISTE_SCHLUESSEL) ?? 'null') as { sort?: string; nachVorname?: boolean } | null;
+      return { sort: (['gruppe', 'klasse', 'verein', 'name'] as const).includes(x?.sort as Sortierung) ? (x!.sort as Sortierung) : 'verein', nachVorname: x?.nachVorname !== false };
+    } catch {
+      return { sort: 'verein', nachVorname: true };
+    }
+  }
+  let liste = $state(listeLesen());
+  function listeSetzen(neu: Partial<{ sort: Sortierung; nachVorname: boolean }>) {
+    liste = { ...liste, ...neu };
+    filter = null;
+    try {
+      localStorage.setItem(LISTE_SCHLUESSEL, JSON.stringify(liste));
+    } catch {
+      /* ohne Speicher nur bis zum Neuladen */
+    }
+  }
+  let listeSuche = $state('');
+  let filter = $state<string | null>(null);
+  const lk = $derived(kontext(z, liste.sort, liste.nachVorname));
+  const kategorien = $derived(kategorienVon(lk, z.spielerReihe));
+  const aktiverFilter = $derived(filter && kategorien.some((k) => k.schluessel === filter) ? filter : null);
+  const zeilen = $derived(zeilenVon(lk, filtern(lk, z.spielerReihe, listeSuche, aktiverFilter)));
 
   let modus = $state<'' | 'pool' | 'neu'>('');
   let bearbeite = $state<string | null>(null);
@@ -136,8 +170,7 @@
 
 </script>
 
-<details class="karte abschnitt" open data-testid="abschnitt-spieler">
-  <summary><h2 class="titel">{T.tspieler.titel} <span class="leise">({z.spielerReihe.length})</span></h2></summary>
+<section class="karte abschnitt" data-testid="abschnitt-spieler" aria-label={T.tspieler.titel}>
   <div class="reihe">
     <button class:zweit={modus !== 'pool'} onclick={() => (modus = modus === 'pool' ? '' : 'pool')} aria-expanded={modus === 'pool'}>{T.tspieler.ausPool}</button>
     <button class:zweit={modus !== 'neu'} onclick={() => (modus = modus === 'neu' ? '' : 'neu')} aria-expanded={modus === 'neu'}>+ {T.tspieler.neu}</button>
@@ -177,7 +210,7 @@
       <input type="search" bind:value={suche} placeholder={T.tspieler.suchen} aria-label={T.tspieler.suchen} />
       {#if pool.fehler}<p class="leise">{T.pool.offline}</p>{/if}
       {#if pool.liste.length === 0}
-        <p class="leise">{T.tspieler.poolLeer} <a href={linkZu('pool')}>{T.tspieler.zumPool}</a></p>
+        <p class="leise">{T.tspieler.poolLeer} <a href={linkZu(`t/${turnierId}/pool`)}>{T.tspieler.zumPool}</a></p>
       {:else}
         <ul class="auswahl">
           {#each treffer as p (p.id)}
@@ -192,7 +225,7 @@
         </ul>
         <div class="reihe">
           <button class="ok" disabled={!gewaehlt.length} onclick={ausPoolUebernehmen}>{T.tspieler.uebernehmen} ({gewaehlt.length})</button>
-          <a href={linkZu('pool')} class="leise">{T.tspieler.zumPool}</a>
+          <a href={linkZu(`t/${turnierId}/pool`)} class="leise">{T.tspieler.zumPool}</a>
         </div>
       {/if}
     </div>
@@ -200,47 +233,68 @@
     <SpielerForm angaben={z.angaben} mitPool {vereine} knopf={T.tspieler.hinzufuegen} speichern={neuAnlegen} abbrechen={() => (modus = '')} />
   {/if}
 
+  {#if bearbeite && z.spieler[bearbeite]}
+    {@const id = bearbeite}
+    <div class="bearbeiten" data-testid="spieler-bearbeiten">
+      <h3>{T.tspieler.bearbeitenTitel(spielerName(z.spieler[id]))}</h3>
+      <SpielerForm angaben={z.angaben} {vereine} start={z.spieler[id]!} knopf={T.tspieler.speichern} speichern={(d) => aendern(id, d)} abbrechen={() => (bearbeite = null)} />
+    </div>
+  {/if}
+
   {#if z.spielerReihe.length === 0}
     <p class="leise">{T.tspieler.leer}</p>
   {:else}
-    <ul class="liste spieler">
-      {#each z.spielerReihe as id (id)}
-        {@const s = z.spieler[id]!}
-        <li>
-          {#if bearbeite === id}
-            <SpielerForm angaben={z.angaben} {vereine} start={s} knopf={T.tspieler.speichern} speichern={(d) => aendern(id, d)} abbrechen={() => (bearbeite = null)} />
-          {:else}
-            <div class="zeile">
-              <span class="wachsen">
-                <strong>{spielerName(s)}</strong>
-                <span class="leise">
-                  {s.verein}{#each z.angaben as a (a)}{#if s[a] != null && s[a] !== ''}{' · '}{a === 'geschlecht' ? T.tspieler.geschlechter[String(s[a])] : a === 'ttr' && s.ttrGeschaetzt ? T.einstufung.stufe(s.ttr!, hobbyStufe(s.ttr!)?.id ?? null) : s[a]}{/if}{/each}
-                </span>
-                {#if z.konkurrenzReihe.length}
-                  {@const t = teilnahmen(z, id)}
-                  {#if z.spieler[id]?.begleitung}
-                    <span class="leise teilnahmen" data-testid="teilnahmen">{T.tspieler.begleitungMarke}</span>
-                  {:else}
-                    <span class="leise teilnahmen" class:keine={!t.length} data-testid="teilnahmen">{t.length ? T.tspieler.spieltIn(t.map((k) => z.konkurrenzen[k]!.einst.name).join(', ')) : T.tspieler.spieltNirgends}</span>
-                  {/if}
-                {/if}
+    <div class="filter-ort">
+      <SpielerFilter
+        id="teilnehmer"
+        sort={liste.sort}
+        nachVorname={liste.nachVorname}
+        bind:suche={listeSuche}
+        filter={aktiverFilter}
+        {kategorien}
+        chips
+        sortSetzen={(w) => listeSetzen({ sort: w })}
+        nameSetzen={(v) => listeSetzen({ nachVorname: v })}
+        filterSetzen={(f) => (filter = f)}
+      />
+    </div>
+    <ul class="spieler" data-testid="teilnehmer-liste">
+      {#each zeilen as zeile (zeile.k.schluessel)}
+        <li class="kopfzeile"><i style="background:{zeile.k.farbe}" aria-hidden="true"></i>{zeile.k.titel} <span class="leise">({zeile.ids.length})</span></li>
+        {#each zeile.ids as id (id)}
+          {@const s = z.spieler[id]!}
+          <li class="eintrag" class:aktiv={bearbeite === id} style="border-left-color:{zeile.k.farbe}">
+            <span class="wachsen">
+              <strong>{anzeigeName(s, liste.nachVorname)}</strong>
+              <span class="leise meta">
+                {s.verein}{#each z.angaben as a (a)}{#if s[a] != null && s[a] !== ''}{' · '}{a === 'geschlecht' ? T.tspieler.geschlechter[String(s[a])] : a === 'ttr' && s.ttrGeschaetzt ? T.einstufung.stufe(s.ttr!, hobbyStufe(s.ttr!)?.id ?? null) : s[a]}{/if}{/each}
               </span>
-              <button class="zweit klein" onclick={() => (bearbeite = id)}>{T.tspieler.bearbeiten}</button>
+              {#if z.konkurrenzReihe.length}
+                {@const t = teilnahmen(z, id)}
+                {#if s.begleitung}
+                  <span class="leise teilnahmen" data-testid="teilnahmen">{T.tspieler.begleitungMarke}</span>
+                {:else}
+                  <span class="leise teilnahmen" class:keine={!t.length} data-testid="teilnahmen">{t.length ? T.tspieler.spieltIn(t.map((k) => z.konkurrenzen[k]!.einst.name).join(', ')) : T.tspieler.spieltNirgends}</span>
+                {/if}
+              {/if}
+            </span>
+            <span class="aktionen">
+              <button class="zweit klein" onclick={() => (bearbeite = id)} aria-label="{T.tspieler.bearbeiten}: {spielerName(s)}">{T.tspieler.bearbeiten}</button>
               {#if !spieltSchon(id)}
                 <button class="gefahr klein" aria-label="{T.tspieler.entfernen}: {spielerName(s)}" onclick={() => entfernen(id)}>✕</button>
               {/if}
-            </div>
-          {/if}
-        </li>
+            </span>
+          </li>
+        {/each}
+      {:else}
+        <li class="leise leer">{T.leitstand.keineSpieler}</li>
       {/each}
     </ul>
   {/if}
   <p class="leise">{T.tspieler.angabenTitel}: Name, Verein{#each z.angaben as a (a)}, {angabenText[a]}{/each}<Hilfe text={T.tspieler.angabenOrt} /></p>
-</details>
+</section>
 
 <style>
-  .abschnitt > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-  .abschnitt > summary .titel { font-size: 1.2rem; margin: 0; }
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 6px 0; }
   .haken input { width: 22px; height: 22px; min-height: 0; flex: none; }
   .haken.aus { opacity: 0.55; }
@@ -250,13 +304,24 @@
   .melden-in .haken { min-height: 44px; margin: 0; }
   .auswahl { list-style: none; padding: 0; margin: 8px 0; max-height: 22rem; overflow-y: auto; border: 1px solid var(--linie); border-radius: 10px; }
   .auswahl li { padding: 2px 12px; border-bottom: 1px solid var(--linie); }
-  .spieler { margin-top: 12px; }
+  .filter-ort { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--linie); }
+  .bearbeiten { margin-top: 14px; padding: 12px; border: 2px solid var(--blau); border-radius: 12px; }
+  .bearbeiten h3 { margin: 0 0 6px; font-size: 1.05rem; }
+  /* Mehrspaltig je nach Breite (ab 0.21), Gruppenköpfe über die ganze Breite */
+  .spieler { list-style: none; padding: 0; margin: 10px 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 6px 10px; }
+  .kopfzeile { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; font-weight: 800; }
+  .kopfzeile i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .eintrag { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 6px 4px 10px; border: 1px solid var(--linie); border-left: 6px solid; border-radius: 8px; background: var(--flaeche); }
+  .eintrag.aktiv { outline: 2px solid var(--blau); }
+  .eintrag .wachsen { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .eintrag strong, .eintrag .meta { overflow-wrap: anywhere; }
+  .meta { font-size: 0.9rem; }
+  .aktionen { display: flex; gap: 4px; flex: none; }
+  .leer { grid-column: 1 / -1; }
   .teilnahmen { font-size: 0.9rem; }
   .teilnahmen.keine { color: var(--orange-text); font-weight: 600; }
   .ohne { margin-top: 12px; }
   .ohne p { margin: 4px 0; }
   .ohne .reihe { align-items: center; }
   .ohne select { flex: 1 1 12rem; }
-  .zeile { display: flex; align-items: center; gap: 8px; }
-  .zeile .wachsen { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 </style>

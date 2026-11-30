@@ -10,9 +10,9 @@
   import { T } from '../../texte';
   import { name, nameLang, teilnehmerDaten, zulassungsHinweise } from '../../engine/abfragen';
   import { kurzId } from '../../engine/ids';
-  import { gruppenName, spielerName, type KonkurrenzZustand } from '../../engine/modell';
+  import { gruppenName, spielerName, uhrzeitText, type KonkurrenzZustand } from '../../engine/modell';
   import { mischen, zufallAus, neuerZufallswert } from '../../engine/zufall';
-  import { begonnen, erstePhase, nachmeldePlaetzeKo, rueckzugZuruecknehmenPruefen, teilnehmerVon, zurueckgezogen, type TurnierZustand } from '../../engine/zustand';
+  import { begonnen, ersetzenPruefen, erstePhase, nachmeldePlaetzeKo, rueckzugZuruecknehmenPruefen, spielerVon, teilnehmerVon, zurueckgezogen, type TurnierZustand } from '../../engine/zustand';
   import Hilfe from '../Hilfe.svelte';
   import { istRundenModus } from '../../engine/runden';
   import { alsEineAktion } from '../../aktion';
@@ -151,6 +151,27 @@
     nachWer2 = '';
     nachPlatz = null;
   }
+  /* ---------- Ersetzen (ab 0.21): Einzel, Doppel, Mixed ---------- */
+  const ersetzbar = $derived(gestartet && k.status !== 'beendet' && !mannschaft);
+  /** Spieler, die gerade für einen aktiven Startplatz spielen */
+  const ersAltListe = $derived(aktive.flatMap((tn) => spielerVon(k, tn)));
+  const ersNeuListe = $derived(freieSpieler.filter((id) => !z.spieler[id]?.begleitung));
+  let ersAlt = $state('');
+  let ersNeu = $state('');
+  let ersHinweis = $state('');
+  const ersGrund = $derived(ersAlt && ersNeu ? ersetzenPruefen(z, k, { alt: ersAlt, neu: ersNeu }) : null);
+  async function ersetzen() {
+    ersHinweis = '';
+    if (!ersAlt || !ersNeu || typeof ersGrund === 'string') return;
+    const alt = spielerName(z.spieler[ersAlt]);
+    const neu = spielerName(z.spieler[ersNeu]);
+    if (!confirm(T.konk.ersetzenFrage(alt, neu, k.einst.name))) return;
+    await los(ART.spielerErsetzt, { konkurrenz: k.id, alt: ersAlt, neu: ersNeu });
+    if (!fehler) ersHinweis = T.konk.ersetzenFertig(alt, neu);
+    ersAlt = '';
+    ersNeu = '';
+  }
+
   /** Ausdrücklich Zurückgezogene, deren Rückzug sich zurücknehmen lässt (mit Grund, falls nicht) */
   const zurueckholbar = $derived(k.rueckzuege.map((r) => ({ id: r.teilnehmer, grund: rueckzugZuruecknehmenPruefen(k, r.teilnehmer) })));
   async function wiederDabei(id: string) {
@@ -290,6 +311,39 @@
     {#if nachHinweis}<p class="meldung ok" role="status">{nachHinweis}</p>{/if}
   {/if}
 
+  {#if ersetzbar}
+    <h3>{T.konk.ersetzenTitel}<Hilfe text={T.konk.ersetzenHilfe} /></h3>
+    {#if !ersNeuListe.length || !ersAltListe.length}
+      <p class="leise">{T.konk.ersetzenKeine}</p>
+    {:else}
+      <div class="nach-form" data-testid="ersetzen">
+        <div>
+          <label for="ea-{k.id}{liste ? '-t' : ''}">{T.konk.ersetzenAlt}</label>
+          <select id="ea-{k.id}{liste ? '-t' : ''}" bind:value={ersAlt}>
+            <option value="">–</option>
+            {#each ersAltListe as id (id)}<option value={id}>{spielerName(z.spieler[id])}</option>{/each}
+          </select>
+        </div>
+        <div>
+          <label for="en-{k.id}{liste ? '-t' : ''}">{T.konk.ersetzenNeu}</label>
+          <select id="en-{k.id}{liste ? '-t' : ''}" bind:value={ersNeu}>
+            <option value="">–</option>
+            {#each ersNeuListe as id (id)}<option value={id}>{spielerName(z.spieler[id])}</option>{/each}
+          </select>
+        </div>
+        <button class="warn" disabled={!ersAlt || !ersNeu || typeof ersGrund === 'string'} onclick={ersetzen} data-testid="ersetzen-knopf">{T.konk.ersetzenKnopf}</button>
+      </div>
+      {#if typeof ersGrund === 'string'}<p class="meldung info" role="status">{ersGrund}</p>{/if}
+    {/if}
+    {#if ersHinweis}<p class="meldung ok" role="status">{ersHinweis}</p>{/if}
+  {/if}
+  {#if k.ersetzungen?.length}
+    <h3>{T.konk.ersetztTitel}</h3>
+    <ul class="liste" data-testid="ersetzungen">
+      {#each k.ersetzungen as e, i (i)}<li>{T.konk.ersetztEintrag(z.spieler[e.alt] ? spielerName(z.spieler[e.alt]) : T.konk.entfernterSpieler, z.spieler[e.neu] ? spielerName(z.spieler[e.neu]) : T.konk.entfernterSpieler, uhrzeitText(Date.parse(e.zeit)))}</li>{/each}
+    </ul>
+  {/if}
+
   {#if k.status !== 'beendet' && aktive.length}
     <h3>{T.konk.rueckzugTitel}<Hilfe text={T.konk.rueckzugText} /></h3>
     <div class="reihe">
@@ -323,10 +377,13 @@
   .haken input { width: 22px; height: 22px; min-height: 0; flex: none; margin-top: 1px; }
   .klein-haken { align-items: center; min-height: 44px; padding: 0; }
   .meldeliste { list-style: none; padding: 0; margin: 8px 0; max-height: 26rem; overflow-y: auto; }
+  /* ab 0.21 mehrspaltig je nach Breite */
+  ul.meldeliste:not(.nummeriert) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); column-gap: 18px; align-content: start; }
   .meldeliste li { border-bottom: 1px solid var(--linie); }
   .meldeliste li.reihe { padding: 6px 0; }
   .meldeliste li.leer { padding: 10px 0; border: 0; }
-  .nummeriert { list-style: decimal; padding-left: 2.2rem; }
+  .nummeriert { list-style: decimal; padding-left: 2.2rem; max-height: none; overflow: visible; column-width: 17rem; column-gap: 2.6rem; }
+  .nummeriert li { break-inside: avoid; }
   .nummeriert li { padding: 8px 0; }
   .nummeriert li > * { vertical-align: middle; }
   .nummeriert li.raus .wachsen { text-decoration: line-through; opacity: 0.7; }

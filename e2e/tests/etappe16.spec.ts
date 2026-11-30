@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { reiterOeffnen } from './hilfen';
+import { reiterOeffnen, teilnehmerTab } from './hilfen';
 import { mkdirSync } from 'node:fs';
 
 /**
@@ -235,6 +235,7 @@ test('Gruppen + Platzierungsgruppen: Vorrunde, Platzierungsrunde, Gesamtplatzier
 
   // Rückzug in der Platzierungsrunde und wieder zurücknehmen
   await reiterOeffnen(page, /^Teilnehmer/);
+  await teilnehmerTab(page, 'Teilnehmer je Konkurrenz');
   const abschnitt = page.getByTestId('abschnitt-konkurrenz').first();
   if (!(await abschnitt.getAttribute('open'))) await abschnitt.locator('summary').click();
   await abschnitt.getByRole('combobox', { name: 'Rückzug' }).selectOption({ index: 1 });

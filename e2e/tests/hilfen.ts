@@ -32,3 +32,11 @@ export async function angabenSetzen(page: Page, f: { tische?: string; angaben?: 
   await expect(angaben.getByText('Gespeichert.')).toBeVisible();
   await reiterOeffnen(page, /^Teilnehmer/);
 }
+
+/** Karteireiter im Reiter „Teilnehmer“ (ab 0.21): „Alle Teilnehmer“, „Online-Anmeldungen“, „Teilnehmer je Konkurrenz“ */
+export async function teilnehmerTab(page: Page, name: string | RegExp) {
+  const tabs = page.getByRole('navigation', { name: 'Karteireiter Teilnehmer' });
+  const link = tabs.getByRole('link', { name });
+  await link.click();
+  await expect(link).toHaveAttribute('aria-current', 'page');
+}

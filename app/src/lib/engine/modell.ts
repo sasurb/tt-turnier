@@ -473,6 +473,22 @@ export interface Spiel {
    * tisch = Tisch, an dem gespielt wurde; zeit = Spielende (zählt für Pausen und Wartezeit).
    */
   ende?: { zeit: string; tisch: number; tisch2: number | null } | null;
+  /**
+   * Ab 0.21: Wer das Spiel gespielt hat, wenn ein Spieler später ersetzt wurde (spieler.ersetzt) – Spieler-IDs je
+   * Seite zum Zeitpunkt der ersten Ersetzung. Für die Anzeige („gespielt von …“) und die App-Wertung.
+   */
+  vorher?: { a?: string[]; b?: string[] } | null;
+}
+
+/** Ab 0.21: Ersetzung eines Spielers in einer laufenden Konkurrenz */
+export interface Ersetzung {
+  /** bisheriger Spieler */
+  alt: string;
+  /** neuer Spieler */
+  neu: string;
+  /** Teilnehmer (Startplatz): Einzel = Spieler-ID (nach der Ersetzung die neue), Doppel = Paar-ID */
+  teilnehmer: string;
+  zeit: string;
 }
 
 export interface SpielPlan {
@@ -553,6 +569,8 @@ export interface KonkurrenzZustand {
   vorHauptrunde?: string[];
   /** Ab 0.18: Check-in dieser Konkurrenz abgeschlossen (Voraussetzung der Auslosung bei checkinPflicht) */
   checkinFertig: boolean;
+  /** Ab 0.21: Ersetzungen im laufenden Turnier, in Reihenfolge */
+  ersetzungen?: Ersetzung[];
 }
 
 export interface Warnung {

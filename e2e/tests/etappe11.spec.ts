@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { reiterOeffnen } from './hilfen';
+import { reiterOeffnen, teilnehmerTab } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 
@@ -47,10 +47,12 @@ test('Kasse & Check-in offline, Spieler-Rubrik, Angaben unter Konkurrenzen, Spie
   await expect(page.getByText('Verbunden')).toBeVisible();
   const tid = page.url().match(/#\/t\/([A-Z0-9-]+)/)![1]!;
 
-  // Spieler-Rubrik: Alle Teilnehmer und Online-Anmeldungen als aufklappbare Abschnitte, keine Angaben mehr dort
+  // Spieler-Rubrik: Alle Teilnehmer und Online-Anmeldungen als Karteireiter (ab 0.21), keine Angaben mehr dort
   await expect(nav(page).getByRole('link', { name: 'Anmeldungen' })).toHaveCount(0);
   await expect(page.getByTestId('abschnitt-spieler')).toBeVisible();
+  await teilnehmerTab(page, /Online-Anmeldungen/);
   await expect(page.getByTestId('abschnitt-anmeldungen')).toBeVisible();
+  await teilnehmerTab(page, /Alle Teilnehmer/);
   await expect(page.getByTestId('abschnitt-angaben')).toHaveCount(0);
 
   // Angaben im Turnier: erster Punkt unter Konkurrenzen
@@ -95,7 +97,7 @@ test('Kasse & Check-in offline, Spieler-Rubrik, Angaben unter Konkurrenzen, Spie
   const liste = await verein.getAttribute('list');
   const vorschlaege = await page.locator(`datalist#${liste} option`).evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
   expect(vorschlaege).toEqual(expect.arrayContaining(['TTC Nord', 'TSV Süd']));
-  await expect(page.getByRole('heading', { name: /Alle Teilnehmer \(3\)/ })).toBeVisible();
+  await expect(page.getByTestId('tab-alle')).toContainText('(3)');
   await layoutPruefen(page, page.locator('main'));
   await bild(page, 'e11-spieler-rubrik');
 

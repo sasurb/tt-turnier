@@ -515,7 +515,7 @@ public final class KernTest {
         z.setzePort(8080);
         String konto = rufe(z, "POST", "zentrale.anmelden", Json.obj(), null, null, true).t("token");
         A a = rufe(z, "GET", "info", null, null);
-        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.20.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
+        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.21.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Kassencup", "datum", "2027-02-01"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");
@@ -608,6 +608,21 @@ public final class KernTest {
             ev("k-0000113", "spieler.pause", Json.obj("spieler", liste("sp2"), "bis", "2026-11-13T10:10:00Z")))), spH, q("turnier", tid), false);
         pruefe(a.s == 200 && a.l("angenommen").size() == 1 && "k-0000113".equals(Json.alsObjekt(a.l("abgelehnt").get(0)).get("id")),
             "Leitstand: Spieler mit Helferrecht startet Spiele, vergibt aber keine Pausen");
+        // 0.21 Spieler ersetzen: nur Leitung, genau { konkurrenz, alt, neu } (wie PHP)
+        for (String tok : new String[] {ali, kasse, sp, spH}) {
+            a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("k-0000120", "spieler.ersetzt", Json.obj("konkurrenz", "k", "alt", "sp1", "neu", "sp2")))), tok, q("turnier", tid), false);
+            pruefe(a.s >= 400 || (a.s == 200 && a.l("angenommen").isEmpty() && a.l("abgelehnt").size() == 1), "Ersetzen: nur die Leitung");
+        }
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(
+            ev("k-0000121", "spieler.ersetzt", Json.obj("konkurrenz", "k", "alt", "sp1", "neu", "sp2", "grund", "krank")),
+            ev("k-0000122", "spieler.ersetzt", Json.obj("konkurrenz", "k", "alt", "sp1", "neu", "sp1")),
+            ev("k-0000123", "spieler.ersetzt", Json.obj("konkurrenz", "k", "alt", "SP1", "neu", "sp2")),
+            ev("k-0000124", "spieler.ersetzt", Json.obj("konkurrenz", "k", "alt", "sp1")),
+            ev("k-0000125", "spieler.ersetzt", Json.obj("konkurrenz", "k", "alt", "sp1", "neu", "sp2")))), leit, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").size() == 1 && "k-0000125".equals(Json.alsObjekt(a.l("angenommen").get(0)).get("id")) && a.l("abgelehnt").size() == 4,
+            "Ersetzen: Leitung – nur genau Konkurrenz, alter und neuer Spieler (kein Grund-Text, gültige IDs, verschieden)");
+        a = rufe(z, "POST", "events", Json.obj("ereignisse", liste("kein Objekt", ev("k-0000126", "test.notiz", Json.obj("text", "ok")))), leit, q("turnier", tid), false);
+        pruefe(a.s == 200 && a.l("angenommen").size() == 1 && a.l("abgelehnt").size() == 1, "Listenelement ohne Objekt einzeln abgelehnt (kein Fehler 500)");
         rufe(z, "POST", "code.helfer", Json.obj("turnier", tid, "bezug", "sp1", "helfer", false), leit);
         a = rufe(z, "POST", "konto.einstellungen", Json.obj("kasse", Json.obj("aussteller", "TTC", "iban", "DE00123")), konto);
         pruefe(a.s == 400, "Kasse im Konto: falsche IBAN abgewiesen");

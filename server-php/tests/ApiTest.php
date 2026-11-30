@@ -313,7 +313,7 @@ $mailer = new TestMailer();
 $api = neueApi($mailer);
 rufe($api, 'POST', 'setup', ['code' => 'einrichtung-123456', 'name' => 'Sascha', 'email' => 'admin@example.org', 'passwort' => 'geheim123']);
 [$s, $d] = rufe($api, 'GET', 'info');
-pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.20.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
+pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.21.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
 $probe = ['name' => 'Probe', 'email' => 'probe@example.org', 'passwort' => 'probepass1', 'volljaehrig' => true, 'bedingungen' => true];
 [, $aufgabe] = rufe($api, 'GET', 'registrieraufgabe');
 pruefe($aufgabe['bits'] === 17, 'K6: 17 führende Nullbits sind der Standard');
@@ -977,7 +977,8 @@ pruefe(abgelehnt($s, $d), 'Leitstand: Spielerkennung ohne Helferrecht darf das n
 $code19 = array_values(array_filter($d['codes'] ?? [], fn($c) => $c['bezug'] === 'sp19'))[0]['code'] ?? '';
 rufe($api, 'POST', 'code.helfer', ['turnier' => $tid, 'bezug' => 'sp19', 'helfer' => true], $leit);
 [, $d] = rufe($api, 'POST', 'turnier.zugang', ['turnier' => $tid, 'code' => $code19]);
-[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => $leitstand('k19p')], $d['token'] ?? null, ['turnier' => $tid]);
+$d19tok = $d['token'] ?? null;
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => $leitstand('k19p')], $d19tok, ['turnier' => $tid]);
 pruefe($s === 200 && array_column($d['angenommen'], 'id') === ['k19p-000001', 'k19p-000002'] && array_column($d['abgelehnt'] ?? [], 'id') === ['k19p-000003', 'k19p-000004'],
     'Leitstand: Spieler mit Helferrecht trägt Start/Spielende ein, aber keine Pausen (sonst ließen sich Gegner ausbremsen)');
 $zukunft = gmdate('Y-m-d\\TH:i:s\\Z', $api->jetzt() + 3600);
@@ -997,6 +998,25 @@ pruefe($s === 200 && count($d['angenommen']) === 1, 'Leitstand: Leitung ordnet e
 $arten = array_column($d['ereignisse'], 'art');
 pruefe(in_array('spieler.pause', $arten, true) && in_array('spiel.gestartet', $arten, true) && in_array('tisch.konkurrenz', $arten, true),
     'Leitstand: Start, Pause und Tisch-Zuordnung sehen alle (alle Geräte rechnen gleich)');
+// 0.21 Spieler ersetzen: nur Leitung, Daten genau { konkurrenz, alt, neu }, kein Freitext (Gesundheitsdaten)
+$ers = fn(string $id, array $daten) => $ev19($id, 'spieler.ersetzt', $daten);
+foreach ([[$aliTok, 'Helfer mit Spielaufruf'], [$kasse, 'Kasse'], [$spTok, 'Spieler'], [$d19tok, 'Spieler mit Helferrecht']] as [$tok, $wer]) {
+    [$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => [$ers('k21-' . substr(md5($wer), 0, 6), ['konkurrenz' => 'k', 'alt' => 'sp1', 'neu' => 'sp2'])]], $tok, ['turnier' => $tid]);
+    pruefe(abgelehnt($s, $d), "Ersetzen: $wer darf das nicht");
+}
+[$s, $d] = rufe($api, 'POST', 'events', ['ereignisse' => [
+    $ers('k21-000001', ['konkurrenz' => 'k', 'alt' => 'sp1', 'neu' => 'sp2', 'grund' => 'krank']),
+    $ers('k21-000002', ['konkurrenz' => 'k', 'alt' => 'sp1', 'neu' => 'sp1']),
+    $ers('k21-000003', ['konkurrenz' => 'k', 'alt' => 'SP1', 'neu' => 'sp2']),
+    $ers('k21-000004', ['konkurrenz' => 'k', 'alt' => 'sp1']),
+    $ers('k21-000005', ['konkurrenz' => 'k', 'alt' => ['sp1'], 'neu' => 'sp2']),
+    $ers('k21-000006', ['konkurrenz' => 'k', 'alt' => 'sp1', 'neu' => 'sp2']),
+]], $leit, ['turnier' => $tid]);
+pruefe($s === 200 && array_column($d['angenommen'], 'id') === ['k21-000006']
+    && array_column($d['abgelehnt'] ?? [], 'id') === ['k21-000001', 'k21-000002', 'k21-000003', 'k21-000004', 'k21-000005'],
+    'Ersetzen: Leitung – nur genau Konkurrenz, alter und neuer Spieler (kein Grund-Text, gültige IDs, verschieden)');
+pruefe(Api::ersetzungPruefen((object)['neu' => 'b', 'alt' => 'a', 'konkurrenz' => 'k']) === null && Api::ersetzungPruefen([]) !== null && Api::ersetzungPruefen('x') !== null,
+    'Ersetzen: Prüfung unabhängig von der Reihenfolge der Felder, leere Angaben abgelehnt');
 [$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['kasse' => ['aussteller' => 'TTC Süd e. V.', 'iban' => 'DE00 1234', 'ust' => 'befreit']], $konto);
 pruefe($s === 400, 'Konto-Vorgabe Kasse: falsche IBAN abgewiesen');
 [$s, $d] = rufe($api, 'POST', 'konto.einstellungen', ['kasse' => ['aussteller' => 'TTC Süd e. V.', 'iban' => 'de89 3704 0044 0532 0130 00', 'ust' => 'befreit', 'ustSatz' => 7]], $konto);

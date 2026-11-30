@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { reiterOeffnen } from './hilfen';
+import { reiterOeffnen, teilnehmerTab } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 
@@ -66,12 +66,13 @@ test('Teilnehmer je Konkurrenz und Reiter Spielerpool', async ({ page }, info) =
 
     const teilnehmer = nav(page).getByRole('link', { name: /^Teilnehmer/ });
     await expect(teilnehmer).toHaveAttribute('aria-current', 'page');
-    await expect(nav(page).getByRole('link')).toHaveText(['Spiele', 'Tabellen', 'Teilnehmer']);
+    // ab 0.21: „Tabellen“ erst, wenn eine Konkurrenz läuft
+    await expect(nav(page).getByRole('link')).toHaveText(['Spiele', 'Teilnehmer']);
     await mehr.focus();
     await mehr.press('Enter');
     await expect(mehr).toHaveAttribute('aria-expanded', 'true');
     await expect(nav(page).getByRole('link')).toHaveText([
-      'Spiele', 'Tabellen', 'Teilnehmer', 'Kasse & Check-in', 'Konkurrenzen',
+      'Spiele', 'Teilnehmer', 'Kasse & Check-in', 'Konkurrenzen',
       'Zugänge', 'Drucken', 'Spielerpool', 'Einstellungen',
     ]);
     await mehr.press('Space');
@@ -86,8 +87,10 @@ test('Teilnehmer je Konkurrenz und Reiter Spielerpool', async ({ page }, info) =
   expect(reiter.map((r) => r.trim())).not.toContain('Spieler');
   expect(reiter.some((r) => r.startsWith('Teilnehmer'))).toBe(true);
   expect(reiter.slice(-2).map((r) => r.trim())).toEqual(['Spielerpool', 'Einstellungen']);
-  await expect(page.getByRole('heading', { name: /Alle Teilnehmer \(0\)/ })).toBeVisible();
+  await expect(page.getByTestId('tab-alle')).toContainText('(0)');
+  await teilnehmerTab(page, 'Teilnehmer je Konkurrenz');
   await expect(page.getByText('Noch keine Konkurrenz angelegt.')).toBeVisible();
+  await teilnehmerTab(page, /Alle Teilnehmer/);
 
   // Drei Konkurrenzen: zwei Einzel, ein Doppel
   await reiterOeffnen(page, 'Konkurrenzen');
@@ -120,9 +123,10 @@ test('Teilnehmer je Konkurrenz und Reiter Spielerpool', async ({ page }, info) =
     await expect(page.getByText(`${v} ${n} ✓`)).toBeVisible();
   }
   await page.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(page.getByRole('heading', { name: /Alle Teilnehmer \(5\)/ })).toBeVisible();
+  await expect(page.getByTestId('tab-alle')).toContainText('(5)');
 
-  // Je Konkurrenz ein eigener Abschnitt mit den Gemeldeten
+  // Je Konkurrenz ein eigener Abschnitt mit den Gemeldeten (ab 0.21 im Karteireiter)
+  await teilnehmerTab(page, 'Teilnehmer je Konkurrenz');
   const abschnitt = (name: string) => page.getByTestId('abschnitt-konkurrenz').filter({ has: page.getByRole('heading', { name, exact: true }) });
   await expect(page.getByTestId('abschnitt-konkurrenz')).toHaveCount(3);
   await expect(abschnitt('Herren').locator('summary')).toContainText('3 Teilnehmer');
@@ -146,6 +150,7 @@ test('Teilnehmer je Konkurrenz und Reiter Spielerpool', async ({ page }, info) =
   await expect(doppel.locator('summary')).toContainText('1 Paar');
   await expect(doppel.getByText('Anton Arm / Bernd Bach')).toBeVisible();
   // Gesamtliste zeigt, wer wo mitspielt
+  await teilnehmerTab(page, /Alle Teilnehmer/);
   const zeile = (name: string) => page.getByTestId('abschnitt-spieler').locator('li', { hasText: name });
   await expect(zeile('Anton Arm').getByTestId('teilnahmen')).toHaveText('Spielt in: Herren, Doppel');
   await expect(zeile('Eva Ems').getByTestId('teilnahmen')).toHaveText('Spielt in: Damen');
@@ -164,6 +169,7 @@ test('Teilnehmer je Konkurrenz und Reiter Spielerpool', async ({ page }, info) =
 
   // Laufende Konkurrenz: Liste der Teilnehmer, Nachmelden im Abschnitt
   await reiterOeffnen(page, /^Teilnehmer/);
+  await teilnehmerTab(page, 'Teilnehmer je Konkurrenz');
   const kid = await herren.getAttribute('data-konkurrenz');
   await page.goto(`./#/t/${tid}/teilnehmer/${kid}`);
   await expect(herren).toHaveAttribute('open', '');
@@ -206,7 +212,7 @@ test('Teilnehmer je Konkurrenz und Reiter Spielerpool', async ({ page }, info) =
   await page.getByRole('searchbox', { name: 'Suchen' }).first().fill(verein);
   await page.getByRole('checkbox', { name: new RegExp(`Paul Pool ${verein}`) }).check();
   await page.getByRole('button', { name: /Ins Turnier übernehmen/ }).click();
-  await expect(page.getByRole('heading', { name: /Alle Teilnehmer \(6\)/ })).toBeVisible();
+  await expect(page.getByTestId('tab-alle')).toContainText('(6)');
 
   expect(fehler).toEqual([]);
 });

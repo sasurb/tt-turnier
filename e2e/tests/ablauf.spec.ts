@@ -70,7 +70,7 @@ test('Konto anlegen, Online-Turnier, Mitleiten, Sicherung, Passwort vergessen, K
   // Turnierseite: ohne Spieler öffnet „Spieler“
   await expect(page.getByRole('heading', { name: `Herbstpokal ${geraet}` })).toBeVisible();
   await expect(page.getByText('Verbunden')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Alle Teilnehmer/ })).toBeVisible();
+  await expect(page.getByTestId('tab-alle')).toBeVisible();
   const spieler = [
     ['Anna', 'Alpha', 'TTC Nord', '1650'],
     ['Ben', 'Beta', 'TSV Süd', '1500'],
@@ -86,7 +86,7 @@ test('Konto anlegen, Online-Turnier, Mitleiten, Sicherung, Passwort vergessen, K
     await page.getByRole('button', { name: 'Hinzufügen' }).click();
     await expect(page.getByText(`${v} ${n} ✓`)).toBeVisible();
   }
-  await expect(page.getByRole('heading', { name: /Alle Teilnehmer \(4\)/ })).toBeVisible();
+  await expect(page.getByTestId('tab-alle')).toContainText('(4)');
   await bild(page, '05-spieler');
 
   // Konkurrenz: Jeder gegen jeden, alle melden, auslosen, starten

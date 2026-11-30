@@ -377,16 +377,25 @@ export interface TischStand {
   gesperrt: boolean;
   /** laufendes Spiel (aufgerufen, noch ohne Ergebnis) */
   spiel: Spiel | null;
+  /** Ab 0.21: Tisch liegt über der eingestellten Tischzahl – fällt weg, sobald sein Spiel beendet ist */
+  entfaellt?: boolean;
 }
 
 /** Alle Tische mit Belegung (Anzahl aus den Turnierangaben; ohne Angabe: so viele wie benutzt, mindestens 1) */
 export function tische(z: TurnierZustand): TischStand[] {
   const laufend = alleOffenenAufgerufenen(z);
-  const n = z.tische ?? Math.max(1, ...laufend.map((s) => s.tisch ?? 0), ...z.tischeGesperrt);
-  return Array.from({ length: n }, (_, i) => {
-    const nr = i + 1;
-    return { nr, gesperrt: z.tischeGesperrt.includes(nr), spiel: laufend.find((s) => s.tisch === nr || s.tisch2 === nr) ?? null };
-  });
+  const amTisch = laufend.flatMap((s) => [s.tisch ?? 0, s.tisch2 ?? 0]);
+  // Ab 0.21 lässt sich die Tischzahl im laufenden Turnier verringern: Ein Tisch mit Spiel bleibt, bis es beendet ist
+  const n = z.tische !== null ? Math.max(z.tische, ...amTisch) : Math.max(1, ...amTisch, ...z.tischeGesperrt);
+  const aus: TischStand[] = [];
+  for (let nr = 1; nr <= n; nr++) {
+    const spiel = laufend.find((s) => s.tisch === nr || s.tisch2 === nr) ?? null;
+    const entfaellt = z.tische !== null && nr > z.tische;
+    // Ein wegfallender Tisch ohne Spiel ist weg (nie frei, nicht mehr angezeigt)
+    if (entfaellt && !spiel) continue;
+    aus.push({ nr, gesperrt: z.tischeGesperrt.includes(nr), spiel, ...(entfaellt ? { entfaellt: true } : {}) });
+  }
+  return aus;
 }
 
 /** Spieler-IDs, die gerade an einem Tisch spielen oder pfeifen */
