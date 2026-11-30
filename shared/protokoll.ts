@@ -668,6 +668,8 @@ export interface PoolSpieler {
   appSpiele?: number;
   /** click-TT-Spieler-ID bzw. Lizenznummer (wie im Turnier) */
   lizenz?: string | null;
+  /** Ab 0.22: Spieler-Nummer auf TischtennisLive (TTVSH) für den Direktlink zum LivePZ-Verlauf */
+  ttlive?: number | null;
   /** Letzte Änderung (ISO), setzt der Server */
   geaendert?: string;
 }

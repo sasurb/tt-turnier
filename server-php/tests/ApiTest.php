@@ -313,7 +313,7 @@ $mailer = new TestMailer();
 $api = neueApi($mailer);
 rufe($api, 'POST', 'setup', ['code' => 'einrichtung-123456', 'name' => 'Sascha', 'email' => 'admin@example.org', 'passwort' => 'geheim123']);
 [$s, $d] = rufe($api, 'GET', 'info');
-pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.21.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
+pruefe($d['registrierung'] === true && $d['mail'] === true && $d['version'] === '0.22.0' && $d['nachrichten'] === true && $d['sparten'] === true && $d['aufgaben'] === true && $d['anmeldung'] === true && $d['codes'] === true && $d['kennungen'] === true, 'info: Registrierung, Mail, Codes und Kennungen bereit');
 $probe = ['name' => 'Probe', 'email' => 'probe@example.org', 'passwort' => 'probepass1', 'volljaehrig' => true, 'bedingungen' => true];
 [, $aufgabe] = rufe($api, 'GET', 'registrieraufgabe');
 pruefe($aufgabe['bits'] === 17, 'K6: 17 führende Nullbits sind der Standard');
@@ -689,13 +689,13 @@ rufe($api, 'POST', 'pool.speichern', ['spieler' => [['id' => 'p1', 'vorname' => 
 [, $d] = rufe($api, 'GET', 'pool', null, $vk);
 pruefe(count($d['spieler']) === 2 && $d['spieler'][0]['verein'] === 'TTC Neu', 'Pool ändern');
 [$s, $d] = rufe($api, 'POST', 'pool.speichern', ['spieler' => [
-    ['id' => 'h1', 'vorname' => "Han\nna", 'nachname' => 'H', 'verein' => '', 'ttr' => 1025, 'ttrGeschaetzt' => true, 'appSpiele' => 7, 'wertungTurniere' => ['12345678'], 'lizenz' => 'NU-123'],
-    ['id' => 'h2', 'vorname' => 'Hugo', 'nachname' => 'H', 'verein' => '', 'ttrGeschaetzt' => true, 'appSpiele' => -3, 'lizenz' => '<script>'],
+    ['id' => 'h1', 'vorname' => "Han\nna", 'nachname' => 'H', 'verein' => '', 'ttr' => 1025, 'ttrGeschaetzt' => true, 'appSpiele' => 7, 'wertungTurniere' => ['12345678'], 'lizenz' => 'NU-123', 'ttlive' => 22496],
+    ['id' => 'h2', 'vorname' => 'Hugo', 'nachname' => 'H', 'verein' => '', 'ttrGeschaetzt' => true, 'appSpiele' => -3, 'lizenz' => '<script>', 'ttlive' => '22496'],
 ]], $vk);
 $h = array_column($d['spieler'], null, 'id');
-pruefe($s === 200 && $h['h1']['ttrGeschaetzt'] === true && $h['h1']['appSpiele'] === 7 && $h['h1']['lizenz'] === 'NU-123' && $h['h1']['vorname'] === 'Hanna' && !isset($h['h1']['wertungTurniere']),
+pruefe($s === 200 && $h['h1']['ttrGeschaetzt'] === true && $h['h1']['appSpiele'] === 7 && $h['h1']['lizenz'] === 'NU-123' && $h['h1']['ttlive'] === 22496 && $h['h1']['vorname'] === 'Hanna' && !isset($h['h1']['wertungTurniere']),
     'Pool: geschätzter Wert, App-Spiele, Lizenz; Steuerzeichen entfernt; keine Turnierliste je Person');
-pruefe(!isset($h['h2']['ttrGeschaetzt']) && !isset($h['h2']['appSpiele']) && !isset($h['h2']['lizenz']), 'Pool: ungültige Zusatzfelder verworfen (geschätzt nur mit Wert)');
+pruefe(!isset($h['h2']['ttrGeschaetzt']) && !isset($h['h2']['appSpiele']) && !isset($h['h2']['lizenz']) && !isset($h['h2']['ttlive']), 'Pool: ungültige Zusatzfelder verworfen (geschätzt nur mit Wert)');
 [$s] = rufe($api, 'POST', 'pool.speichern', ['spieler' => [['id' => "h3\n", 'vorname' => 'X', 'nachname' => 'Y', 'verein' => '']]], $vk);
 pruefe($s === 400, 'Pool-ID mit Zeilenumbruch abgewiesen');
 rufe($api, 'POST', 'pool.loeschen', ['ids' => ['h1', 'h2']], $vk);
@@ -840,21 +840,21 @@ $codeLea = array_values(array_filter($d['codes'], fn($c) => $c['bezug'] === 'sp1
 [, $d] = rufe($api, 'POST', 'turnier.zugang', ['turnier' => $tid, 'code' => $codeLea]);
 $tokLea = $d['token'];
 rufe($api, 'POST', 'events', ['ereignisse' => [
-    ereignis('d7-000001', 'spieler.angelegt', ['id' => 'sp1', 'vorname' => 'Lea', 'nachname' => 'Löwe', 'verein' => 'TSV', 'ttr' => 1200, 'ttrGeschaetzt' => true, 'jahrgang' => 2012, 'geschlecht' => 'w', 'pool' => 'p-123']),
+    ereignis('d7-000001', 'spieler.angelegt', ['id' => 'sp1', 'vorname' => 'Lea', 'nachname' => 'Löwe', 'verein' => 'TSV', 'ttr' => 1200, 'ttrGeschaetzt' => true, 'jahrgang' => 2012, 'geschlecht' => 'w', 'pool' => 'p-123', 'abgleich' => ['quelle' => 'livepz', 'stand' => 'aktuell', 'am' => '2026-11-30', 'wert' => 1200, 'nr' => 22496]]),
     ereignis('d7-000002', 'spiel.aufgerufen', ['konkurrenz' => 'k1', 'spiel' => 'g0-a-b', 'tisch' => 2, 'schiri' => ['name' => 'Opa Paul']]),
     ereignis('d7-000003', 'spiel.aufgerufen', ['konkurrenz' => 'k1', 'spiel' => 'g0-a-c', 'tisch' => 3, 'schiri' => ['name' => 'Lea Löwe', 'spieler' => 'sp1']]),
 ]], $leit, ['turnier' => $tid]);
 [, $d] = rufe($api, 'GET', 'events', null, null, ['turnier' => $tid, 'ab' => '0']);
 $sp = $d['ereignisse'][0]['daten'];
 pruefe($d['sicht'] === 'zuschauer' && $sp['nachname'] === 'Löwe' && $sp['ttr'] === 1200 && $sp['verein'] === 'TSV', 'Zuschauer: Name, Verein und TTR bleiben');
-pruefe(!isset($sp['jahrgang']) && !isset($sp['geschlecht']) && !isset($sp['pool']) && !isset($sp['ttrGeschaetzt']), 'Zuschauer: kein Jahrgang, kein Geschlecht, kein Pool-Bezug, nicht „geschätzt“');
+pruefe(!isset($sp['jahrgang']) && !isset($sp['geschlecht']) && !isset($sp['pool']) && !isset($sp['ttrGeschaetzt']) && !isset($sp['abgleich']), 'Zuschauer: kein Jahrgang, kein Geschlecht, kein Pool-Bezug, nicht „geschätzt“, kein LivePZ-Abgleich');
 pruefe(!isset($d['ereignisse'][1]['daten']['schiri']) && $d['ereignisse'][1]['daten']['tisch'] === 2, 'Zuschauer: frei eingetippter Schiedsrichter fehlt, Aufruf bleibt');
 pruefe($d['ereignisse'][2]['daten']['schiri'] === ['spieler' => 'sp1'], 'Zuschauer: Schiedsrichter nur als Spieler-Bezug');
 pruefe(array_unique(array_map(fn($e) => $e['autor']['name'], $d['ereignisse'])) === [''], 'Zuschauer: keine Namen der Eintragenden');
 [, $d] = rufe($api, 'GET', 'events', null, $tokLea, ['turnier' => $tid, 'ab' => '0']);
-pruefe($d['sicht'] === 'spieler' && !isset($d['ereignisse'][0]['daten']['jahrgang']) && !isset($d['ereignisse'][0]['daten']['geschlecht']) && $d['ereignisse'][1]['daten']['schiri']['name'] === 'Opa Paul' && $d['ereignisse'][0]['autor']['name'] === 'TTC Süd', 'Spielerkennung: Namen und Schiedsrichter, aber kein Jahrgang/Geschlecht');
+pruefe($d['sicht'] === 'spieler' && !isset($d['ereignisse'][0]['daten']['abgleich']) && !isset($d['ereignisse'][0]['daten']['jahrgang']) && !isset($d['ereignisse'][0]['daten']['geschlecht']) && $d['ereignisse'][1]['daten']['schiri']['name'] === 'Opa Paul' && $d['ereignisse'][0]['autor']['name'] === 'TTC Süd', 'Spielerkennung: Namen und Schiedsrichter, aber kein Jahrgang/Geschlecht');
 [, $d] = rufe($api, 'GET', 'events', null, $leit, ['turnier' => $tid, 'ab' => '0']);
-pruefe($d['sicht'] === 'voll' && $d['ereignisse'][0]['daten']['jahrgang'] === 2012 && $d['ereignisse'][0]['daten']['pool'] === 'p-123', 'Leitung: alles sichtbar');
+pruefe($d['sicht'] === 'voll' && $d['ereignisse'][0]['daten']['jahrgang'] === 2012 && $d['ereignisse'][0]['daten']['pool'] === 'p-123' && $d['ereignisse'][0]['daten']['abgleich']['nr'] === 22496, 'Leitung: alles sichtbar');
 [, $d] = rufe($api, 'GET', 'events', null, str_repeat('ab', 32), ['turnier' => $tid, 'ab' => '0']);
 pruefe($d['sicht'] === 'zuschauer' && !isset($d['ereignisse'][0]['daten']['jahrgang']), 'ungültiges Token: wie Zuschauer');
 // Kurzform: nur die Leitung kann sie einschalten
@@ -1263,7 +1263,7 @@ $tid = $d['turnier']['id'];
 $leit = $d['token'];
 $ev10 = fn(string $id, string $art, array $daten) => ['id' => $id, 'art' => $art, 'daten' => $daten, 'zeit' => '2026-11-13T10:00:00Z', 'geraet' => 'geraet-n'];
 rufe($api, 'POST', 'events', ['ereignisse' => [
-    $ev10('e10-0001', 'spieler.angelegt', ['id' => 'anna', 'vorname' => 'Anna', 'nachname' => 'Arm', 'verein' => 'TTC', 'jahrgang' => 2010, 'lizenz' => 'NU-12345']),
+    $ev10('e10-0001', 'spieler.angelegt', ['id' => 'anna', 'vorname' => 'Anna', 'nachname' => 'Arm', 'verein' => 'TTC', 'jahrgang' => 2010, 'lizenz' => 'NU-12345', 'abgleich' => ['quelle' => 'livepz', 'stand' => 'aktuell', 'am' => '2026-11-30', 'wert' => null, 'nr' => 5]]),
     $ev10('e10-0002', 'spieler.angelegt', ['id' => 'bert', 'vorname' => 'Bert', 'nachname' => 'Bein', 'verein' => 'TTC']),
     $ev10('e10-0003', 'spieler.geaendert', ['id' => 'bert', 'verein' => 'SV Bein']),
     $ev10('e10-0004', 'spieler.angelegt', ['id' => 'cora', 'vorname' => 'Cora', 'nachname' => 'Copf', 'verein' => 'TTC']),
@@ -1300,8 +1300,8 @@ pruefe(in_array('bert:Bert/Bein/TTC', $namen($d), true) && !isset($d['filter']),
 $hc = array_values(array_filter($d['codes'], fn($c) => $c['bezug'] === 'h-auf'))[0]['code'];
 [, $d] = rufe($api, 'POST', 'turnier.zugang', ['turnier' => $tid, 'code' => $hc]);
 [, $d] = rufe($api, 'GET', 'events', null, $d['token'], ['turnier' => $tid, 'ab' => '0']);
-pruefe($d['sicht'] === 'helfer' && !isset($d['ereignisse'][0]['daten']['jahrgang']) && !isset($d['ereignisse'][0]['daten']['lizenz']) && $d['ereignisse'][0]['daten']['vorname'] === 'Anna',
-    'Helfer ohne Kasse: kein Jahrgang, keine Lizenz (Datensparsamkeit)');
+pruefe($d['sicht'] === 'helfer' && !isset($d['ereignisse'][0]['daten']['jahrgang']) && !isset($d['ereignisse'][0]['daten']['lizenz']) && !isset($d['ereignisse'][0]['daten']['abgleich']) && $d['ereignisse'][0]['daten']['vorname'] === 'Anna',
+    'Helfer ohne Kasse: kein Jahrgang, keine Lizenz, kein LivePZ-Abgleich (Datensparsamkeit)');
 rufe($api, 'POST', 'events', ['ereignisse' => [$ev10('e10-0007', 'eintrag.zurueckgenommen', ['ereignisse' => ['e10-0005'], 'zurueck' => true])]], $leit, ['turnier' => $tid]);
 [, $d] = rufe($api, 'GET', 'events', null, null, ['turnier' => $tid, 'ab' => '0']);
 pruefe(in_array('bert:Bert/Bein/TTC', $namen($d), true) && ($d['filter'] ?? null) !== $f1 && isset($d['filter']), 'Entfernen rückgängig: Name wieder da, Filter-Kennung ändert sich');

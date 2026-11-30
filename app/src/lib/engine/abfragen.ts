@@ -26,6 +26,7 @@ import { istRundenModus, rundenPlatzierungen } from './runden';
 import { mischen, zufallAus } from './zufall';
 import { systemVon } from './mannschaft';
 import { alleOffenenAufgerufenen, begonnen, inPause, erstePhase, gruppenTabelleVon, spielerVon, teilnehmerVon, vorrundenGruppen, zurueckgezogen, type TurnierZustand } from './zustand';
+import { abzugleichen, geprueft } from './livepz';
 
 /** Abfragen für die Oberfläche (rechnen nur, ändern nichts). */
 
@@ -732,4 +733,16 @@ export function sichtbar(z: TurnierZustand, k: KonkurrenzZustand): Veroeffentlic
 export function etwasVerdeckt(z: TurnierZustand): boolean {
   if (!z.veroeffentlichung.tabellen || !z.veroeffentlichung.ko) return true;
   return Object.values(z.konkurrenzen).some((k) => k.einst.veroeffentlichung && (!k.einst.veroeffentlichung.tabellen || !k.einst.veroeffentlichung.ko));
+}
+
+/**
+ * Ab 0.22: Wie viele Teilnehmende einer Konkurrenz sind noch nicht mit der gewählten Wertung (LivePZ/Q-TTR)
+ * abgeglichen? Begleitpersonen und Hobbyspieler mit geschätztem Wert zählen nicht; bei „eigene Werte“ 0.
+ */
+export function ungeprueftIn(z: TurnierZustand, k: KonkurrenzZustand): number {
+  if (z.wertung.quelle === 'eigen') return 0;
+  return z.spielerReihe.filter((id) => {
+    const s = z.spieler[id]!;
+    return abzugleichen(s) && !!teilnehmerVon(k, id) && !geprueft(s, z.wertung);
+  }).length;
 }

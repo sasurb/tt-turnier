@@ -10,7 +10,7 @@ namespace TtTurnier;
  */
 final class Api
 {
-    public const VERSION = '0.21.0';
+    public const VERSION = '0.22.0';
     public const PROTOKOLL = 1;
     private const MAX_EREIGNISSE = 200;
     private const MAX_JE_TURNIER = 50000;
@@ -1622,9 +1622,10 @@ final class Api
                 unset($d->kasse);
                 $e['daten'] = $d;
             } elseif (($e['art'] === 'spieler.angelegt' || $e['art'] === 'spieler.geaendert') && $e['daten'] instanceof \stdClass) {
-                // Datensparsamkeit (ab 0.12): Jahrgang, Geschlecht, Pool-Bezug, Lizenz und (ab 0.15) „geschätzt“ nur für Leitung und Kasse
+                // Datensparsamkeit (ab 0.12): Jahrgang, Geschlecht, Pool-Bezug, Lizenz, (ab 0.15) „geschätzt“ und (ab 0.22) der
+                // LivePZ-Abgleich (Prüfvermerk mit TTLive-Spieler-Nummer) nur für Leitung und Kasse
                 $d = clone $e['daten'];
-                unset($d->jahrgang, $d->geschlecht, $d->pool, $d->lizenz, $d->ttrGeschaetzt);
+                unset($d->jahrgang, $d->geschlecht, $d->pool, $d->lizenz, $d->ttrGeschaetzt, $d->abgleich);
                 $e['daten'] = $d;
             }
             return $e;
@@ -1652,7 +1653,7 @@ final class Api
         if ($e['art'] === 'turnier.daten') {
             unset($d->kasse); // Kasse und Bankverbindung nur für Leitung und Helfer
         } elseif ($e['art'] === 'spieler.angelegt' || $e['art'] === 'spieler.geaendert') {
-            unset($d->jahrgang, $d->geschlecht, $d->pool, $d->lizenz, $d->ttrGeschaetzt);
+            unset($d->jahrgang, $d->geschlecht, $d->pool, $d->lizenz, $d->ttrGeschaetzt, $d->abgleich);
             if (isset($d->id) && is_string($d->id) && isset($weg[$d->id])) {
                 // Entfernter Spieler: keine Angaben zur Person mehr (bleibt nur als Platzhalter im Protokoll)
                 $d = (object)(['id' => $d->id] + ($e['art'] === 'spieler.angelegt' ? ['vorname' => self::ENTFERNT_NAME, 'nachname' => '', 'verein' => ''] : []));
@@ -3424,6 +3425,11 @@ final class Api
         $li = $e['lizenz'] ?? null;
         if (is_string($li) && preg_match('/^[A-Za-z0-9-]{1,20}$/D', trim($li))) {
             $d['lizenz'] = trim($li);
+        }
+        // ab 0.22: Spieler-Nummer auf TischtennisLive (Direktlink zum LivePZ-Verlauf)
+        $tl = $e['ttlive'] ?? null;
+        if (is_int($tl) && $tl > 0 && $tl < 1000000000) {
+            $d['ttlive'] = $tl;
         }
         return [$id, $d];
     }

@@ -11,6 +11,7 @@
   import { linkZu } from '../router.svelte';
   import { euro } from '../engine/modell';
   import Hilfe from './Hilfe.svelte';
+  import { vereinsVorschlaege } from '../vereine';
 
   let { info, turnier, gesendet }: { info: AnmeldungInfo; turnier: string; gesendet: () => void } = $props();
 
@@ -138,7 +139,8 @@
     <label>{T.meldung.vorname}<input bind:value={leitung.vorname} autocomplete="given-name" maxlength="80" /></label>
     <label>{T.meldung.nachname}<input bind:value={leitung.nachname} autocomplete="family-name" maxlength="80" /></label>
   </div>
-  <label>{T.meldung.gruppe.verein}<input bind:value={leitung.verein} autocomplete="organization" maxlength="120" /></label>
+  <label>{T.meldung.gruppe.verein}<input bind:value={leitung.verein} autocomplete="organization" maxlength="120" list="gruppe-vereine" /></label>
+  <datalist id="gruppe-vereine">{#each vereinsVorschlaege() as v (v)}<option value={v}></option>{/each}</datalist>
   <div class="label-zeile"><label for="g-email">{T.meldung.email}</label><Hilfe text={T.meldung.emailHilfe} /></div>
   <input id="g-email" type="email" bind:value={leitung.email} autocomplete="email" maxlength="190" />
 

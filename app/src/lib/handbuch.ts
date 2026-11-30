@@ -249,6 +249,44 @@ export const HANDBUCH: HandbuchKapitel[] = [
     ],
   },
   {
+    id: 'abgleich',
+    titel: 'LivePZ-Abgleich und Vereinsliste',
+    fuer: ['leitung'],
+    einleitung:
+      'Vor der Auslosung prüft die Turnierleitung die angegebenen TTR-Werte gegen die offizielle Zahl – spätestens am Abend vor dem Turnier. In Schleswig-Holstein gilt die LivePZ auf TischtennisLive (TTVSH). Die App liest dort nichts automatisch aus; ihr kopiert die Vereinsliste und fügt sie ein.',
+    abschnitte: [
+      {
+        titel: 'Welche Wertung gilt?',
+        text: [
+          'Unter „Einstellungen“ → „Wertung für Klassen und Setzung“: LivePZ (TTVSH), Q-TTR (myTischtennis) oder eigene Werte. Dazu der Stand: „aktuell“ oder ein Stichtag laut Ausschreibung (11.02., 11.05., 11.08., 11.12.).',
+          'Bei „eigene Werte“ gibt es keinen Abgleich und keinen Hinweis vor der Auslosung.',
+        ],
+      },
+      {
+        titel: 'So gleicht ihr ab (am besten am PC)',
+        text: [
+          '• Reiter „Teilnehmer“ → Karteireiter „Wertung abgleichen“ (die Zahl in Klammern zeigt, wie viele noch offen sind). Die App listet die Vereine eurer Teilnehmenden und sucht den passenden Verein auf TischtennisLive aus (sonst von Hand wählen).',
+          '• „Vereinsliste öffnen“: Es öffnet sich ein neues Fenster mit der Vereins-Rangliste. Dort ggf. bestätigen, dass ihr ein Mensch seid.',
+          '• Die Tabelle markieren (vom ersten Namen bis zum letzten Wert), kopieren (Strg+C), zurück in der App in „Liste hier einfügen“ des Vereins klicken und einfügen (Strg+V).',
+          '• Die App ordnet Namen und Verein zu und zeigt je Person angegeben, gefunden und die Abweichung. Bei mehreren Treffern wählt ihr aus, ohne Treffer tragt ihr den Wert von Hand ein (auch ein Spielerlink von TischtennisLive lässt sich dort einfügen).',
+          '• „Übernehmen“ bzw. „Alle übernehmen“ schreibt den Wert ins Turnier und vermerkt Quelle, Stand und Prüftag. Hat die Person einen Eintrag im Spielerpool, merkt sich der Pool Wert und Spieler-Nummer – beim nächsten Turnier gibt es dann den Direktlink „LivePZ-Verlauf“.',
+          '• ★ = weniger als 10 Spielwertungen, [Wert] = seit 24 Monaten keine Spiele. Würde der neue Wert nicht mehr zur Zulassung einer Konkurrenz passen, steht das direkt dabei.',
+          'Solange Teilnehmende ungeprüft sind, zeigt die Auslosung einen Hinweis (sie sperrt nicht). Hobbyspieler mit geschätztem Wert und Begleitpersonen zählen nicht – tauchen sie aber in einer eingefügten Liste auf, schlägt die App den amtlichen Wert vor.',
+          'Datenschutz: Die eingefügte Liste enthält auch andere Vereinsmitglieder. Sie wird nur im Browser ausgewertet und nicht gespeichert; gespeichert werden nur die übernommenen Werte eurer Teilnehmenden.',
+        ],
+      },
+      {
+        titel: 'Vereinsliste aktualisieren (einmal im Jahr)',
+        text: [
+          'Die Vereine des TTVSH stecken mit ihrer Nummer in der App (Vorschläge beim Eintippen des Vereins und für den Abgleich). Nach Saisonbeginn – am besten im August – aktualisiert der Administrator die Liste. GitHub erinnert jedes Jahr am 15. August mit einem Eintrag unter „Issues“; die App zeigt in der Verwaltung einen Hinweis, wenn die Liste älter als ein Jahr ist.',
+          '• Verwaltung → „Vereinsliste TTVSH“ → „LivePZ-Seite öffnen“, Seitenquelltext anzeigen (Strg+U), alles markieren und kopieren.',
+          '• In der Verwaltung einfügen, „Prüfen“, Unterschiede ansehen, „Datei herunterladen“.',
+          '• Die Datei ttvsh-vereine.json auf GitHub unter app/src/lib/daten/ hochladen (genaue Schritte: docs/vereinsliste.md im Repository). Danach veröffentlicht GitHub die App neu; die Zentrale-App bekommt die Liste mit der nächsten APK.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'ergebnisse',
     titel: 'Ergebnisse eintragen',
     fuer: ['leitung', 'helfer', 'spieler'],

@@ -325,6 +325,7 @@ das Turnierdatum nicht entfernen. Die Bankverbindung liefert nur der Stand einer
   Gleiche Regel in `Api::entfernteAus` (PHP) und `Zentrale.entfernteSpieler` (Java).
 - **Lizenz (click-TT, vorbereitet):** Feld `lizenz` an Spielern, nur in der vollen Sicht (`docs/erweiterungen.md`).
 - **Sicht `helfer`** (Helfer ohne Aufgabe Kasse) ab 0.12 zusätzlich ohne `jahrgang`, `geschlecht`, `pool`, `lizenz`.
+- **LivePZ-Abgleich (ab 0.22):** Feld `abgleich` an Spielern (`{ quelle: livepz|qttr, stand: aktuell|JJJJMMTT, am: JJJJ-MM-TT, wert, stern?, klammer?, nr? }`) nur in der vollen Sicht; alle anderen Sichten entfernen es. `turnier.daten.wertung = { quelle: livepz|qttr|eigen, stand }` (nur Leitung). Spielerpool-Feld `ttlive` (Ganzzahl, TischtennisLive-Spieler-Nummer). Die Server rufen TischtennisLive nie ab; die App sendet nur das Filterformular der Vereins-Rangliste per POST in einem neuen Fenster (CSP `form-action` auf Strato um `https://ttvsh.tischtennislive.de` erweitert, Zentrale bleibt `'self'` und öffnet nur einen Link).
   In der Sicht `spieler` fehlen bei entfernten Spielern auch `autor.name` und der Name im Schiedsrichter (`schiri` → `{spieler}`).
 - **Sicherung von der Zentrale (`sicherung.senden`):** zählt zur Tagesgrenze des Kontos; nicht freigegebene Konten
   (siehe Online-Anmeldung) nur an die eigene Adresse (403).

@@ -91,6 +91,8 @@ export type Angabe = 'ttr' | 'klasse' | 'geschlecht' | 'jahrgang';
 export const ALLE_ANGABEN: readonly Angabe[] = ['ttr', 'klasse', 'geschlecht', 'jahrgang'];
 export const STANDARD_ANGABEN: readonly Angabe[] = ['ttr', 'klasse'];
 
+import type { WertungsAbgleich } from './livepz';
+
 export interface SpielerDaten {
   vorname: string;
   nachname: string;
@@ -113,6 +115,11 @@ export interface SpielerDaten {
   lizenz?: string | null;
   /** Begleitperson (ab 0.18): z. B. Mannschaftsleitung, die nicht selbst spielt – keine Meldung, kein Startgeld */
   begleitung?: boolean;
+  /**
+   * Ab 0.22: geprüfter Wert (LivePZ bzw. Q-TTR) mit Quelle, Stand, Prüftag, Kennzeichen und TTLive-Spieler-Nummer.
+   * Nur in der vollen Sicht (Server filtern es für alle anderen). null = Vermerk entfernt.
+   */
+  abgleich?: WertungsAbgleich | null;
 }
 
 export interface TurnierSpieler extends SpielerDaten {

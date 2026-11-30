@@ -30,6 +30,8 @@
   import KonkurrenzForm from './KonkurrenzForm.svelte';
   import CheckinKonkurrenz from './CheckinKonkurrenz.svelte';
   import { auslosungWartetAufCheckin } from '../../engine/kasse';
+  import { ungeprueftIn } from '../../engine/abfragen';
+  import { linkZu, route } from '../../router.svelte';
 
   let {
     z,
@@ -59,6 +61,8 @@
   const gestartet = $derived(begonnen(k));
   const phase1 = $derived(erstePhase(k));
   const aktuell = $derived(auslosungAktuell(k));
+  /** Ab 0.21: Teilnehmende ohne LivePZ-/Q-TTR-Abgleich (nur Hinweis, sperrt nicht) */
+  const ungeprueft = $derived(z.angaben.includes('ttr') ? ungeprueftIn(z, k) : 0);
   const n = $derived(k.meldungen.length);
   const vorschlagGruppen = $derived(gruppenZahlVorschlag(k));
   const gZahl = $derived(gruppenZahl ?? vorschlagGruppen);
@@ -228,6 +232,9 @@
       {/if}
       {#if z.checkinPflicht && !begonnen(k)}
         <CheckinKonkurrenz {z} {k} leitung={true} {eintragen} />
+      {/if}
+      {#if ungeprueft > 0 && !begonnen(k)}
+        <p class="meldung info abgleich-hinweis" data-testid="abgleich-warnung">{T.livepz.auslosungWarnung(ungeprueft, T.livepz.quellenKurz[z.wertung.quelle])} <a href={linkZu(`t/${route.param}/teilnehmer/abgleich`)}>{T.livepz.zumAbgleich}</a></p>
       {/if}
       <div class="reihe knoepfe">
         <button class:zweit={aktuell} onclick={auslosen} disabled={auslosungWartetAufCheckin(z, k)} data-testid="auslosen">{k.auslosungGruppen || k.auslosungKo ? T.konk.neuAuslosen : T.konk.auslosen}</button>

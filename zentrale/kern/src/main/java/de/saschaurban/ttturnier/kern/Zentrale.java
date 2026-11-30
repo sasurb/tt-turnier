@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * Übernahme und Rückgabe von Online-Turnieren, Sicherungen über den Online-Server.
  */
 public final class Zentrale implements HttpServer.Bearbeiter {
-    public static final String VERSION = "0.21.0";
+    public static final String VERSION = "0.22.0";
     /** Platzhalter für Namen entfernter Spieler (wie PHP Api::ENTFERNT_NAME) */
     static final String ENTFERNT_NAME = "Entfernt";
     /** Platzhalter für Begleitpersonen in der Sicht der Zuschauer (wie PHP Api::BEGLEITUNG_NAME) */
@@ -1255,12 +1255,13 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             Map<String, Object> d = new LinkedHashMap<>(d0);
             d.remove("kasse");
             if (spielerArt) {
-                // Datensparsamkeit (wie PHP): Jahrgang, Geschlecht, Pool-Bezug und Lizenz nur für Leitung und Kasse
+                // Datensparsamkeit (wie PHP): Jahrgang, Geschlecht, Pool-Bezug, Lizenz und LivePZ-Abgleich nur für Leitung und Kasse
                 d.remove("jahrgang");
                 d.remove("geschlecht");
                 d.remove("pool");
                 d.remove("lizenz");
                 d.remove("ttrGeschaetzt");
+                d.remove("abgleich"); // ab 0.22: LivePZ-Abgleich mit TTLive-Spieler-Nummer
             }
             m.put("daten", d);
             return m;
@@ -1297,6 +1298,7 @@ public final class Zentrale implements HttpServer.Bearbeiter {
             d.remove("pool");
             d.remove("lizenz");
             d.remove("ttrGeschaetzt");
+            d.remove("abgleich");
             if (d.get("id") instanceof String && weg.contains(d.get("id"))) {
                 // Entfernter Spieler: keine Angaben zur Person mehr
                 Map<String, Object> r = new LinkedHashMap<>();
@@ -2051,6 +2053,9 @@ public final class Zentrale implements HttpServer.Bearbeiter {
         if (n != null && n > 0 && n <= 100000) d.put("appSpiele", n);
         String li = e.get("lizenz") instanceof String ? ((String) e.get("lizenz")).trim() : null;
         if (li != null && li.matches("^[A-Za-z0-9-]{1,20}$")) d.put("lizenz", li);
+        // ab 0.22: Spieler-Nummer auf TischtennisLive
+        Long tl = Json.alsGanzzahl(e.get("ttlive"));
+        if (tl != null && tl > 0 && tl < 1000000000L) d.put("ttlive", tl);
         return new Object[] {id, d};
     }
 

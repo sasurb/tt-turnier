@@ -1,9 +1,14 @@
 /**
- * Vorschläge für den Vereinsnamen: einmal eingegebene Vereine (auf diesem Gerät gemerkt) plus die Vereine
- * aus Spielerpool und Turnier. Nur Vereinsnamen, keine Personendaten.
+ * Vorschläge für den Vereinsnamen: einmal eingegebene Vereine (auf diesem Gerät gemerkt), die Vereine
+ * aus Spielerpool und Turnier und (ab 0.22) alle Vereine des TTVSH (Schleswig-Holstein) in der Schreibweise von
+ * TischtennisLive – so passt der Name beim LivePZ-Abgleich. Nur Vereinsnamen, keine Personendaten.
  */
+import { istSammelposten, TTVSH } from './engine/vereinsliste';
+
 const SCHLUESSEL = 'tt-vereine';
 const MAX = 200;
+/** Vorschläge insgesamt (eigene + TTVSH-Liste) */
+const MAX_VORSCHLAEGE = 1000;
 
 function gemerkt(): string[] {
   try {
@@ -26,8 +31,16 @@ export function vereinMerken(name: string | null | undefined) {
   }
 }
 
-/** Alle Vorschläge ohne Doppelte (Groß-/Kleinschreibung egal), gemerkte zuerst, dann alphabetisch */
-export function vereinsVorschlaege(weitere: Iterable<string | null | undefined> = []): string[] {
+/** TTVSH-Vereine (ohne Sammelposten wie „Gastverein“ und Kreisverbände) */
+export function ttvshVereinsnamen(): string[] {
+  return TTVSH.vereine.filter((v) => !istSammelposten(v)).map((v) => v.name);
+}
+
+/**
+ * Alle Vorschläge ohne Doppelte (Groß-/Kleinschreibung egal): gemerkte zuerst, dann die aus Pool/Turnier
+ * alphabetisch, dann die TTVSH-Vereine (abschaltbar mit mitTtvsh = false)
+ */
+export function vereinsVorschlaege(weitere: Iterable<string | null | undefined> = [], mitTtvsh = true): string[] {
   const aus: string[] = [];
   const gesehen = new Set<string>();
   const dazu = (v: string | null | undefined) => {
@@ -38,5 +51,6 @@ export function vereinsVorschlaege(weitere: Iterable<string | null | undefined> 
   };
   gemerkt().forEach(dazu);
   [...weitere].map((v) => (v ?? '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')).forEach(dazu);
-  return aus.slice(0, MAX);
+  if (mitTtvsh) ttvshVereinsnamen().forEach(dazu);
+  return aus.slice(0, MAX_VORSCHLAEGE);
 }

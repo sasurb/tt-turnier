@@ -11,6 +11,7 @@
   import Hilfe from './Hilfe.svelte';
   import QrCode from './turnier/QrCode.svelte';
   import GruppenMeldung from './GruppenMeldung.svelte';
+  import { vereinsVorschlaege } from '../vereine';
 
   /**
    * Öffentliche Online-Anmeldung zu einem Turnier (#/meldung/<turnier>) und – mit dem Schlüssel aus
@@ -236,7 +237,8 @@
     <form class="karte" onsubmit={senden} novalidate>
       <label>{T.meldung.vorname}<input bind:value={f.vorname} autocomplete="given-name" maxlength="80" required /></label>
       <label>{T.meldung.nachname}<input bind:value={f.nachname} autocomplete="family-name" maxlength="80" required /></label>
-      <label>{T.meldung.verein}<input bind:value={f.verein} autocomplete="organization" maxlength="120" /></label>
+      <label>{T.meldung.verein}<input bind:value={f.verein} autocomplete="organization" maxlength="120" list="meldung-vereine" data-testid="meldung-verein" /></label>
+      <datalist id="meldung-vereine">{#each vereinsVorschlaege() as v (v)}<option value={v}></option>{/each}</datalist>
       <div class="label-zeile"><label for="m-email">{T.meldung.email}</label><Hilfe text={T.meldung.emailHilfe} /></div>
       <input id="m-email" type="email" bind:value={f.email} autocomplete="email" maxlength="190" required />
       {#if pflicht.has('ttr')}

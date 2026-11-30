@@ -20,6 +20,8 @@
   import { aktiveSparte, aktiveSparteId } from '../sparte.svelte';
   import ErgebnisVersand from './turnier/ErgebnisVersand.svelte';
   import { alsOnlineTurnierHochladen } from '../hochladen';
+  import { standText, stichtage, type WertungsQuelle } from '../engine/livepz';
+  import { onMount, tick } from 'svelte';
 
   let {
     id,
@@ -50,6 +52,21 @@
 
   let meldung = $state<{ ok: boolean; text: string; wo: string } | null>(null);
   const zeige = (wo: string, ok: boolean, text: string) => (meldung = { wo, ok, text });
+
+  /* Wertung für Klassen und Setzung (ab 0.22) */
+  const standListe = $derived([...new Set(['aktuell', ...stichtage(), ...(z.wertung.stand !== 'aktuell' ? [z.wertung.stand] : [])])]);
+  async function wertungSetzen(quelle: WertungsQuelle, stand: string) {
+    try {
+      await eintragen(ART.turnierDaten, { wertung: { quelle, stand } });
+      zeige('wertung', true, T.app.gespeichert);
+    } catch (x) {
+      zeige('wertung', false, fehlerText(x, T.app.fehlerAllgemein));
+    }
+  }
+  let wertungAbschnitt = $state<HTMLElement | null>(null);
+  onMount(() => {
+    if (abschnitt === 'wertung') void tick().then(() => wertungAbschnitt?.scrollIntoView({ block: 'start' }));
+  });
 
   /* Veröffentlichung der Stände */
   async function veroeffentlichung(tabellen: boolean, ko: boolean) {
@@ -309,6 +326,29 @@
   <section>
     <KonkurrenzAuswahlWahl {z} turnierId={id} offen={abschnitt === 'auswahl'} eintragen={(art, d) => eintragen(art, d)} />
   </section>
+
+  {#if z.angaben.includes('ttr')}
+    <section id="wertung" bind:this={wertungAbschnitt} data-testid="abschnitt-wertung">
+      <h3>{T.livepz.einstTitel}<Hilfe text={T.livepz.einstHilfe} /></h3>
+      <fieldset>
+        <legend class="sr">{T.livepz.einstTitel}</legend>
+        {#each ['livepz', 'qttr', 'eigen'] as const as q (q)}
+          <label class="wahl" class:aktiv={z.wertung.quelle === q}>
+            <input type="radio" name="wertung" value={q} checked={z.wertung.quelle === q} onchange={() => wertungSetzen(q, z.wertung.stand)} data-testid="wertung-{q}" />
+            <span><strong>{T.livepz.quellen[q]}</strong></span>
+          </label>
+        {/each}
+      </fieldset>
+      {#if z.wertung.quelle !== 'eigen'}
+        <label for="te-wstand">{T.livepz.einstStand}</label>
+        <select id="te-wstand" value={z.wertung.stand} onchange={(e) => wertungSetzen(z.wertung.quelle, e.currentTarget.value)} data-testid="wertung-stand">
+          {#each standListe as st (st)}<option value={st}>{st === 'aktuell' ? T.livepz.standAktuell : T.livepz.standStichtag(standText(st))}</option>{/each}
+        </select>
+        <p class="leise"><a href={`#/t/${id}/teilnehmer/abgleich`}>{T.livepz.zumAbgleich}</a></p>
+      {/if}
+      {@render hinweis('wertung')}
+    </section>
+  {/if}
 
   <section>
     <h3>{T.einstellungen.veroeffTitel}<Hilfe text={T.einstellungen.veroeffHinweis} /></h3>

@@ -2,6 +2,7 @@ import { T } from '../texte';
 import { praemieLesen, type Auszahlung } from './praemie';
 import { ALLE_AUFGABEN, ART, HELFER_STANDARD, ID_MUSTER, PAUSE_MAX_MINUTEN, PAUSE_MAX_SPIELER, UST_SAETZE, type Aufgabe, type Autor, type KasseEinstellungen, type NamenFuerZuschauer } from '@shared/protokoll';
 import type { LokalesEreignis } from './typen';
+import { abgleichLesen, STANDARD_WERTUNG, wertungLesen, type WertungsEinstellung } from './livepz';
 import { eingabeTauschen, ergebnisGleich, ergebnisWerten } from './ergebnis';
 import { abhaengigeMitErgebnis, koAktualisieren, koAnlegen } from './ko';
 import { rundenplan } from './rundenplan';
@@ -99,6 +100,8 @@ export interface TurnierZustand {
   kasse: KasseEinstellungen | null;
   /** App-Wertung der Hobbyspieler in den Spielerpool übernommen (Zeitpunkt, ab 0.15) – gegen doppeltes Übernehmen */
   wertungUebernommen: string | null;
+  /** Ab 0.22: welche Wertung für Klassen und Setzung gilt (LivePZ TTVSH, Q-TTR oder eigene Werte) und welcher Stand */
+  wertung: WertungsEinstellung;
   /** Jugendturnier (ab 0.17): Kurzform für Zuschauer, keine Einzel-Online-Anmeldung, App-Wertung standardmäßig aus */
   jugend: boolean;
   /** App-Wertung angeboten (ab 0.17); null = Standard (aus bei Jugendturnieren), siehe appWertungAn() */
@@ -164,6 +167,7 @@ export function leererZustand(): TurnierZustand {
     zurueckgenommen: [],
     kasse: null,
     wertungUebernommen: null,
+    wertung: { ...STANDARD_WERTUNG },
     jugend: false,
     appWertung: null,
     konkurrenzarten: null,
@@ -285,6 +289,10 @@ function spielerDatenLesen(d: Record<string, unknown>): Partial<SpielerDaten> {
   if (d.lizenz === null) r.lizenz = null;
   else if (typeof d.lizenz === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(d.lizenz.trim())) r.lizenz = d.lizenz.trim();
   if (typeof d.begleitung === 'boolean') r.begleitung = d.begleitung;
+  if ('abgleich' in d) {
+    const a = abgleichLesen(d.abgleich);
+    if (a !== undefined) r.abgleich = a;
+  }
   return r;
 }
 
@@ -1030,6 +1038,7 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
       if (sm !== undefined) z.satzMinuten = sm;
       if ('kasse' in d) z.kasse = kasseLesen(d.kasse, z.kasse);
       if ('konkurrenzarten' in d) z.konkurrenzarten = auswahlLesen(d.konkurrenzarten, z.konkurrenzarten);
+      if ('wertung' in d) z.wertung = wertungLesen(d.wertung, z.wertung);
       if ('klassenVorgabe' in d) z.klassenVorgabe = klassenVorgabeLesen(d.klassenVorgabe, z.klassenVorgabe);
       // Einmalig: lässt sich nicht zurücksetzen (auch nicht per Rückgängig), damit kein Turnier doppelt zählt
       if (typeof d.wertungUebernommen === 'string' && d.wertungUebernommen.length <= 40 && !z.wertungUebernommen) z.wertungUebernommen = d.wertungUebernommen;

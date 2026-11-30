@@ -34,6 +34,8 @@
   import SpielerTab from './turnier/SpielerTab.svelte';
   import TeilnehmerJeKonkurrenz from './turnier/TeilnehmerJeKonkurrenz.svelte';
   import AppWertung from './turnier/AppWertung.svelte';
+  import WertungAbgleich from './turnier/WertungAbgleich.svelte';
+  import { abzugleichen, geprueft } from '../engine/livepz';
   import PoolVerwaltung from './PoolVerwaltung.svelte';
   import KonkurrenzenTab from './turnier/KonkurrenzenTab.svelte';
   import Zugaenge from './turnier/Zugaenge.svelte';
@@ -605,6 +607,10 @@
 
   /* ---------- Hinweis auf neue Online-Anmeldungen (nur Leitung, online, abschaltbar je Gerät) ---------- */
   let anmeldungNeu = $state(0);
+  /** Ab 0.22: noch nicht mit LivePZ/Q-TTR abgeglichene Teilnehmende (Zähler am Karteireiter) */
+  const abgleichOffen = $derived(
+    !zustand || zustand.wertung.quelle === 'eigen' ? 0 : zustand.spielerReihe.filter((sid) => abzugleichen(zustand!.spieler[sid]!) && !geprueft(zustand!.spieler[sid]!, zustand!.wertung)).length,
+  );
   let anmeldungBekannt = -1;
   async function anmeldungenPruefen() {
     const token = schreibToken;
@@ -994,7 +1000,7 @@
       <p class="leise live-link"><a href={linkZu(`live/${id}`)} data-testid="live-link">{T.live.linkTabellen}</a></p>
     {:else if aktiv === 'teilnehmer'}
       {@const mitAnmeldungen = anmeldungMoeglich && !!schreibToken && leitung}
-      {@const tTab = (reiter === 'anmeldung' || weitere[0] === 'anmeldungen') && mitAnmeldungen ? 'anmeldungen' : weitere[0] === 'konkurrenzen' || (!!weitere[0] && !!zustand.konkurrenzen[weitere[0]]) ? 'konkurrenzen' : 'alle'}
+      {@const tTab = weitere[0] === 'abgleich' && leitung ? 'abgleich' : (reiter === 'anmeldung' || weitere[0] === 'anmeldungen') && mitAnmeldungen ? 'anmeldungen' : weitere[0] === 'konkurrenzen' || (!!weitere[0] && !!zustand.konkurrenzen[weitere[0]]) ? 'konkurrenzen' : 'alle'}
       {#if nachrichtenMoeglich && schreibToken && leitung}
         <Rundmail z={zustand} turnierId={id} token={schreibToken} gesendet={() => void postfach?.neuLaden()} />
       {/if}
@@ -1005,10 +1011,15 @@
           <a href={linkZu(`t/${id}/teilnehmer/anmeldungen`)} aria-current={tTab === 'anmeldungen' ? 'page' : undefined} data-testid="tab-anmeldungen">{T.anm.abschnitt}{#if anmeldungNeu > 0} <span class="zahl neu" aria-label={T.anm.neuHinweis(anmeldungNeu)}>({anmeldungNeu})</span>{/if}</a>
         {/if}
         <a href={linkZu(`t/${id}/teilnehmer/konkurrenzen`)} aria-current={tTab === 'konkurrenzen' ? 'page' : undefined} data-testid="tab-konkurrenzen">{T.tspieler.jeKonkurrenz}</a>
+        {#if leitung && zustand.angaben.includes('ttr')}
+          <a href={linkZu(`t/${id}/teilnehmer/abgleich`)} aria-current={tTab === 'abgleich' ? 'page' : undefined} data-testid="tab-abgleich">{T.livepz.titel}{#if abgleichOffen > 0}{" "}<span class="zahl neu" aria-label={T.livepz.offen(abgleichOffen)}>({abgleichOffen})</span>{/if}</a>
+        {/if}
       </nav>
       {#if tTab === 'alle'}
         <SpielerTab z={zustand} turnierId={id} {eintragen} />
         <AppWertung z={zustand} {eintragen} />
+      {:else if tTab === 'abgleich'}
+        <WertungAbgleich z={zustand} turnierId={id} offen={true} {eintragen} />
       {:else if tTab === 'anmeldungen' && schreibToken}
         <AnmeldungTab z={zustand} turnierId={id} token={schreibToken} {eintragen} neuGesehen={() => (anmeldungNeu = 0)} />
       {:else}

@@ -62,12 +62,13 @@ app/          Svelte + TypeScript (Vite): Oberfläche und Turnier-Engine
                     (ohne Oberfläche, mit Vitest getestet: turnierlogik.test.ts)
   src/lib/ui/       Seiten und Bausteine
   src/lib/texte.ts  alle Texte der Oberfläche
+  src/lib/daten/    TTVSH-Vereinsliste (ttvsh-vereine.json, jährlich aktualisieren: docs/vereinsliste.md)
 server-php/   schlanker Ereignis-Server (PHP 8.1+, PDO MySQL/SQLite)
 zentrale/     Android-Zentrale
   kern/             derselbe Server in reinem Java (ohne Bibliotheken), mit JDK getestet: ./pruefen.sh
   android/          Android-Hülle: WebView, Vordergrunddienst, Hotspot (Gradle, gebaut in GitHub Actions)
 shared/       Schnittstellen-Vertrag (protokoll.ts), gilt für alle Server
-docs/         Schnittstelle, Strato-Einrichtung
+docs/         Schnittstelle, Strato-Einrichtung, Zentrale, Vereinsliste
 e2e/          Oberflächentests mit Playwright (Handy, Tablet, PC) gegen den echten PHP-Server
 scripts/      Paket für den Webspace bauen
 ```

@@ -323,13 +323,13 @@ public final class KernTest {
 
         System.out.println("Datenschutz beim Abholen (Zuschauer)");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(
-            ev("d-0000001", "spieler.angelegt", Json.obj("id", "sp1", "vorname", "Lea", "nachname", "Löwe", "verein", "TSV", "jahrgang", 2012L, "geschlecht", "w", "pool", "p-1", "ttr", 1025L, "ttrGeschaetzt", true)),
+            ev("d-0000001", "spieler.angelegt", Json.obj("id", "sp1", "vorname", "Lea", "nachname", "Löwe", "verein", "TSV", "jahrgang", 2012L, "geschlecht", "w", "pool", "p-1", "ttr", 1025L, "ttrGeschaetzt", true, "abgleich", Json.obj("quelle", "livepz", "stand", "aktuell", "am", "2026-11-30", "wert", 1025L, "nr", 22496L))),
             ev("d-0000002", "spiel.aufgerufen", Json.obj("konkurrenz", "k", "spiel", "x", "tisch", 2L, "schiri", Json.obj("name", "Opa Paul"))),
             ev("d-0000003", "spiel.aufgerufen", Json.obj("konkurrenz", "k", "spiel", "y", "tisch", 3L, "schiri", Json.obj("name", "Lea", "spieler", "sp1"))))), leitB, q("turnier", tid), false);
         long vorher = zahlAus(rufe(z, "GET", "events", null, leitB, q("turnier", tid, "ab", "0"), false).g("hoechsteSeq")) - 3;
         a = rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", String.valueOf(vorher)), false);
         Map<String, Object> lea = Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(0)).get("daten"));
-        pruefe("zuschauer".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && !lea.containsKey("jahrgang") && !lea.containsKey("geschlecht") && !lea.containsKey("pool") && !lea.containsKey("ttrGeschaetzt") && Long.valueOf(1025).equals(lea.get("ttr")), "Zuschauer: kein Jahrgang, Geschlecht, Pool, nicht „geschätzt“");
+        pruefe("zuschauer".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && !lea.containsKey("jahrgang") && !lea.containsKey("geschlecht") && !lea.containsKey("pool") && !lea.containsKey("ttrGeschaetzt") && !lea.containsKey("abgleich") && Long.valueOf(1025).equals(lea.get("ttr")), "Zuschauer: kein Jahrgang, Geschlecht, Pool, nicht „geschätzt“, kein LivePZ-Abgleich");
         pruefe(!Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(1)).get("daten")).containsKey("schiri")
             && Json.schreiben(Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(2)).get("daten")).get("schiri")).equals("{\"spieler\":\"sp1\"}"), "Zuschauer: Schiedsrichter nur als Spieler-Bezug");
         a = rufe(z, "POST", "codes.anlegen", Json.obj("turnier", tid, "eintraege", liste(Json.obj("rolle", "spieler", "bezug", "sp9", "name", "Pia"))), leitB);
@@ -338,7 +338,7 @@ public final class KernTest {
         String pia = rufe(z, "POST", "turnier.zugang", Json.obj("turnier", tid, "code", piaCode), null).t("token");
         a = rufe(z, "GET", "events", null, pia, q("turnier", tid, "ab", String.valueOf(vorher)), false);
         lea = Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(0)).get("daten"));
-        pruefe("spieler".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && !lea.containsKey("jahrgang")
+        pruefe("spieler".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && !lea.containsKey("jahrgang") && !lea.containsKey("abgleich")
             && "Opa Paul".equals(Json.alsObjekt(Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(1)).get("daten")).get("schiri")).get("name"))
             && !"".equals(Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(0)).get("autor")).get("name")), "Spielerkennung: Namen ja, Jahrgang nein");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("d-0000004", "turnier.daten", Json.obj("namen", "kurz")))), leitB, q("turnier", tid), false);
@@ -347,7 +347,7 @@ public final class KernTest {
         pruefe("kurz".equals(a.t("sicht")) && "L.".equals(lea.get("nachname")), "Kurzform für Zuschauer");
         a = rufe(z, "GET", "events", null, leitB, q("turnier", tid, "ab", String.valueOf(vorher)), false);
         lea = Json.alsObjekt(Json.alsObjekt(a.l("ereignisse").get(0)).get("daten"));
-        pruefe("voll".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && Long.valueOf(2012).equals(lea.get("jahrgang")), "Leitung sieht alles");
+        pruefe("voll".equals(a.t("sicht")) && "Löwe".equals(lea.get("nachname")) && Long.valueOf(2012).equals(lea.get("jahrgang")) && lea.get("abgleich") != null, "Leitung sieht alles");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("d-0000005", "turnier.daten", Json.obj("namen", "voll")))), leitB, q("turnier", tid), false);
         pruefe("zuschauer".equals(rufe(z, "GET", "events", null, null, q("turnier", tid, "ab", "0"), false).t("sicht")) && "É.".equals(Zentrale.kurzname(" élise")), "Kurzform zurückgenommen");
 
@@ -375,8 +375,8 @@ public final class KernTest {
         pruefe(a.s == 200 && a.l("spieler").size() == 2 && p2.get("ttr") == null && !Json.alsObjekt(a.l("spieler").get(0)).containsKey("fremd"), "Pool speichern, Felder geprüft");
         a = rufe(z, "POST", "pool.speichern", Json.obj("spieler", liste(
             Json.obj("id", "h1", "vorname", "Han\nna", "nachname", "H", "verein", "", "ttr", 1025L, "ttrGeschaetzt", true, "appSpiele", 7L,
-                "wertungTurniere", liste("12345678"), "lizenz", "NU-123"),
-            Json.obj("id", "h2", "vorname", "Hugo", "nachname", "H", "verein", "", "ttrGeschaetzt", true, "appSpiele", -3L, "lizenz", "<script>"))), konto);
+                "wertungTurniere", liste("12345678"), "lizenz", "NU-123", "ttlive", 22496L),
+            Json.obj("id", "h2", "vorname", "Hugo", "nachname", "H", "verein", "", "ttrGeschaetzt", true, "appSpiele", -3L, "lizenz", "<script>", "ttlive", "22496"))), konto);
         Map<String, Object> h1 = null, h2 = null;
         for (Object o : a.l("spieler")) {
             Map<String, Object> m = Json.alsObjekt(o);
@@ -384,8 +384,8 @@ public final class KernTest {
             if ("h2".equals(m.get("id"))) h2 = m;
         }
         pruefe(h1 != null && Boolean.TRUE.equals(h1.get("ttrGeschaetzt")) && Long.valueOf(7).equals(h1.get("appSpiele")) && "Hanna".equals(h1.get("vorname"))
-            && !h1.containsKey("wertungTurniere") && "NU-123".equals(h1.get("lizenz")), "Pool: geschätzter Wert, App-Spiele, Lizenz; Steuerzeichen raus; keine Turnierliste");
-        pruefe(h2 != null && !h2.containsKey("ttrGeschaetzt") && !h2.containsKey("appSpiele") && !h2.containsKey("lizenz"), "Pool: ungültige Zusatzfelder verworfen");
+            && !h1.containsKey("wertungTurniere") && "NU-123".equals(h1.get("lizenz")) && Long.valueOf(22496).equals(h1.get("ttlive")), "Pool: geschätzter Wert, App-Spiele, Lizenz; Steuerzeichen raus; keine Turnierliste");
+        pruefe(h2 != null && !h2.containsKey("ttrGeschaetzt") && !h2.containsKey("appSpiele") && !h2.containsKey("lizenz") && !h2.containsKey("ttlive"), "Pool: ungültige Zusatzfelder verworfen");
         rufe(z, "POST", "pool.loeschen", Json.obj("ids", liste("p2", "h1", "h2")), konto);
         a = rufe(z, "GET", "pool", null, konto);
         pruefe(a.l("spieler").size() == 1, "Pool löschen");
@@ -515,7 +515,7 @@ public final class KernTest {
         z.setzePort(8080);
         String konto = rufe(z, "POST", "zentrale.anmelden", Json.obj(), null, null, true).t("token");
         A a = rufe(z, "GET", "info", null, null);
-        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.21.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
+        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.22.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Kassencup", "datum", "2027-02-01"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");
@@ -535,7 +535,7 @@ public final class KernTest {
         pruefe(liste("kasse").equals(Json.alsObjekt(a.g("turnier")).get("aufgaben")), "GET turnier: Aufgaben");
         String sp = rufe(z, "POST", "turnier.zugang", Json.obj("turnier", tid, "code", c.get("sp1").get("code")), null).t("token");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(
-            ev("k-0000001", "spieler.angelegt", Json.obj("id", "sp1", "vorname", "Sven", "nachname", "S", "verein", "")),
+            ev("k-0000001", "spieler.angelegt", Json.obj("id", "sp1", "vorname", "Sven", "nachname", "S", "verein", "", "abgleich", Json.obj("quelle", "livepz", "stand", "aktuell", "am", "2026-11-30", "wert", 1300L, "nr", 5L))),
             ev("k-0000002", "turnier.daten", Json.obj("ort", "Halle", "kasse", Json.obj("aussteller", "TTC", "iban", "DE89370400440532013000"))))), leit, q("turnier", tid), false);
         a = rufe(z, "POST", "events", Json.obj("ereignisse", liste(
             ev("k-0000003", "startgeld.gebucht", Json.obj("id", "b0001", "spieler", "sp1", "betrag", 800L, "art", "bar")),
@@ -573,6 +573,7 @@ public final class KernTest {
             Map<String, Object> e = Json.alsObjekt(o);
             if (Zentrale.NUR_VOLLE_SICHT.contains(e.get("art"))) ohneKasse = false;
             if ("turnier.daten".equals(e.get("art")) && Json.alsObjekt(e.get("daten")).containsKey("kasse")) ohneKasse = false;
+            if ("spieler.angelegt".equals(e.get("art")) && Json.alsObjekt(e.get("daten")).containsKey("abgleich")) ohneKasse = false; // ab 0.22
         }
         pruefe("helfer".equals(a.t("sicht")) && ohneKasse && zahlAus(a.g("bis")) == hoechste, "Helfer ohne Aufgabe Kasse: Sicht helfer ohne Zahlungen und Bankverbindung");
         rufe(z, "POST", "events", Json.obj("ereignisse", liste(ev("k-0000008", "teilnehmer.eingecheckt", Json.obj("spieler", "sp1", "da", false)))), leit, q("turnier", tid), false);
