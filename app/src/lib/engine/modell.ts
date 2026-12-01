@@ -647,8 +647,9 @@ export function istKurzname(nachname: string): boolean {
 export function paarName(a: SpielerDaten | undefined, b: SpielerDaten | undefined): string {
   if (!a || !b) return '?';
   if (istKurzname(a.nachname) || istKurzname(b.nachname)) return `${spielerName(a)}/${spielerName(b)}`;
-  const gleich = a.nachname.trim().toLowerCase() === b.nachname.trim().toLowerCase();
-  const kurz = (s: SpielerDaten) => (gleich && s.vorname ? `${s.vorname[0]}. ${s.nachname}` : s.nachname || s.vorname);
+  // Nur ein Name eingetragen (Nachname leer): immer der volle Name, nie nur der Anfangsbuchstabe
+  const gleich = !!a.nachname.trim() && a.nachname.trim().toLowerCase() === b.nachname.trim().toLowerCase();
+  const kurz = (s: SpielerDaten) => (gleich && s.vorname ? `${s.vorname[0]}. ${s.nachname}` : s.nachname.trim() || s.vorname);
   return `${kurz(a)}/${kurz(b)}`;
 }
 

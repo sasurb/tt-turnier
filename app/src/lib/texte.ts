@@ -1067,7 +1067,6 @@ export const T = {
     satzGewinner: 'Satz gewonnen von',
     verliererPunkte: 'Punkte des Verlierers',
     verliererHilfe: 'Tippe auf den Satzgewinner. Gib anschließend nur die Ballpunkte des Verlierers ein. Die Gewinnerpunkte werden automatisch berechnet.',
-    satzEntfernen: 'Satz entfernen',
     beideBallpunkte: 'Beide Ballpunktzahlen eingeben',
     beideHilfe: 'Trage für jeden Satz die Ballpunkte beider Seiten ein.',
     /** Eingabemethode für die Ballpunkte – es wird jeweils die Methode angezeigt, auf die umgeschaltet wird */

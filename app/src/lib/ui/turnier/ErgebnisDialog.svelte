@@ -334,9 +334,6 @@
                   <span class:sieger={p[1] > p[0]}>{nameB}</span>
                 </span>
                 <button type="button" class="zweit" aria-label={T.erg.berichtigenLabel(i + 1)} onclick={() => (berichtigen[i] = true)} data-testid="satz-berichtigen-{i + 1}">{T.erg.berichtigen}</button>
-                {#if zeilen.length > 1 && i === zeilen.length - 1}
-                  <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
-                {/if}
               </div>
             {:else if antippen}
               <div class="satz antippen" data-testid="satz-{i + 1}">
@@ -348,9 +345,6 @@
                   {/if}
                   {#if berichtigen[i] && zeileFertig(zeile)}
                     <button type="button" class="ok" aria-label={T.erg.fertigLabel(i + 1)} onclick={() => (berichtigen[i] = false)} data-testid="satz-fertig-{i + 1}">{T.erg.fertig}</button>
-                  {/if}
-                  {#if zeilen.length > 1 && i === zeilen.length - 1}
-                    <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
                   {/if}
                 </div>
                 {#if manuell}
@@ -398,9 +392,6 @@
                   {@const s = satzAusVerliererpunkten(zeile.gewinner, Number(zeile.verlierer))}
                   <span class="satz-erg">{s[0]}:{s[1]}</span>
                 {/if}
-                {/if}
-                {#if zeilen.length > 1 && i === zeilen.length - 1}
-                  <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
                 {/if}
               </div>
             {/if}
@@ -485,7 +476,6 @@
   .satz-kopf { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
   .satz-kopf .satz-nr { font-weight: 600; }
   .satz-kopf .satz-erg { margin-left: auto; font-size: 1.1rem; }
-  .satz-kopf .satz-erg + .gefahr { margin-left: 0; }
   .seite-wahl { margin: 6px 0; }
   .seite-name { display: block; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
   /* Ab 0.27: fertiger Satz eingeklappt – eine Zeile mit Namen, Satzstand und „Berichtigen“ */
