@@ -165,3 +165,11 @@ export function geraetSkala(): unknown {
 export function setzeGeraetSkala(s: unknown) {
   schreiben('tt.skala', s);
 }
+
+/** Ab 0.26: Ballpunkte auf diesem Gerät antippen (true) statt über die Tastatur eintippen (false, Standard) */
+export function eingabeAntippen(): boolean {
+  return lesen<boolean>('tt.eingabe-antippen', false);
+}
+export function setzeEingabeAntippen(an: boolean) {
+  schreiben('tt.eingabe-antippen', an);
+}

@@ -1068,6 +1068,15 @@ export const T = {
     verliererPunkte: 'Punkte des Verlierers',
     verliererHilfe: 'Tippe auf den Satzgewinner. Gib anschließend nur die Ballpunkte des Verlierers ein. Die Gewinnerpunkte werden automatisch berechnet.',
     satzEntfernen: 'Satz entfernen',
+    beideBallpunkte: 'Beide Ballpunktzahlen eingeben',
+    beideHilfe: 'Trage für jeden Satz die Ballpunkte beider Seiten ein.',
+    /** Eingabemethode für die Ballpunkte – es wird jeweils die Methode angezeigt, auf die umgeschaltet wird */
+    methodeTippen: 'Tastatur',
+    methodeAntippen: 'Antippen',
+    methodeUmstellen: (zu: string) => `Punkte-Eingabe umstellen auf: ${zu}`,
+    methodeHilfe:
+      'Umschalten, wie du die Ballpunkte erfasst: „Tastatur“ – Zahlen über die Zahlentastatur eintippen. „Antippen“ – den Punktwert aus Knöpfen (0–20) direkt antippen. Für höhere Werte auf „Tastatur“ umstellen. Dieses Gerät merkt sich die Auswahl.',
+    punkteWaehlen: (name: string) => `Ballpunkte ${name}`,
     art: {
       normal: 'Gespielt',
       kampflos: 'Nicht angetreten',

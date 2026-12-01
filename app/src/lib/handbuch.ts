@@ -307,6 +307,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
         titel: 'So geht es',
         text: [
           'Spiel antippen, je Satz den Gewinner wählen und die Punkte des Verlierers eintragen. Bei Verlängerung (z. B. 13:11) die höheren Punkte eingeben. Je Konkurrenz kann die Leitung „nur Satzstand“ einstellen.',
+          'Die Ballpunkte lassen sich auf zwei Arten erfassen: „Tastatur“ (Zahl eintippen) oder „Antippen“ (Punktwert aus Knöpfen 0–20 wählen). Der Knopf neben „Beide Ballpunktzahlen eingeben“ schaltet um; dieses Gerät merkt sich die Wahl. Mit „Beide Ballpunktzahlen eingeben“ werden statt der Verliererpunkte beide Seiten erfasst.',
           'Auf dem Spielzettel steht ein QR-Code: scannen, und das Spiel öffnet sich zum Eintragen.',
         ],
       },

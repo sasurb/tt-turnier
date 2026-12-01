@@ -2,6 +2,8 @@
   import { seiteVon } from '../../engine/zustand';
   import { ART, type Aufgabe, type Rolle } from '@shared/protokoll';
   import { T } from '../../texte';
+  import Hilfe from '../Hilfe.svelte';
+  import { eingabeAntippen, setzeEingabeAntippen } from '../../einstellungen';
   import { name, vorgabeVon } from '../../engine/abfragen';
   import { istRundenModus } from '../../engine/runden';
   import { ergebnisText, ergebnisWerten, gewinnSaetze, satzAusVerliererpunkten } from '../../engine/ergebnis';
@@ -64,6 +66,14 @@
   // Formular
   type Zeile = { gewinner: Seite | null; verlierer: string; a?: string; b?: string };
   let manuell = $state(false);
+  /** Ballpunkte antippen statt tippen (Geräte-Einstellung, 0.26) */
+  let antippen = $state(eingabeAntippen());
+  /** Knöpfe für die Klick-Eingabe: 0 ist nötig (z. B. 11:0), höhere Werte über die Tastatur */
+  const ZAHLEN = Array.from({ length: 21 }, (_, i) => i);
+  function antippenSetzen(an: boolean) {
+    antippen = an;
+    setzeEingabeAntippen(an);
+  }
   // svelte-ignore state_referenced_locally
   const vorlage = spiel.eintrag?.eingabe;
   let art = $state<'normal' | 'kampflos' | 'aufgabe'>(vorlage?.kampflos ? 'kampflos' : vorlage?.aufgabe ? 'aufgabe' : 'normal');
@@ -289,39 +299,86 @@
             </div>
           </fieldset>
         {:else}
-          <button type="button" class="zweit" aria-pressed={manuell} onclick={eingabeWechseln}>Beide Ballpunktzahlen eingeben</button>
-          <p class="leise">{manuell ? 'Trage für jeden Satz die Ballpunkte beider Seiten ein.' : T.erg.verliererHilfe}</p>
+          <div class="reihe methoden">
+            <button type="button" class="zweit" aria-pressed={manuell} onclick={eingabeWechseln}>{T.erg.beideBallpunkte}</button>
+            <button type="button" class="zweit" data-testid="eingabe-methode" aria-label={T.erg.methodeUmstellen(antippen ? T.erg.methodeTippen : T.erg.methodeAntippen)} onclick={() => antippenSetzen(!antippen)}>{antippen ? T.erg.methodeTippen : T.erg.methodeAntippen}</button>
+            <Hilfe text={T.erg.methodeHilfe} />
+          </div>
+          <p class="leise">{manuell ? T.erg.beideHilfe : T.erg.verliererHilfe}</p>
           {#if feste}<p class="leise" data-testid="feste-hinweis">{T.erg.festText(feste)}</p>{/if}
-          {#each zeilen as zeile, i (i)}
-            <div class="satz" data-testid="satz-{i + 1}">
-              <span class="satz-nr">{T.erg.satz(i + 1)}</span>
-              {#if manuell}
-                <label>{nameA}<input class="punkte" inputmode="numeric" pattern="[0-9]*" bind:value={zeile.a} /></label>
-                <label>{nameB}<input class="punkte" inputmode="numeric" pattern="[0-9]*" bind:value={zeile.b} /></label>
-              {:else}
-              <div class="seiten" role="radiogroup" aria-label="{T.erg.satzGewinner} {i + 1}">
-                <button type="button" role="radio" class="chip" class:aktiv={zeile.gewinner === 'a'} aria-checked={zeile.gewinner === 'a'} onclick={() => (zeile.gewinner = 'a')}>{nameA}</button>
-                <button type="button" role="radio" class="chip" class:aktiv={zeile.gewinner === 'b'} aria-checked={zeile.gewinner === 'b'} onclick={() => (zeile.gewinner = 'b')}>{nameB}</button>
-              </div>
-              <input
-                class="punkte"
-                type="text"
-                inputmode="numeric"
-                pattern="[0-9]*"
-                aria-label="{T.erg.verliererPunkte} {T.erg.satz(i + 1)}"
-                placeholder={T.erg.verliererPunkte}
-                bind:value={zeile.verlierer}
-                oninput={(e) => (zeile.verlierer = e.currentTarget.value.replace(/\D/g, ''))}
-              />
-              {#if zeile.gewinner && zeile.verlierer !== ''}
-                {@const s = satzAusVerliererpunkten(zeile.gewinner, Number(zeile.verlierer))}
-                <span class="satz-erg">{s[0]}:{s[1]}</span>
-              {/if}
-              {/if}
-              {#if zeilen.length > 1 && i === zeilen.length - 1}
-                <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
-              {/if}
+
+          {#snippet zahlwahl(wert: string, waehle: (n: number) => void, label: string)}
+            <div class="zahlwahl" role="group" aria-label={label}>
+              {#each ZAHLEN as n (n)}
+                <button type="button" class="zahl" class:aktiv={wert !== '' && Number(wert) === n} aria-pressed={wert !== '' && Number(wert) === n} aria-label="{label}: {n}" onclick={() => waehle(n)}>{n}</button>
+              {/each}
             </div>
+          {/snippet}
+
+          {#each zeilen as zeile, i (i)}
+            {#if antippen}
+              <div class="satz antippen" data-testid="satz-{i + 1}">
+                <div class="satz-kopf">
+                  <span class="satz-nr">{T.erg.satz(i + 1)}</span>
+                  {#if !manuell && zeile.gewinner && zeile.verlierer !== ''}
+                    {@const s = satzAusVerliererpunkten(zeile.gewinner, Number(zeile.verlierer))}
+                    <span class="satz-erg">{s[0]}:{s[1]}</span>
+                  {/if}
+                  {#if zeilen.length > 1 && i === zeilen.length - 1}
+                    <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
+                  {/if}
+                </div>
+                {#if manuell}
+                  <div class="seite-wahl">
+                    <span class="seite-name">{nameA}</span>
+                    {@render zahlwahl(zeile.a ?? '', (n) => (zeile.a = String(n)), T.erg.punkteWaehlen(nameA))}
+                  </div>
+                  <div class="seite-wahl">
+                    <span class="seite-name">{nameB}</span>
+                    {@render zahlwahl(zeile.b ?? '', (n) => (zeile.b = String(n)), T.erg.punkteWaehlen(nameB))}
+                  </div>
+                {:else}
+                  <div class="seiten" role="radiogroup" aria-label="{T.erg.satzGewinner} {i + 1}">
+                    <button type="button" role="radio" class="chip" class:aktiv={zeile.gewinner === 'a'} aria-checked={zeile.gewinner === 'a'} onclick={() => (zeile.gewinner = 'a')}>{nameA}</button>
+                    <button type="button" role="radio" class="chip" class:aktiv={zeile.gewinner === 'b'} aria-checked={zeile.gewinner === 'b'} onclick={() => (zeile.gewinner = 'b')}>{nameB}</button>
+                  </div>
+                  <div class="seite-wahl">
+                    <span class="seite-name">{T.erg.verliererPunkte}</span>
+                    {@render zahlwahl(zeile.verlierer, (n) => (zeile.verlierer = String(n)), T.erg.verliererPunkte)}
+                  </div>
+                {/if}
+              </div>
+            {:else}
+              <div class="satz" data-testid="satz-{i + 1}">
+                <span class="satz-nr">{T.erg.satz(i + 1)}</span>
+                {#if manuell}
+                  <label>{nameA}<input class="punkte" inputmode="numeric" pattern="[0-9]*" bind:value={zeile.a} /></label>
+                  <label>{nameB}<input class="punkte" inputmode="numeric" pattern="[0-9]*" bind:value={zeile.b} /></label>
+                {:else}
+                <div class="seiten" role="radiogroup" aria-label="{T.erg.satzGewinner} {i + 1}">
+                  <button type="button" role="radio" class="chip" class:aktiv={zeile.gewinner === 'a'} aria-checked={zeile.gewinner === 'a'} onclick={() => (zeile.gewinner = 'a')}>{nameA}</button>
+                  <button type="button" role="radio" class="chip" class:aktiv={zeile.gewinner === 'b'} aria-checked={zeile.gewinner === 'b'} onclick={() => (zeile.gewinner = 'b')}>{nameB}</button>
+                </div>
+                <input
+                  class="punkte"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  aria-label="{T.erg.verliererPunkte} {T.erg.satz(i + 1)}"
+                  placeholder={T.erg.verliererPunkte}
+                  bind:value={zeile.verlierer}
+                  oninput={(e) => (zeile.verlierer = e.currentTarget.value.replace(/\D/g, ''))}
+                />
+                {#if zeile.gewinner && zeile.verlierer !== ''}
+                  {@const s = satzAusVerliererpunkten(zeile.gewinner, Number(zeile.verlierer))}
+                  <span class="satz-erg">{s[0]}:{s[1]}</span>
+                {/if}
+                {/if}
+                {#if zeilen.length > 1 && i === zeilen.length - 1}
+                  <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
+                {/if}
+              </div>
+            {/if}
           {/each}
           {#if art === 'aufgabe'}
             <fieldset>
@@ -396,6 +453,32 @@
   }
   .satz-erg { font-variant-numeric: tabular-nums; color: var(--leise); }
   input.punkte { text-align: center; font-size: 1.2rem; padding: 8px; max-width: 6rem; }
+  .methoden { align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  /* Antippen-Eingabe: Satzkarte mit Knopfreihen 0–20 je Seite */
+  .satz.antippen { display: block; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 10px; }
+  .satz.antippen .seiten { flex-wrap: wrap; margin-bottom: 4px; }
+  .satz-kopf { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .satz-kopf .satz-nr { font-weight: 600; }
+  .satz-kopf .satz-erg { margin-left: auto; font-size: 1.1rem; }
+  .satz-kopf .satz-erg + .gefahr { margin-left: 0; }
+  .seite-wahl { margin: 6px 0; }
+  .seite-name { display: block; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .zahlwahl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .zahl {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--grund);
+    color: var(--text);
+    border: 2px solid var(--linie);
+    border-radius: 8px;
+    flex: 0 0 auto;
+  }
+  .zahl:hover { border-color: var(--blau); }
+  .zahl.aktiv { background: color-mix(in srgb, var(--blau) 16%, var(--flaeche)); border-color: var(--blau); color: var(--blau); }
   .vorschau { margin: 14px 0 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--linie); }
   .zwischen { justify-content: space-between; }
   .unten { margin-top: 14px; }
