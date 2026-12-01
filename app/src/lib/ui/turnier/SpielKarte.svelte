@@ -1,6 +1,6 @@
 <script lang="ts">
   import { T } from '../../texte';
-  import { spielErgebnisText, name, rundeVon, vorgabeVon } from '../../engine/abfragen';
+  import { spielErgebnisText, name, nameLang, rundeVon, vorgabeVon } from '../../engine/abfragen';
   import { spielerName, type KonkurrenzZustand, type Spiel } from '../../engine/modell';
   import { seiteVon, type TurnierZustand } from '../../engine/zustand';
   import { teileVon, zwischenstand } from '../../engine/mannschaft';
@@ -56,12 +56,12 @@
 <button class="spiel" class:amtisch={amTisch} class:fertig={spiel.status === 'gespielt'} class:hinweis={bitteBestaetigen || spiel.stand === 'angefochten' || spiel.stand === 'konflikt'} onclick={oeffnen} data-testid="spiel">
   <span class="ort leise">
     {#if amTisch}<strong class="tisch">{T.spiele.tisch(spiel.tisch!, spiel.tisch2)}</strong> ·{/if}
-    {mitKonkurrenz ? `${k.einst.name} · ` : ''}{ort}{#if amTisch && mitSchiri && spiel.schiri} · {T.spiele.schiri(spiel.schiri.name)}{/if}{#if vorgabe}{' · '}<strong>{T.spiele.vorgabeKurz(name(z, vorgabe.seite === 'a' ? spiel.a : spiel.b), vorgabe.punkte)}</strong>{/if}
+    {mitKonkurrenz ? `${k.einst.name} · ` : ''}{ort}{#if amTisch && mitSchiri && spiel.schiri} · {T.spiele.schiri(spiel.schiri.name)}{/if}{#if vorgabe}{' · '}<strong>{T.spiele.vorgabeKurz(nameLang(z, vorgabe.seite === 'a' ? spiel.a : spiel.b), vorgabe.punkte)}</strong>{/if}
   </span>
   <span class="namen">
-    <span class:sieger={spiel.gewinner === 'a'} class:ich={seiteIch === 'a'}>{spiel.aFrei ? frei : name(z, spiel.a)}</span>
+    <span class:sieger={spiel.gewinner === 'a'} class:ich={seiteIch === 'a'}>{spiel.aFrei ? frei : nameLang(z, spiel.a)}</span>
     <span class="leise">–</span>
-    <span class:sieger={spiel.gewinner === 'b'} class:ich={seiteIch === 'b'}>{spiel.bFrei ? frei : name(z, spiel.b)}</span>
+    <span class:sieger={spiel.gewinner === 'b'} class:ich={seiteIch === 'b'}>{spiel.bFrei ? frei : nameLang(z, spiel.b)}</span>
   </span>
   {#if vorherText}<span class="ort leise vorher" data-testid="gespielt-von">{T.konk.gespieltVon(vorherText)}</span>{/if}
   <span class="erg">

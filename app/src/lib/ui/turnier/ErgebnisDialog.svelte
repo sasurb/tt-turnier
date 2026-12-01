@@ -4,7 +4,7 @@
   import { T } from '../../texte';
   import Hilfe from '../Hilfe.svelte';
   import { eingabeAntippen, setzeEingabeAntippen } from '../../einstellungen';
-  import { name, vorgabeVon } from '../../engine/abfragen';
+  import { name, nameLang, vorgabeVon } from '../../engine/abfragen';
   import { istRundenModus } from '../../engine/runden';
   import { ergebnisText, ergebnisWerten, gewinnSaetze, satzAusVerliererpunkten } from '../../engine/ergebnis';
   import { einstFuer, festeSaetzeVon, type Ergebnis, type ErgebnisEingabe, type ErgebnisEintrag, type KonkurrenzZustand, type Seite, type Spiel } from '../../engine/modell';
@@ -56,11 +56,11 @@
   const gewinn = $derived(gewinnSaetze(bestOf));
   const vorgabe = $derived(namen ? null : vorgabeVon(z, k, spiel));
   function formatiertesErgebnis(e: Ergebnis): string {
-    const sieger = e.gewinner ? (namen?.[e.gewinner === 'a' ? 0 : 1] ?? name(z, spiel[e.gewinner], k)) : undefined;
+    const sieger = e.gewinner ? (namen?.[e.gewinner === 'a' ? 0 : 1] ?? nameLang(z, spiel[e.gewinner], k)) : undefined;
     return ergebnisText(e, 'a', sieger);
   }
-  const nameA = $derived((namen ? namen[0] : name(z, spiel.a)) + (meineSeite === 'a' ? ` (${T.erg.du})` : ''));
-  const nameB = $derived((namen ? namen[1] : name(z, spiel.b)) + (meineSeite === 'b' ? ` (${T.erg.du})` : ''));
+  const nameA = $derived((namen ? namen[0] : nameLang(z, spiel.a)) + (meineSeite === 'a' ? ` (${T.erg.du})` : ''));
+  const nameB = $derived((namen ? namen[1] : nameLang(z, spiel.b)) + (meineSeite === 'b' ? ` (${T.erg.du})` : ''));
   const kannEintragen = $derived(darf && (spiel.status === 'offen' || spiel.status === 'gespielt') && !spiel.gestrichen && !spiel.gesperrt && !(spiel.kampflosDurchRueckzug && !spiel.eintrag));
 
   // Formular
@@ -223,7 +223,7 @@
     <div>
       <div class="leise">{untertitel ?? k.einst.name}</div>
       <h2 id="erg-titel">{nameA} <span class="leise">–</span> {nameB}</h2>
-      {#if vorgabe}<p class="vorgabe" data-testid="vorgabe">{T.spiele.vorgabe(name(z, vorgabe.seite === 'a' ? spiel.a : spiel.b), vorgabe.punkte)}</p>{/if}
+      {#if vorgabe}<p class="vorgabe" data-testid="vorgabe">{T.spiele.vorgabe(nameLang(z, vorgabe.seite === 'a' ? spiel.a : spiel.b), vorgabe.punkte)}</p>{/if}
     </div>
     <button class="zweit klein neutral" onclick={() => dialog?.close()} aria-label={T.app.schliessen}>✕</button>
   </div>
@@ -409,9 +409,9 @@
             <fieldset>
               <legend>{T.erg.laufend}</legend>
               <div class="reihe">
-                <input class="punkte" inputmode="numeric" aria-label="{T.erg.laufend} {name(z, spiel.a)}" bind:value={laufendA} placeholder={name(z, spiel.a)} />
+                <input class="punkte" inputmode="numeric" aria-label="{T.erg.laufend} {nameLang(z, spiel.a)}" bind:value={laufendA} placeholder={nameLang(z, spiel.a)} />
                 <span>:</span>
-                <input class="punkte" inputmode="numeric" aria-label="{T.erg.laufend} {name(z, spiel.b)}" bind:value={laufendB} placeholder={name(z, spiel.b)} />
+                <input class="punkte" inputmode="numeric" aria-label="{T.erg.laufend} {nameLang(z, spiel.b)}" bind:value={laufendB} placeholder={nameLang(z, spiel.b)} />
               </div>
             </fieldset>
           {/if}
@@ -420,7 +420,7 @@
 
       <div class="vorschau" aria-live="polite">
         {#if wertung.ok}
-          <strong>{formatiertesErgebnis(wertung.ergebnis)}</strong> – {wertung.ergebnis.gewinner === null ? T.erg.unentschieden : T.erg.gewinnt(wertung.ergebnis.gewinner === 'a' ? name(z, spiel.a) : name(z, spiel.b))}
+          <strong>{formatiertesErgebnis(wertung.ergebnis)}</strong> – {wertung.ergebnis.gewinner === null ? T.erg.unentschieden : T.erg.gewinnt(wertung.ergebnis.gewinner === 'a' ? nameLang(z, spiel.a) : nameLang(z, spiel.b))}
         {:else}
           <span class="leise">{wertung.fehler}</span>
         {/if}
