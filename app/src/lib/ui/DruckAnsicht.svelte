@@ -22,7 +22,7 @@
   import { aufstellungenKomplett, positionsName, systemVon, teileVon, zwischenstand } from '../engine/mannschaft';
   import Hilfe from './Hilfe.svelte';
   import { euro } from '../engine/modell';
-  import { enthalteneUst, kassenListeAlphabetisch, kassenSumme, postenVon, quittungsNr } from '../engine/kasse';
+  import { enthalteneUst, gemeldetIrgendwo, kassenListeAlphabetisch, kassenSumme, postenVon, quittungsNr, startgeldKassiert } from '../engine/kasse';
 
   /**
    * Druckvorlagen: Spielzettel, Gruppenblätter, Turnierbaum, Ergebnisliste, Teilnehmerliste,
@@ -225,7 +225,12 @@
     return d ? new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   }
   /* Kasse */
-  const kassenZeilen = $derived(z && kassenArt ? kassenListeAlphabetisch(z).filter((x) => x.soll || x.bezahlt || x.erlassen) : []);
+  /** Ab 0.25: ohne „Startgeld kassieren“ ist die Kassenliste eine reine Check-in-Liste (alle Gemeldeten, ohne Beträge) */
+  const kassiert = $derived(!!z && startgeldKassiert(z));
+  const kassenZeilen = $derived(
+    z && kassenArt ? kassenListeAlphabetisch(z).filter((x) => (kassiert ? x.soll || x.bezahlt || x.erlassen : gemeldetIrgendwo(z!, x.spieler))) : [],
+  );
+  const kassenTitel = (a: 'kasse' | 'quittungen' | 'praemien') => (a === 'kasse' && !kassiert ? T.druck.checkinListe : T.druck.kasseArten[a]);
   const summe = $derived(z && kassenArt ? kassenSumme(z) : null);
   const quittungen = $derived(
     z && kassenArt === 'quittungen' ? z.buchungen.filter((b) => b.art !== 'erlassen' && (param ? b.id === param : !b.storniert)) : [],
@@ -235,7 +240,7 @@
   function zeitpunkt(iso: string) {
     return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
   }
-  const titel = $derived(z ? `${berichtArt ? T.druck.spielberichte : kassenArt ? T.druck.kasseArten[kassenArt] : T.druck.arten[aktiv]} – ${z.name}` : T.druck.titel);
+  const titel = $derived(z ? `${berichtArt ? T.druck.spielberichte : kassenArt ? kassenTitel(kassenArt) : T.druck.arten[aktiv]} – ${z.name}` : T.druck.titel);
   const mitMannschaften = $derived(!!z && z.konkurrenzReihe.some((k) => z!.konkurrenzen[k]!.einst.art === 'mannschaft'));
   const berichte = $derived.by(() => {
     if (!z || !berichtArt) return [] as { k: KonkurrenzZustand; s: Spiel }[];
@@ -283,12 +288,11 @@
         <select id="da" value={berichtArt ? 'spielbericht' : (kassenArt ?? aktiv)} onchange={(ev) => artWaehlen(ev.currentTarget.value)} data-testid="druck-art">
           {#each DRUCK_ARTEN as a (a)}<option value={a}>{T.druck.arten[a]}</option>{/each}
           {#if mitMannschaften}<option value="spielbericht">{T.druck.spielberichte}</option>{/if}
-          {#if allesSichtbar && z.buchungen.length + z.konkurrenzReihe.filter((k) => z!.konkurrenzen[k]!.einst.startgeld).length > 0}
-            <option value="kasse">{T.druck.kasseArten.kasse}</option>
-            <option value="quittungen">{T.druck.kasseArten.quittungen}</option>
-          {/if}
+          <!-- ab 0.25: Kassenliste und Quittungen nur, wenn Startgeld kassiert wird; sonst Check-in-Liste -->
+          {#if allesSichtbar}<option value="kasse">{kassenTitel('kasse')}</option>{/if}
+          {#if allesSichtbar && kassiert}<option value="quittungen">{T.druck.kasseArten.quittungen}</option>{/if}
           <!-- ab 0.23: Siegprämien nur für die Turnierleitung -->
-          {#if allesSichtbar && zugang.rolle !== 'helfer' && z.auszahlungen.length}<option value="praemien">{T.druck.kasseArten.praemien}</option>{/if}
+          {#if allesSichtbar && kassiert && zugang.rolle !== 'helfer' && z.auszahlungen.length}<option value="praemien">{T.druck.kasseArten.praemien}</option>{/if}
         </select>
       </div>
       {#if kassenArt || berichtArt}
@@ -409,8 +413,19 @@
       {/each}
     {:else if kassenArt === 'kasse' && summe}
       <section class="seite">
-        <h1>{T.druck.kasseArten.kasse}</h1>
+        <h1>{kassenTitel('kasse')}</h1>
         <p class="unter">{z.name}{turnierzeitraum ? ` · ${turnierzeitraum}` : ''} · {T.druck.standAm(new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))}</p>
+        {#if !kassiert}
+          <table class="kassentab" data-testid="druck-checkinliste">
+            <thead><tr><th>{T.druck.spieler}</th><th>{T.kasse.checkin}</th></tr></thead>
+            <tbody>
+              {#each kassenZeilen as x (x.spieler)}
+                <tr><td>{x.sortName}{x.verein ? ` (${x.verein})` : ''}</td><td class="m">{x.da ? '✓' : '☐'}</td></tr>
+              {/each}
+            </tbody>
+            <tfoot><tr><th>{T.druck.summe}</th><th class="m">{summe.da}/{summe.gemeldet}</th></tr></tfoot>
+          </table>
+        {:else}
         <table class="kassentab">
           <thead><tr><th>{T.druck.spieler}</th><th>{T.kasse.checkin}</th><th class="z">{T.kasse.soll}</th><th class="z">{T.kasse.arten.bar}</th><th class="z">{T.kasse.arten.ueberweisung}</th><th class="z">{T.kasse.erlassen}</th><th class="z">{T.kasse.offen}</th></tr></thead>
           <tbody>
@@ -431,6 +446,7 @@
             <tr><th>{T.druck.summe}</th><th class="m">{summe.da}/{summe.gemeldet}</th><th class="z">{euro(summe.soll)}</th><th class="z">{euro(summe.bar)}</th><th class="z">{euro(summe.ueberweisung)}</th><th class="z">{euro(summe.erlassen)}</th><th class="z">{euro(summe.offen)}</th></tr>
           </tfoot>
         </table>
+        {/if}
       </section>
     {:else if kassenArt === 'praemien'}
       {#if !auszahlungen.length}<p class="leer">{T.praemie.keineBelege}</p>{/if}

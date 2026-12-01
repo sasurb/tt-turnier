@@ -202,6 +202,7 @@ describe('Paket 0.18: Siegprämie', () => {
   function koTurnier(praemie: unknown) {
     const t = new Baukasten();
     const ids = ['p1', 'p2', 'p3', 'p4'];
+    t.e(ART.turnierDaten, { startgeldKassieren: true });
     ids.forEach((id, i) => t.spieler(id, 1600 - i * 100));
     t.e(ART.konkurrenzAngelegt, { id: 'k', einst: { name: 'Herren', modus: 'ko', startgeld: 1000, praemie, spielUmPlatz3: false } });
     for (const id of ids) t.e(ART.teilnehmerGemeldet, { konkurrenz: 'k', id });

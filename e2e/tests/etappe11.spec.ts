@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { reiterOeffnen, teilnehmerTab } from './hilfen';
+import { reiterOeffnen, teilnehmerTab, kassierenEinschalten } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 
@@ -101,7 +101,8 @@ test('Kasse & Check-in offline, Spieler-Rubrik, Angaben unter Konkurrenzen, Spie
   await layoutPruefen(page, page.locator('main'));
   await bild(page, 'e11-spieler-rubrik');
 
-  // Kasse & Check-in: App einmal online laden (Service Worker speichert sie), dann ohne Netz kassieren
+  // Kasse & Check-in: App einmal online laden (Service Worker speichert sie), dann ohne Netz kassieren (ab 0.25 mit Haken)
+  await kassierenEinschalten(page);
   await reiterOeffnen(page, 'Kasse & Check-in');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

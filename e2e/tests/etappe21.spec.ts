@@ -246,7 +246,7 @@ test('0.21 Leitstand, Menü, Kopf, Teilnehmer, Kasse, Tische, Ersetzen, Tischzah
   await bild(page, '84-ersetzen');
 
   // Kasse: Meldungen zuerst, Beträge und Siegprämien aufklappbar darunter
-  await reiterOeffnen(page, /^Kasse/);
+  await reiterOeffnen(page, 'Check-in');
   // ohne Startgeld gibt es keinen Abschnitt „Beträge“ (mit Startgeld: etappe18.spec.ts)
   await expect(page.getByTestId('kasse-liste')).toBeVisible();
   await expect(page.getByTestId('kasse-betraege')).toHaveCount(0);

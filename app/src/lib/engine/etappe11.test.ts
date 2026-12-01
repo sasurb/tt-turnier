@@ -13,6 +13,7 @@ const spieler = (id: string, name = id): Autor => ({ rolle: 'spieler', name, spi
 /** Turnier mit Mannschaften aus je `n` Spielern: m-aaaa (a1…), m-bbbb (b1…), … */
 function turnier(teams: string[], n: number, einst: Partial<KonkurrenzEinstellungen>) {
   const t = new Baukasten();
+  t.e(ART.turnierDaten, { startgeldKassieren: true });
   for (const x of teams) for (let i = 1; i <= n; i++) t.spieler(`${x}${i}`, 1500 - i * 10, `TTC ${x.toUpperCase()}`);
   t.e(ART.konkurrenzAngelegt, { id: 'm', einst: { name: 'Mannschaft', art: 'mannschaft', modus: 'jgj', bestOf: 5, startgeld: 500, ...einst } });
   for (const x of teams) {

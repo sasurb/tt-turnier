@@ -25,9 +25,26 @@ export interface KassenZeile {
   da: boolean;
 }
 
-/** Konkurrenzen mit Startgeld, in denen der Spieler gemeldet ist (Einzel oder als Teil eines Paares) */
+/** Hat mindestens eine Konkurrenz ein Startgeld (ggf. nur als Hinweis)? */
+export function startgeldAngegeben(z: Pick<TurnierZustand, 'konkurrenzReihe' | 'konkurrenzen'>): boolean {
+  return z.konkurrenzReihe.some((id) => !!z.konkurrenzen[id]?.einst.startgeld);
+}
+
+/**
+ * Ab 0.25: Wird Startgeld kassiert? Nur wenn die Leitung „Startgeld kassieren“ eingeschaltet hat und mindestens eine
+ * Konkurrenz ein Startgeld hat. Sonst entfallen Kassieren, Beträge, Quittungen und Siegprämien – es bleibt der Check-in.
+ */
+export function startgeldKassiert(z: Pick<TurnierZustand, 'startgeldKassieren' | 'konkurrenzReihe' | 'konkurrenzen'>): boolean {
+  return z.startgeldKassieren && startgeldAngegeben(z);
+}
+
+/**
+ * Konkurrenzen mit Startgeld, in denen der Spieler gemeldet ist (Einzel oder als Teil eines Paares). Ab 0.25 leer,
+ * solange kein Startgeld kassiert wird (dann ist das Startgeld nur ein Hinweis und niemand „schuldet“ etwas).
+ */
 export function postenVon(z: TurnierZustand, spieler: string): KassenZeile['posten'] {
   const aus: KassenZeile['posten'] = [];
+  if (!z.startgeldKassieren) return aus;
   for (const id of z.konkurrenzReihe) {
     const k = z.konkurrenzen[id]!;
     if (!k.einst.startgeld || !teilnehmerVon(k, spieler)) continue;

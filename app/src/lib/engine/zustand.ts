@@ -117,6 +117,11 @@ export interface TurnierZustand {
   checkin: Record<string, boolean>;
   /** Ab 0.18: Auslosung erst nach „Check-in abschließen“ je Konkurrenz */
   checkinPflicht: boolean;
+  /**
+   * Ab 0.25 (turnier.daten startgeldKassieren): Startgeld wird an der Kasse kassiert (Kassieren, Kassenübersicht,
+   * Quittungen, Siegprämien). Aus = ein Startgeld an den Konkurrenzen ist nur ein Hinweis (Ausschreibung, Anmeldung).
+   */
+  startgeldKassieren: boolean;
   /** Startgeld-Buchungen in Reihenfolge (Quittungsnummer = nr; nur volle Sicht) */
   buchungen: Buchung[];
   /** Ausgezahlte Siegprämien (ab 0.18, nur volle Sicht) */
@@ -180,6 +185,7 @@ export function leererZustand(): TurnierZustand {
     tischplan: null,
     checkin: leer(),
     checkinPflicht: false,
+    startgeldKassieren: false,
     buchungen: [],
     auszahlungen: [],
     abgeschlossen: false,
@@ -1070,6 +1076,7 @@ export function anwenden(z: TurnierZustand, e: LokalesEreignis): TurnierZustand 
       if (d.namen === 'voll' || d.namen === 'kurz') z.namen = d.namen;
       if (typeof d.jugend === 'boolean') z.jugend = d.jugend;
       if (typeof d.checkinPflicht === 'boolean') z.checkinPflicht = d.checkinPflicht;
+      if (typeof d.startgeldKassieren === 'boolean') z.startgeldKassieren = d.startgeldKassieren;
       if ('tischplan' in d) {
         const plan = tischplanLesen(d.tischplan);
         if (plan !== undefined) z.tischplan = plan;

@@ -238,7 +238,7 @@ export const T = {
     anmeldungNurOnline: 'Gibt es nur bei Turnieren auf mehreren Geräten (online).',
     kasse: 'Startgeld kassieren (Kasse mit Quittungen)',
     kasseHilfe:
-      'Unter „Kasse & Check-in“ hakt die Kasse ab, wer da ist und bezahlt hat, und druckt Quittungen. Den Betrag legst du je Konkurrenz fest, Aussteller und Bankverbindung unter „Einstellungen“. Gespeicherte Vorgaben deines Kontos werden übernommen.',
+      'Unter „Kasse & Check-in“ hakt die Kasse ab, wer da ist und bezahlt hat, und druckt Quittungen; dazu gibt es die Kassenübersicht und Siegprämien. Den Betrag legst du je Konkurrenz fest, Aussteller und Bankverbindung unter „Einstellungen“. Gespeicherte Vorgaben deines Kontos werden übernommen. Ohne Haken ist ein Startgeld an den Konkurrenzen nur ein Hinweis (Ausschreibung, Anmeldung) und es bleibt der reine Check-in. Später unter „Einstellungen“ änderbar.',
     sichtText: 'Was sehen Spieler und Zuschauer, die das Turnier mit der Turnierkennung öffnen?',
     sichtHilfe:
       '„Verdecken“ hält Tabellen und K.-o.-Baum bis zum Schluss geheim (Spannung bei der Siegerehrung); einzelne Ergebnisse bleiben sichtbar. Bei Jugendturnieren empfiehlt sich die Kurzform der Namen („Max M.“).',
@@ -608,6 +608,8 @@ export const T = {
     drucken: 'Drucken',
     pool: 'Spielerpool',
     kasse: 'Kasse & Check-in',
+    /** ab 0.25: Bereich „kasse“, wenn kein Startgeld kassiert wird */
+    checkin: 'Check-in',
     anmeldung: 'Anmeldungen',
   },
   rollen: {
@@ -719,7 +721,8 @@ export const T = {
   },
   konk: {
     startgeld: 'Startgeld (€)',
-    startgeldHilfe: 'Betrag je Spieler (im Doppel je Person). Erscheint an der Kasse, auf Quittungen und bei der Online-Anmeldung. Leer = kein Startgeld.',
+    startgeldHilfe:
+      'Betrag je Spieler (im Doppel je Person). Erscheint bei der Online-Anmeldung und in der Ausschreibung. Kassiert wird nur, wenn unter „Einstellungen“ → „Kasse und Quittung“ „Startgeld an der Kasse kassieren“ eingeschaltet ist – dann auch an der Kasse, auf Quittungen und bei den Siegprämien. Leer = kein Startgeld.',
     startgeldFalsch: 'Bitte das Startgeld als Betrag eingeben, z. B. 8 oder 7,50.',
     maxTeilnehmer: 'Höchstzahl Teilnehmer',
     maxTeilnehmerHilfe: 'Für die Online-Anmeldung: Wer danach kommt, landet auf der Warteliste und rückt nach, wenn jemand absagt. Leer = unbegrenzt.',
@@ -1264,6 +1267,8 @@ export const T = {
       urkunden: 'Eine Urkunde je Seite. Gleiche Plätze (z. B. zwei Dritte) bekommen je eine eigene Urkunde.',
     } as Record<'spielzettel' | 'gruppen' | 'baum' | 'ergebnisse' | 'teilnehmer' | 'aushang' | 'urkunden', string>,
     kasseArten: { kasse: 'Kassenliste', quittungen: 'Quittungen', praemien: 'Prämienbelege' } as Record<'kasse' | 'quittungen' | 'praemien', string>,
+    /** ab 0.25: Kassenliste ohne Beträge, wenn kein Startgeld kassiert wird */
+    checkinListe: 'Check-in-Liste',
     kasseTipp: {
       kasse: 'Alle Spieler mit Startgeld: Check-in, Soll, bar, Überweisung, erlassen, offen – mit Summen für die Kassenprüfung.',
       quittungen: 'Eine Quittung je Buchung (zwei je A4-Seite). Stornierte Buchungen sind gekennzeichnet.',
@@ -1563,6 +1568,11 @@ export const T = {
   },
   kasse: {
     titel: 'Kasse & Check-in',
+    titelCheckin: 'Check-in',
+    hilfeCheckin:
+      'Am Turniertag haken Leitung oder Helfer mit Aufgabe „Kasse“ ab, wer da ist. Startgeld wird in diesem Turnier nicht kassiert – deshalb gibt es hier weder Beträge noch Quittungen oder Siegprämien. Einschalten lässt sich das unter „Einstellungen“ → „Kasse und Quittung“ → „Startgeld an der Kasse kassieren“.',
+    checkinListe: 'Check-in-Liste drucken',
+    kassierenFuer: (name: string) => `Startgeld kassieren: ${name}`,
     betraegeTitel: 'Beträge und Siegprämien',
     betraegeKurz: (soll: string, offen: string) => `Soll ${soll} · offen ${offen}`,
     hilfe:
@@ -1610,6 +1620,13 @@ export const T = {
     zweck: (turnier: string, name: string) => `Startgeld ${turnier} ${name}`.slice(0, 140),
   },
   kasseEinst: {
+    kassieren: 'Startgeld an der Kasse kassieren',
+    kassierenHilfe:
+      'An: Unter „Kasse & Check-in“ lässt sich Startgeld kassieren (bar, Überweisung, erlassen), mit Kassenübersicht, Quittungen und Siegprämien; das Startgeld kommt aus den Konkurrenzen. Aus: Ein Startgeld an den Konkurrenzen ist nur ein Hinweis für Ausschreibung und Anmeldung; es bleibt der reine Check-in. Bisherige Buchungen bleiben gespeichert und sind nach dem Wiedereinschalten wieder sichtbar.',
+    nurHinweis: 'Startgeld wird nicht kassiert. Ein Betrag an den Konkurrenzen ist nur ein Hinweis; unter „Check-in“ wird nur die Anwesenheit abgehakt.',
+    ohneBetrag: 'Noch keine Konkurrenz hat ein Startgeld. Trage den Betrag je Konkurrenz unter „Konkurrenzen“ ein – erst dann erscheint das Kassieren.',
+    kassierenAn: 'Startgeld wird kassiert.',
+    kassierenAus: 'Startgeld wird nicht mehr kassiert – nur noch Check-in.',
     pflichtQuittung: '(Pflicht für Quittungen)',
     ibanHinweis: 'Die Bankverbindung sehen alle Teilnehmenden mit bestätigter Online-Anmeldung – am besten ein Vereinskonto verwenden, kein Privatkonto.',
     titel: 'Kasse und Quittung',
@@ -1802,6 +1819,7 @@ export const T = {
     bank: 'Bankverbindung für Überweisungen anzeigen',
     bankHilfe: 'Aus „Einstellungen“ → „Kasse und Quittung“. Angemeldete sehen sie mit GiroCode auf der Bestätigungsseite.',
     ohneBank: 'Keine Bankverbindung hinterlegt – Startgeld wird an der Kasse bezahlt.',
+    ohneKassieren: 'Startgeld wird in diesem Turnier nicht kassiert – Beträge erscheinen nur als Hinweis, ohne Bankverbindung.',
     speichern: 'Speichern',
     gespeichert: 'Einstellungen der Anmeldung gespeichert.',
     link: 'Link zur Anmeldung',

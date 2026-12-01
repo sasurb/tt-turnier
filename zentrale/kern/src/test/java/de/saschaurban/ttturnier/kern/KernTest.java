@@ -556,7 +556,7 @@ public final class KernTest {
         z.setzePort(8080);
         String konto = rufe(z, "POST", "zentrale.anmelden", Json.obj(), null, null, true).t("token");
         A a = rufe(z, "GET", "info", null, null);
-        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.24.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
+        pruefe(Boolean.TRUE.equals(a.g("aufgaben")) && Boolean.FALSE.equals(a.g("anmeldung")) && "0.25.0".equals(a.g("version")) && Boolean.TRUE.equals(a.g("nachrichten")), "info: Aufgaben ja, Online-Anmeldung nein, Posteingang ja");
         a = rufe(z, "POST", "turnier.anlegen", Json.obj("name", "Kassencup", "datum", "2027-02-01"), konto);
         String tid = (String) Json.alsObjekt(a.g("turnier")).get("id");
         String leit = a.t("token");

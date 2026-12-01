@@ -5,7 +5,7 @@
   import { alsEineAktion } from '../../aktion';
   import { kurzId } from '../../engine/ids';
   import { centAus, euro } from '../../engine/modell';
-  import { kassenListeAlphabetisch, kassenSumme, kassenZeile, mannschaftAnwesend, ohneCheckin, quittungsNr, spaltenweise, type KassenZeile } from '../../engine/kasse';
+  import { kassenListeAlphabetisch, kassenSumme, kassenZeile, mannschaftAnwesend, ohneCheckin, quittungsNr, spaltenweise, startgeldKassiert, type KassenZeile } from '../../engine/kasse';
   import { giroCode } from '../../engine/girocode';
   import type { Buchung, TurnierZustand } from '../../engine/zustand';
   import Hilfe from '../Hilfe.svelte';
@@ -36,7 +36,8 @@
 
   const liste = $derived(kassenListeAlphabetisch(z));
   const summe = $derived(kassenSumme(z));
-  const mitStartgeld = $derived(z.konkurrenzReihe.some((id) => !!z.konkurrenzen[id]!.einst.startgeld));
+  /** Ab 0.25: Kassieren, Beträge, Quittungen und Siegprämien nur, wenn „Startgeld kassieren“ an ist und es ein Startgeld gibt */
+  const mitStartgeld = $derived(startgeldKassiert(z));
   const gefiltert = $derived(
     liste.filter((x) => {
       const q = suche.trim().toLowerCase();
@@ -149,9 +150,9 @@
 <section class="karte uebersicht">
   <!-- ab 0.23: Knöpfe neben der Überschrift, „streichen“ ganz rechts; groß, wie viele noch fehlen -->
   <div class="titel-zeile">
-    <h2>{T.kasse.titel}<Hilfe text={T.kasse.hilfe} /></h2>
+    <h2>{mitStartgeld ? T.kasse.titel : T.kasse.titelCheckin}<Hilfe text={mitStartgeld ? T.kasse.hilfe : T.kasse.hilfeCheckin} /></h2>
     <div class="titel-knoepfe">
-      <a class="knopf zweit" href={linkZu(`druck/${turnierId}/kasse`)}>{T.kasse.kassenliste}</a>
+      <a class="knopf zweit" href={linkZu(`druck/${turnierId}/kasse`)} data-testid="kasse-druck">{mitStartgeld ? T.kasse.kassenliste : T.kasse.checkinListe}</a>
       {#if leitung}
         <span class="streichen"><button class="gefahr" onclick={streichen} data-testid="kasse-streichen">{T.kasse.streichen}</button><Hilfe text={T.kasse.streichenHilfe} /></span>
       {/if}
@@ -239,7 +240,8 @@
             {/if}
           </div>
           {#if mitStartgeld}
-            <button class="zweit klein" aria-expanded={offen === x.spieler} onclick={() => aufklappen(x)} data-testid="kassieren">€</button>
+            <!-- ab 0.25: feste Breite rechts, damit alle €-Knöpfe einer Spalte untereinander stehen -->
+            <button class="zweit klein geld" aria-expanded={offen === x.spieler} aria-label={T.kasse.kassierenFuer(x.name)} title={T.kasse.kassierenFuer(x.name)} onclick={() => aufklappen(x)} data-testid="kassieren">€</button>
           {/if}
         </div>
         {#if offen === x.spieler}
@@ -325,7 +327,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { border-radius: 999px; padding: 0 14px; }
   .zeile .oben { display: flex; gap: 10px; align-items: center; }
-  .name { min-width: 0; overflow-wrap: anywhere; }
+  .name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .geld { flex: none; width: 48px; min-width: 48px; padding: 0; margin-left: auto; font-size: 1.15rem; font-weight: 700; }
   .checkin { flex: none; min-width: 6.5rem; min-height: 48px; font-weight: 700; background: var(--flaeche); color: var(--text); border: 2px solid var(--linie); }
   .checkin.an { background: var(--k-ok); color: var(--k-ok-text); border-color: var(--k-ok); }
   .kassieren { margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--grund); display: flex; flex-direction: column; gap: 8px; }

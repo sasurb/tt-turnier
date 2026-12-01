@@ -48,6 +48,7 @@
   import { automatik, geraetVon } from '../automatik.svelte';
   import DruckExport from './turnier/DruckExport.svelte';
   import KasseTab from './turnier/KasseTab.svelte';
+  import { startgeldKassiert } from '../engine/kasse';
   import AnmeldungTab from './turnier/AnmeldungTab.svelte';
   import Postfach from './turnier/Postfach.svelte';
   import Rundmail from './turnier/Rundmail.svelte';
@@ -202,6 +203,8 @@
   const link = $derived(`${appBasis()}#/t/${id}`);
   const teilenNativ = typeof navigator !== 'undefined' && (!!navigator.share || !!nativ());
   const verdeckt = $derived(!!zustand && etwasVerdeckt(zustand));
+  /** Ab 0.25: ohne „Startgeld kassieren“ heißt der Bereich nur „Check-in“ */
+  const reiterText = (r: keyof typeof T.reiter): string => (r === 'kasse' && zustand && !startgeldKassiert(zustand) ? T.reiter.checkin : T.reiter[r]);
   /** Online: Turnier liegt auf einer Zentrale. Zentrale: Turnier wurde zurückgegeben. */
   let sperre = $state<{ zentrale: string | null; abgegeben: boolean } | null>(null);
   const erinnerung = $derived(
@@ -899,8 +902,8 @@
   {/if}
   <nav class="reiter" class:mehrOffen aria-label="Bereiche" bind:this={reiterNav}>
     {#each reiterListe as r (r)}
-      <a href={linkZu(`t/${id}/${r}`)} data-bereich={r} class:nebenbereich={!hauptReiter.has(r)} class:aktiv={aktiv === r} onclick={() => (mehrOffen = false)} aria-current={aktiv === r ? 'page' : undefined} title={leisteSchmal ? T.reiter[r] : undefined}
-        ><span class="sym"><Symbol name={r} /></span><span class="text">{T.reiter[r]}</span>{#if r === 'teilnehmer' && anmeldungNeu > 0}<span class="zaehler" data-testid="reiter-neu" aria-label={T.anm.neuHinweis(anmeldungNeu)}>{anmeldungNeu}</span>{/if}</a
+      <a href={linkZu(`t/${id}/${r}`)} data-bereich={r} class:nebenbereich={!hauptReiter.has(r)} class:aktiv={aktiv === r} onclick={() => (mehrOffen = false)} aria-current={aktiv === r ? 'page' : undefined} title={leisteSchmal ? reiterText(r) : undefined}
+        ><span class="sym"><Symbol name={r} /></span><span class="text">{reiterText(r)}</span>{#if r === 'teilnehmer' && anmeldungNeu > 0}<span class="zaehler" data-testid="reiter-neu" aria-label={T.anm.neuHinweis(anmeldungNeu)}>{anmeldungNeu}</span>{/if}</a
       >
     {/each}
     {#if reiterListe.some((r) => !hauptReiter.has(r))}

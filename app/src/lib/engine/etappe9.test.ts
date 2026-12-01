@@ -132,6 +132,7 @@ describe('Etappe 9: Absicherungen in der Engine', () => {
 describe('Etappe 9: Kasse und Quittungen', () => {
   it('Startgeld aus den Konkurrenzen, Buchung, Storno, Quittungsnummern', () => {
     const t = new Baukasten();
+    t.e(ART.turnierDaten, { startgeldKassieren: true });
     for (const s of ['a', 'b', 'c']) t.spieler(s);
     t.konkurrenz('h', { modus: 'jgj', startgeld: 800 }, ['a', 'b', 'c']);
     t.konkurrenz('d', { modus: 'jgj', startgeld: 500, art: 'doppel' }, []);

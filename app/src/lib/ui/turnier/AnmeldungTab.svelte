@@ -9,6 +9,7 @@
   import { appBasis } from '../../zentrale.svelte';
   import { alsEineAktion } from '../../aktion';
   import { anmeldeKonkurrenzen, standardForm, uebernahmePlanen } from '../../engine/anmeldung';
+  import { startgeldKassiert } from '../../engine/kasse';
   import { euro } from '../../engine/modell';
   import type { TurnierZustand } from '../../engine/zustand';
   import Hilfe from '../Hilfe.svelte';
@@ -88,7 +89,8 @@
       return { ...k, vorab };
     });
   }
-  const bank = $derived(z.kasse?.iban ? { empfaenger: z.kasse.empfaenger || z.kasse.aussteller, iban: z.kasse.iban, bic: z.kasse.bic } : null);
+  /** Ab 0.25: Bankverbindung für Überweisungen nur, wenn Startgeld kassiert wird (sonst ist das Startgeld nur ein Hinweis) */
+  const bank = $derived(startgeldKassiert(z) && z.kasse?.iban ? { empfaenger: z.kasse.empfaenger || z.kasse.aussteller, iban: z.kasse.iban, bic: z.kasse.bic } : null);
   const plan = $derived(uebernahmePlanen(z, liste));
   const belegung = $derived.by(() => {
     const b: Record<string, { plaetze: number; warteliste: number }> = {};
@@ -151,9 +153,13 @@
       // Konkurrenzen (Namen, Höchstzahl, Startgeld, von Hand Gemeldete) still nachziehen
       const neu = konkurrenzenFuer(a.einstellungen.konkurrenzen.map((k) => k.id));
       // Bei leerem oder noch unvollständigem Gerätespeicher darf die Serverbelegung nicht überschrieben werden.
-      if (neu.length > 0 && neu.length === a.einstellungen.konkurrenzen.length && JSON.stringify(neu) !== JSON.stringify(a.einstellungen.konkurrenzen) && (z.datum || !a.einstellungen.offen)) {
+      const vollstaendig = neu.length > 0 && neu.length === a.einstellungen.konkurrenzen.length;
+      const konkAnders = vollstaendig && JSON.stringify(neu) !== JSON.stringify(a.einstellungen.konkurrenzen);
+      // Ab 0.25: wird kein Startgeld (mehr) kassiert, verschwindet die Bankverbindung auch auf der Anmeldeseite
+      const bankWeg = vollstaendig && a.einstellungen.bank !== null && !startgeldKassiert(z);
+      if ((konkAnders || bankWeg) && (z.datum || !a.einstellungen.offen)) {
         void api
-          .anmeldungEinstellungen(token, turnierId, { ...a.einstellungen, konkurrenzen: neu })
+          .anmeldungEinstellungen(token, turnierId, { ...a.einstellungen, ...(konkAnders ? { konkurrenzen: neu } : {}), ...(bankWeg ? { bank: null } : {}) })
           .then((r) => ((einst = r.einstellungen), (liste = r.anmeldungen)))
           .catch(() => undefined);
       }
@@ -355,8 +361,10 @@
     <label>{T.anm.hinweis}<textarea bind:value={hinweisText} maxlength="1000" rows="3"></textarea></label>
     {#if bank}
       <div class="haken"><input id="an-bank" type="checkbox" bind:checked={mitBank} /><label for="an-bank">{T.anm.bank}</label><Hilfe text={T.anm.bankHilfe} /></div>
-    {:else}
+    {:else if startgeldKassiert(z)}
       <p class="leise">{T.anm.ohneBank}</p>
+    {:else}
+      <p class="leise" data-testid="anm-ohne-kassieren">{T.anm.ohneKassieren}</p>
     {/if}
     <fieldset>
       <legend>{T.anm.hinweisTitel}<Hilfe text={T.anm.hinweisHilfe} /></legend>

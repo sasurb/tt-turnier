@@ -557,6 +557,13 @@ export const HANDBUCH: HandbuchKapitel[] = [
     einleitung: 'Im Reiter „Kasse & Check-in“ checkst du Spieler am Turniertag ein und buchst das Startgeld. Oben stehen groß, wie viele noch fehlen, daneben „Kassenliste drucken“ und (Turnierleitung) ganz rechts „Nicht Eingecheckte streichen“. Darunter die Meldungen alphabetisch nach Nachnamen – erst von oben nach unten, dann in der nächsten Spalte. Beträge und Siegprämien klappst du ganz unten unter „Beträge und Siegprämien“ auf; die Siegprämien sieht nur die Turnierleitung.',
     abschnitte: [
       {
+        titel: 'Startgeld kassieren oder nur Check-in',
+        text: [
+          'Ob Startgeld kassiert wird, legst du beim Anlegen im Startassistenten („Startgeld kassieren“) oder später unter „Einstellungen“ → „Kasse und Quittung“ → „Startgeld an der Kasse kassieren“ fest.',
+          'Ist der Haken aus – oder hat keine Konkurrenz ein Startgeld –, heißt der Bereich nur „Check-in“: Es gibt keinen €-Knopf, keine Beträge, keine Quittungen, keine Siegprämien und statt der Kassenliste eine Check-in-Liste. Ein Startgeld an den Konkurrenzen ist dann nur ein Hinweis für Ausschreibung und Online-Anmeldung (ohne Bankverbindung).',
+        ],
+      },
+      {
         titel: 'Siegprämien',
         text: [
           'Unter „Kasse & Check-in“ → „Beträge und Siegprämien“ richtet die Turnierleitung je Konkurrenz mit Startgeld eine Prämie ein: Einbehalt des Vereins (Prozent oder fester Betrag) und Verteilung (Prozent-Vorlage wie 50/30/20 oder feste Beträge je Platz).',
@@ -574,9 +581,9 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Ablauf',
         text: [
-          '1. Unter „Einstellungen“ → „Kasse und Quittung“ Verein, Anschrift und – für Überweisungen – die IBAN eintragen. Vorgaben fürs nächste Turnier stehen im Konto.',
+          '1. Unter „Einstellungen“ → „Kasse und Quittung“ „Startgeld an der Kasse kassieren“ einschalten, Verein, Anschrift und – für Überweisungen – die IBAN eintragen. Vorgaben fürs nächste Turnier stehen im Konto.',
           '2. Je Konkurrenz das Startgeld festlegen.',
-          '3. Am Turniertag: Spieler suchen, „Da“ tippen, Betrag als bar, Überweisung oder erlassen buchen. Die Quittung lässt sich sofort drucken oder als PDF speichern.',
+          '3. Am Turniertag: Spieler suchen, „Da“ tippen, über den €-Knopf rechts den Betrag als bar, Überweisung oder erlassen buchen. Die Quittung lässt sich sofort drucken oder als PDF speichern.',
           '4. Vor der Auslosung räumt „Nicht Eingecheckte streichen“ die Meldelisten auf.',
         ],
       },

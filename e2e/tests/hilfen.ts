@@ -47,3 +47,15 @@ export async function namensform(page: Page, form: 'Vorname' | 'Nachname') {
   await page.getByTestId('ls-namensform').getByRole('button', { name: form, exact: true }).click();
   await page.getByTestId('ls-menue').getByRole('button', { name: 'Fertig' }).click();
 }
+
+/**
+ * Ab 0.25: „Startgeld an der Kasse kassieren“ unter „Einstellungen“ → „Kasse und Quittung“ einschalten. Ohne den Haken ist
+ * ein Startgeld nur ein Hinweis (kein €-Knopf, keine Beträge, Quittungen und Siegprämien; Bereich heißt „Check-in“).
+ */
+export async function kassierenEinschalten(page: Page) {
+  await reiterOeffnen(page, 'Einstellungen');
+  const haken = page.getByTestId('startgeld-kassieren');
+  await haken.scrollIntoViewIfNeeded();
+  await haken.check();
+  await expect(page.getByText('Startgeld wird kassiert.')).toBeVisible();
+}

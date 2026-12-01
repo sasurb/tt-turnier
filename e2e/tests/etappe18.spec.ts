@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { reiterOeffnen, teilnehmerTab } from './hilfen';
+import { reiterOeffnen, teilnehmerTab, kassierenEinschalten } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 import { letzteMail } from './mails';
@@ -286,7 +286,7 @@ test('Gruppenanmeldung mit Mannschaft, Übernahme, Mannschafts-Check-in, Auslosu
   await expect(page.getByTestId('abschnitt-spieler')).toContainText('Begleitperson');
 
   // Kasse: Auslosung erst nach Check-in; Mannschaft auf einmal einchecken
-  await reiterOeffnen(page, /Kasse/);
+  await reiterOeffnen(page, /Check-in/);
   await page.getByTestId('checkin-pflicht').check();
   const ck = page.getByTestId('checkin-konkurrenzen');
   await expect(ck.getByTestId('checkin-konkurrenz')).toHaveCount(2);
@@ -375,8 +375,9 @@ test('Schnelles Spiel, Übernahme in die Sparte, Favorit, Siegprämie', async ({
   await bild(page, '18-22-favorit');
   await page.getByRole('button', { name: 'Konkurrenz anlegen' }).click();
 
-  // Siegprämie einrichten (voraussichtlich, Steuerhinweis)
-  await reiterOeffnen(page, /Kasse/);
+  // Siegprämie einrichten (voraussichtlich, Steuerhinweis) – ab 0.25 nur mit „Startgeld kassieren“
+  await kassierenEinschalten(page);
+  await reiterOeffnen(page, 'Kasse & Check-in');
   // ab 0.21 unter „Beträge und Siegprämien“ (aufklappbar)
   await page.getByTestId('kasse-betraege').locator('summary').click();
   const pr = page.getByTestId('kasse-praemien');

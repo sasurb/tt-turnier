@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { ART, SICHERUNG_MAX_EMPFAENGER, SICHERUNG_TAKTE, UST_SAETZE, type KasseEinstellungen, type Sicherung, type SicherungTakt, type TurnierEinstellungen } from '@shared/protokoll';
   import { bicGueltig, ibanAnzeige, ibanGueltig, ibanNormal } from '../engine/girocode';
+  import { startgeldAngegeben } from '../engine/kasse';
   import { T } from '../texte';
   import { name } from '../engine/abfragen';
   import { strittigeSpiele } from '../engine/modell';
@@ -126,6 +127,15 @@
     try {
       const k = (await api.kontoEinstellungen(app.sitzung.token, aktiveSparteId())).kasse;
       if (k) kasse = { ...kasseLeer, ...k, iban: k.iban ? ibanAnzeige(k.iban) : '' };
+    } catch (x) {
+      zeige('kasse', false, fehlerText(x, T.app.fehlerAllgemein));
+    }
+  }
+  /** Ab 0.25: Startgeld kassieren (sonst ist das Startgeld der Konkurrenzen nur ein Hinweis) */
+  async function kassierenSetzen(an: boolean) {
+    try {
+      await eintragen(ART.turnierDaten, { startgeldKassieren: an });
+      zeige('kasse', true, an ? T.kasseEinst.kassierenAn : T.kasseEinst.kassierenAus);
     } catch (x) {
       zeige('kasse', false, fehlerText(x, T.app.fehlerAllgemein));
     }
@@ -461,6 +471,14 @@
 
   <section>
     <h3>{T.kasseEinst.titel}<Hilfe text={T.kasseEinst.hilfe} /></h3>
+    <div class="label-zeile">
+      <label class="haken"><input type="checkbox" checked={z.startgeldKassieren} onchange={(e) => kassierenSetzen(e.currentTarget.checked)} data-testid="startgeld-kassieren" /> {T.kasseEinst.kassieren}</label>
+      <Hilfe text={T.kasseEinst.kassierenHilfe} />
+    </div>
+    {#if !z.startgeldKassieren}
+      <p class="leise" data-testid="kassieren-aus">{T.kasseEinst.nurHinweis}</p>
+    {:else}
+    {#if !startgeldAngegeben(z)}<p class="meldung info" data-testid="kassieren-ohne-betrag">{T.kasseEinst.ohneBetrag}</p>{/if}
     <form onsubmit={kasseSpeichern} class="kasse-form" data-testid="kasse-einstellungen">
       {#if kontoDa}<button type="button" class="zweit klein ok" onclick={kasseAusKonto}>{T.kasseEinst.ausKonto}</button>{/if}
       <label>{T.kasseEinst.aussteller} <span class="leise">{T.kasseEinst.pflichtQuittung}</span><input bind:value={kasse.aussteller} maxlength="160" autocomplete="organization" /></label>
@@ -482,6 +500,7 @@
       {#if kontoDa && (!app.server.art || app.server.art !== 'bereit' || !app.server.info.sparten || aktiveSparte()?.rolle === 'spartenleitung')}<label class="haken"><input type="checkbox" bind:checked={alsVorgabe} /> {T.kasseEinst.alsVorgabe}</label>{/if}
       <button class="ok" type="submit">{T.app.speichern}</button>
     </form>
+    {/if}
     {@render hinweis('kasse')}
   </section>
 

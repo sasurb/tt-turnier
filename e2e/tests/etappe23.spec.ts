@@ -162,7 +162,8 @@ test('0.23: Leitstand-Kopf, Hallenplan, Turnierbaum, Kasse, Zugang per Mail, Wer
   await wahl.getByRole('button', { name: 'Beides' }).click();
 
   /* ---------- Kasse: „8 fehlen“, Knöpfe an der Überschrift, alphabetisch spaltenweise ---------- */
-  await reiterOeffnen(page, /^Kasse/);
+  // ab 0.25 ohne „Startgeld kassieren“: Bereich „Check-in“, Druck als Check-in-Liste
+  await reiterOeffnen(page, 'Check-in');
   await expect(page.getByTestId('kasse-fehlen')).toHaveText('8 fehlen');
   const kl = page.getByTestId('kasse-liste');
   const erste = await kl.locator('li .name strong').allTextContents();
@@ -174,7 +175,7 @@ test('0.23: Leitstand-Kopf, Hallenplan, Turnierbaum, Kasse, Zugang per Mail, Wer
   expect(erste).toEqual(sortiert);
   expect(erste[0]).toBe('Asmussen, Arne');
   const titel = (await page.locator('.titel-zeile h2').boundingBox())!;
-  const druck = (await page.getByRole('link', { name: 'Kassenliste drucken' }).boundingBox())!;
+  const druck = (await page.getByRole('link', { name: 'Check-in-Liste drucken' }).boundingBox())!;
   const streichen = (await page.getByTestId('kasse-streichen').boundingBox())!;
   if (pc) {
     expect(Math.abs(titel.y + titel.height / 2 - (druck.y + druck.height / 2)), 'Kassenliste neben der Überschrift').toBeLessThan(20);

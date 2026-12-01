@@ -183,7 +183,11 @@
       if (jugend) await sitzung.eintragen(ART.turnierDaten, { jugend: true, namen: 'kurz' });
       if (mitAssistent) {
         const d = turnierDaten();
-        if (kasse) d.kasse = await kasseVorgabe();
+        // Ab 0.25: „Startgeld kassieren“ schaltet Kassieren, Kassenübersicht, Quittungen und Siegprämien ein
+        if (kasse) {
+          d.kasse = await kasseVorgabe();
+          d.startgeldKassieren = true;
+        }
         await sitzung.eintragen(ART.turnierDaten, d);
         // „Namen für Zuschauer“ werten auch die Server aus – eigener Eintrag (lässt sich nicht rückgängig machen)
         if (namen === 'kurz' && !jugend) await sitzung.eintragen(ART.turnierDaten, { namen });

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { angabenSetzen, reiterOeffnen, reiterSichtbarMachen, teilnehmerTab } from './hilfen';
+import { angabenSetzen, reiterOeffnen, reiterSichtbarMachen, teilnehmerTab, kassierenEinschalten } from './hilfen';
 import { mkdirSync } from 'node:fs';
 import { ADMIN } from './einrichten';
 import { letzteMail } from './mails';
@@ -56,8 +56,8 @@ test('Online-Anmeldung, Warteliste, Übernahme, Kasse mit Quittung, Helfer mit A
   await page.getByTestId('max-teilnehmer').fill('2');
   await page.getByRole('button', { name: 'Konkurrenz anlegen' }).click();
 
-  // Kasse und Quittung einrichten (Bankverbindung für den GiroCode)
-  await reiterOeffnen(page, 'Einstellungen');
+  // Kasse und Quittung einrichten (Bankverbindung für den GiroCode); ab 0.25 erst „Startgeld kassieren“ einschalten
+  await kassierenEinschalten(page);
   const kasse = page.getByTestId('kasse-einstellungen');
   await kasse.getByLabel('Aussteller (Verein)').fill('TTC Frühling e. V.');
   await kasse.getByLabel(/^Anschrift/).fill('Hallenweg 1, 24937 Flensburg'); // ab 0.17 Pflicht für Quittungen

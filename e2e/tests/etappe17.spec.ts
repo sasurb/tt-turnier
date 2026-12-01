@@ -126,6 +126,9 @@ test('Sparte, Einladung einer Turnierleitung, Recht „Turniere anlegen“, Auss
   await expect(p2.getByTestId('loeschung-am')).toContainText('gelöscht');
   await p2.getByTestId('textbaustein').locator('summary').click();
   await expect(p2.getByTestId('textbaustein').getByRole('textbox')).toHaveValue(/^Datenschutz: Mit der Meldung.*Verantwortlich ist SV Nord/);
+  // ab 0.25 erscheint das Formular „Kasse und Quittung“ erst mit „Startgeld an der Kasse kassieren“
+  await expect(p2.getByTestId('iban-hinweis')).toHaveCount(0);
+  await p2.getByTestId('startgeld-kassieren').check();
   await expect(p2.getByTestId('iban-hinweis')).toContainText('Vereinskonto');
   await layoutPruefen(p2, p2.getByTestId('abschnitt-jugend'));
   await bild(p2, '17-04-einstellungen-jugend');

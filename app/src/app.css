@@ -186,7 +186,7 @@ button.zweit.warn, .knopf.zweit.warn { background: color-mix(in srgb, var(--k-wa
 button.zweit.neutral, .knopf.zweit.neutral { background: var(--flaeche); color: var(--t-neutral); border-color: var(--linie); }
 button.gefahr, .knopf.gefahr { background: color-mix(in srgb, var(--t-gefahr) 7%, var(--flaeche)); color: var(--t-gefahr); border-color: color-mix(in srgb, var(--t-gefahr) 45%, var(--linie)); }
 button.breit, .knopf.breit { width: 100%; }
-button.klein, .knopf.klein { min-height: 44px; padding: 6px 12px; font-size: 0.92rem; }
+button.klein, .knopf.klein { min-height: 44px; min-width: 44px; padding: 6px 12px; font-size: 0.92rem; }
 
 .reihe { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .reihe > .wachsen { flex: 1 1 12rem; }
