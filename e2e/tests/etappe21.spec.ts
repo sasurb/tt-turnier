@@ -122,9 +122,9 @@ test('0.21 Leitstand, Menü, Kopf, Teilnehmer, Kasse, Tische, Ersetzen, Tischzah
   await expect(liste.getByRole('button', { name: 'Verein', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(liste).not.toContainText('Niemand ausgewählt');
   await namensform(page, 'Nachname');
-  await expect(liste.locator('.sp-name').first()).toHaveText(/^[A-Z][a-z]+, /);
+  await expect(liste.locator('.sp-name').first()).toHaveText(/^[A-Z][a-z]+ [A-Z]\.$/); // ab 0.27: „Nachname V.“
   await namensform(page, 'Vorname');
-  await liste.locator('.sp label', { hasText: 'Xaver Xylander' }).click();
+  await liste.locator('.sp label', { hasText: 'Xaver X.' }).click();
   await expect(liste.getByTestId('ls-ausgewaehlt')).toHaveText('1 ausgewählt');
   await liste.getByRole('button', { name: 'Keine', exact: true }).click();
   await expect(liste.getByTestId('ls-ausgewaehlt')).toHaveCount(0);

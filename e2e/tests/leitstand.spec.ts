@@ -119,7 +119,7 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   await expect(liste.locator('.sp')).toHaveCount(7);
   await liste.getByRole('button', { name: 'A–Z' }).click();
   await namensform(page, 'Nachname');
-  await expect(liste.locator('.sp-name').first()).toHaveText('Asmussen, Arne');
+  await expect(liste.locator('.sp-name').first()).toHaveText('Asmussen A.'); // ab 0.27 Kurzform
   await liste.getByRole('button', { name: 'Gruppe', exact: true }).click();
   await expect(liste.getByTestId('ls-spieler')).toContainText('Herren A (4)');
 
@@ -173,14 +173,14 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   await liste.getByRole('button', { name: 'Verein', exact: true }).click();
   await namensform(page, 'Vorname');
   await liste.getByRole('button', { name: '10 Minuten Pause' }).click();
-  await liste.locator('.sp').filter({ hasText: 'Eva Ehlers' }).getByRole('checkbox').check();
+  await liste.locator('.sp').filter({ hasText: 'Eva E.' }).getByRole('checkbox').check();
   await page.getByTestId('ls-pause').click();
   await expect(page.getByTestId('ls-meldung')).toContainText('in Pause bis');
-  await expect(liste.locator('.sp').filter({ hasText: 'Eva Ehlers' })).toContainText('Pause bis');
-  const evaSpiele = damen.getByTestId('ls-spiel').filter({ hasText: 'Eva Ehlers' });
+  await expect(liste.locator('.sp').filter({ hasText: 'Eva E.' })).toContainText('Pause bis');
+  const evaSpiele = damen.getByTestId('ls-spiel').filter({ hasText: 'Eva E.' });
   await expect(evaSpiele).toHaveCount(2);
   for (const s of await evaSpiele.all()) {
-    await expect(s).toContainText('Pause: Eva Ehlers');
+    await expect(s).toContainText('Pause: Eva E.');
     await expect(s.getByTestId('ls-auf-tisch')).toBeDisabled();
   }
   await layoutPruefen(page, ls);
@@ -197,8 +197,8 @@ test('0.19 Leitstand: Tische, Spielzettel-Ablauf, Pause, Spielerliste, Konkurren
   await expect(page.getByTestId('ls-automatik')).toHaveAttribute('aria-pressed', 'false');
 
   // Pause per × beenden
-  await liste.locator('.sp').filter({ hasText: 'Eva Ehlers' }).getByRole('button', { name: 'Pause von Eva Ehlers beenden' }).click();
-  await expect(liste.locator('.sp').filter({ hasText: 'Eva Ehlers' })).not.toContainText('Pause bis');
+  await liste.locator('.sp').filter({ hasText: 'Eva E.' }).getByRole('button', { name: 'Pause von Eva Ehlers beenden' }).click();
+  await expect(liste.locator('.sp').filter({ hasText: 'Eva E.' })).not.toContainText('Pause bis');
 
   // Aufruf ersetzen: Zurück an Tisch 4, dann ein anderes Spiel; am PC per Ziehen auf einen aufgerufenen Tisch
   await t4.getByTestId('ls-zurueck-4').click();

@@ -115,9 +115,9 @@ test('0.23: Leitstand-Kopf, Hallenplan, Turnierbaum, Kasse, Zugang per Mail, Wer
   await expect(liste.getByRole('button', { name: 'Nachname', exact: true })).toHaveCount(0);
   await liste.getByRole('button', { name: 'A–Z' }).click();
   await namensform(page, 'Nachname');
-  await expect(liste.locator('.sp-name').first()).toHaveText('Asmussen, Arne');
+  await expect(liste.locator('.sp-name').first()).toHaveText('Asmussen A.'); // ab 0.27 Kurzform
   await namensform(page, 'Vorname');
-  await expect(liste.locator('.sp-name').first()).toHaveText('Arne Asmussen');
+  await expect(liste.locator('.sp-name').first()).toHaveText('Arne A.');
 
   /* ---------- Hallenplan: Tisch 1 und 3 tauschen, Lücke vor Tisch 4 ---------- */
   await ls.getByTestId('ls-zahnrad').click();
@@ -136,8 +136,10 @@ test('0.23: Leitstand-Kopf, Hallenplan, Turnierbaum, Kasse, Zugang per Mail, Wer
   await bild(page, 'hallenplan-bearbeiten', ls);
   await ls.getByTestId('ls-plan-speichern').click();
   await expect(ls.getByTestId('ls-meldung')).toContainText('Hallenplan gespeichert');
-  const reihenfolge = await ls.getByTestId('ls-tische').locator('> li').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.lsTisch ?? '-'));
-  expect(reihenfolge).toEqual(['3', '2', '1', '-', '4']);
+  // erst nach dem Neuzeichnen lesen (war unter Last gelegentlich zu früh)
+  await expect
+    .poll(() => ls.getByTestId('ls-tische').locator('> li').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.lsTisch ?? '-')))
+    .toEqual(['3', '2', '1', '-', '4']);
   await layoutPruefen(page, ls);
   await bild(page, 'leitstand');
   // Reiter „Tische“ in derselben Reihenfolge (ohne Lücke)

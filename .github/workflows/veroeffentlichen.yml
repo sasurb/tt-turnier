@@ -145,7 +145,29 @@ jobs:
             mirror --reverse --delete --verbose=1 paket/public ${WEB};"
       - name: Erreichbarkeit prüfen
         if: steps.pruefen.outputs.weiter == 'ja' && vars.WEBSPACE_URL != ''
-        run: curl -sf "${{ vars.WEBSPACE_URL }}/api/index.php?r=info" && echo
+        env:
+          ZIEL: ${{ vars.WEBSPACE_URL }}/api/index.php?r=info
+        # Ab 0.27: Antwortet der Server mit einem Fehler (HTTP ≥ 400), schlägt der Schritt fehl. Kommt dagegen gar
+        # keine Verbindung zustande (z. B. Strato lässt GitHub-Server nicht durch), wird nach mehreren Versuchen nur
+        # gewarnt – die Dateien sind zu diesem Zeitpunkt bereits hochgeladen.
+        run: |
+          set +e
+          host=$(printf '%s' "$ZIEL" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')
+          echo "Adressen für $host:"; getent ahosts "$host" | awk '{print "  " $1}' | sort -u
+          letzter=0
+          for versuch in 1 2 3 4 5; do
+            for ip in --ipv4 --ipv6; do
+              antwort=$(curl -sS --fail --max-time 20 "$ip" -A "tt-turnier-deploy" "$ZIEL" 2>fehler.txt)
+              code=$?
+              if [ $code -eq 0 ]; then echo "Antwort: $antwort"; exit 0; fi
+              echo "Versuch $versuch ($ip): curl $code – $(cat fehler.txt)"
+              if [ $code -eq 22 ]; then echo "::error title=Webspace antwortet mit Fehler::$(cat fehler.txt)"; exit 1; fi
+              letzter=$code
+            done
+            sleep 15
+          done
+          echo "::warning title=Webspace von GitHub aus nicht erreichbar::Keine Verbindung zu $ZIEL (curl $letzter). Die Dateien sind hochgeladen. Bitte die Adresse im Browser öffnen – antwortet sie dort, blockiert der Webspace nur die GitHub-Server."
+          exit 0
 
   pages:
     name: Demo auf GitHub Pages

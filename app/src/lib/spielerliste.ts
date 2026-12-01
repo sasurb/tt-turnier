@@ -139,6 +139,68 @@ export function kurzName(s: Pick<SpielerDaten, 'vorname' | 'nachname'> | undefin
   return n ? `${s.vorname.trim()} ${[...n][0]!.toUpperCase()}.` : s.vorname.trim();
 }
 
+/**
+ * Ab 0.27 (Leitstand): Kurzform nach der gewählten Namensform – „Vorname N.“ bzw. „Nachname V.“.
+ * Ist nur ein Name eingetragen, steht immer der volle Name.
+ */
+export function kurzNameNach(s: Pick<SpielerDaten, 'vorname' | 'nachname'> | undefined, nachVorname: boolean): string {
+  if (!s) return '?';
+  const v = s.vorname.trim();
+  const n = s.nachname.trim();
+  if (!v || !n) return v || n || '?';
+  const anfang = (x: string) => `${[...x][0]!.toUpperCase()}.`;
+  return nachVorname ? `${v} ${anfang(n)}` : `${n} ${anfang(v)}`;
+}
+
+/**
+ * Ab 0.27: Kurzformen aller Spieler eines Turniers für den Leitstand. Ergeben zwei Spieler dieselbe Kurzform
+ * (z. B. Jan und Jörg Hansen → „Hansen J.“), steht bei beiden der volle Name in der gewählten Reihenfolge.
+ */
+export function kurzNamenVon(spieler: Record<string, Pick<SpielerDaten, 'vorname' | 'nachname'> | undefined>, nachVorname: boolean): Map<string, string> {
+  const kurz = new Map<string, string>();
+  const zahl = new Map<string, number>();
+  for (const id of Object.keys(spieler)) {
+    const s = spieler[id];
+    if (!s) continue;
+    const k = kurzNameNach(s, nachVorname);
+    kurz.set(id, k);
+    zahl.set(k.toLowerCase(), (zahl.get(k.toLowerCase()) ?? 0) + 1);
+  }
+  for (const [id, k] of kurz) {
+    if ((zahl.get(k.toLowerCase()) ?? 0) < 2) continue;
+    const s = spieler[id]!;
+    kurz.set(id, nachVorname ? spielerName(s) : `${s.nachname.trim()} ${s.vorname.trim()}`.trim());
+  }
+  return kurz;
+}
+
+/** Wählbare Mindestpausen in Minuten (Tische und Leitstand); ein abweichender gespeicherter Wert wird einsortiert */
+export const MINDESTPAUSEN: readonly number[] = [0, 2, 3, 5, 8, 10, 15];
+export function mindestpauseWahl(aktuell: number): number[] {
+  return MINDESTPAUSEN.includes(aktuell) ? [...MINDESTPAUSEN] : [...MINDESTPAUSEN, aktuell].sort((a, b) => a - b);
+}
+
+/**
+ * Ab 0.27: Wartezeit einer Spielseite in Minuten = die des am längsten wartenden Spielers der Seite
+ * (Infinity = mindestens einer hat im Turnier noch nicht gespielt). `warten` aus wartezeiten().
+ */
+export function seitenWartezeit(ids: string[], warten: Map<string, number>): number {
+  if (!ids.length) return -1;
+  let w = -1;
+  for (const id of ids) w = Math.max(w, warten.get(id) ?? Infinity);
+  return w;
+}
+
+/**
+ * Bei welcher Seite die Wartezeit steht: nur bei der Seite, die länger wartet (bei Gleichstand bei beiden).
+ * Haben beide Seiten noch nicht gespielt, steht nichts dabei.
+ */
+export function wartezeitBei(wa: number, wb: number): { a: boolean; b: boolean } {
+  if (wa < 0 || wb < 0) return { a: wa >= 0 && wa !== Infinity, b: wb >= 0 && wb !== Infinity };
+  if (wa === Infinity && wb === Infinity) return { a: false, b: false };
+  return { a: wa >= wb, b: wb >= wa };
+}
+
 /** Gruppierte Zeilen: je Kategorie die passenden Spieler, nach Anzeigename sortiert */
 export function zeilenVon(c: ListenKontext, ids: string[]): { k: KategorieMitFarbe; ids: string[] }[] {
   const kat = kategorienVon(c, ids);

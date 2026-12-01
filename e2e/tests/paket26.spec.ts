@@ -49,7 +49,8 @@ test('Ballpunkte antippen: Umschalter, Klick-Knöpfe, beide Ballpunktzahlen und 
   // Satz 1: erste Seite (a) gewinnt, Verlierer 7 → 11:7
   await satz1.getByRole('radio').first().click();
   await satz1.getByRole('group').getByRole('button', { name: /: 7$/ }).click();
-  await expect(satz1.locator('.satz-erg')).toHaveText('11:7');
+  // ab 0.27: fertiger Satz wird eingeklappt (Namen + Satzstand + „Berichtigen“)
+  await expect(dialog.getByTestId('satz-kurz-1')).toContainText('11:7');
   await bild(page, 'antippen-01-verliererpunkte');
 
   // Satz 2 erscheint automatisch: erste Seite gewinnt 11:9 → 2:0

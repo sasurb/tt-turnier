@@ -22,7 +22,7 @@
   import { zeitplanGedrosselt, zeitplanSofort } from '../../engine/zeitplan';
   import { automatik, geraetAendern, geraetVon } from '../../automatik.svelte';
   import { alsEineAktion } from '../../aktion';
-  import { anzeigeName, dauerText, filtern, kategorienVon, kontext, kurzName, spaltenVerteilen, vereinVon, zeilenVon, type Sortierung } from '../../spielerliste';
+  import { dauerText, filtern, kategorienVon, kontext, kurzNamenVon, mindestpauseWahl, seitenWartezeit, spaltenVerteilen, vereinVon, wartezeitBei, zeilenVon, type Sortierung } from '../../spielerliste';
   import Hilfe from '../Hilfe.svelte';
   import SpielerFilter from '../SpielerFilter.svelte';
   import PlanenDialog from './PlanenDialog.svelte';
@@ -156,6 +156,11 @@
   });
   const warten = $derived(wartezeiten(z, jetzt));
   const lk = $derived(kontext(z, ansicht.sort, ansicht.nachVorname));
+  /** Ab 0.27: Namen im Leitstand nach der Namensform im Zahnrad („Vorname N.“ bzw. „Nachname V.“, ein Name = voll) */
+  const kn = $derived(kurzNamenVon(z.spieler, ansicht.nachVorname));
+  function kurz(id: string): string {
+    return kn.get(id) ?? spielerName(z.spieler[id]);
+  }
 
   /* ---------- Spielerliste ---------- */
   let suche = $state('');
@@ -177,6 +182,11 @@
   }
 
   /* ---------- Pause ---------- */
+  /** Ab 0.27: Mindestpause zwischen zwei Spielen (wie im Reiter „Tische“, nur Turnierleitung) */
+  async function mindestpauseSetzen(min: number) {
+    if (!leitung || !Number.isInteger(min) || min < 0) return;
+    if (await senden(ART.turnierDaten, { pause: min })) melden(T.leitstand.mindestpauseNur(min === 0 ? T.tische.pauseAus : T.tische.pauseMin(min)));
+  }
   async function pauseVergeben() {
     const ids = ausgewaehlt;
     if (!ids.length) return melden(T.leitstand.pauseNiemand);
@@ -214,8 +224,8 @@
     const t = iso ? Date.parse(iso) : NaN;
     return Number.isFinite(t) ? Math.max(0, Math.floor((jetzt - t) / 60_000)) : 0;
   }
-  /** Seite eines Spiels: Name (Kacheln immer „Vorname N.“), Vereinskürzel und -farbe */
-  function seiteText(s: Spiel, seite: 'a' | 'b', kurz: boolean): { name: string; verein: string; farbe: string; titel: string } {
+  /** Seite eines Spiels: Name (Kurzform nach der Namensform, Mannschaften voll), Vereinskürzel und -farbe */
+  function seiteText(s: Spiel, seite: 'a' | 'b'): { name: string; verein: string; farbe: string; titel: string } {
     const k = z.konkurrenzen[s.konkurrenz]!;
     const tn = seite === 'a' ? s.a : s.b;
     const ids = spielerVon(k, tn);
@@ -224,15 +234,24 @@
     const voll = name(z, tn, k);
     const m = tn ? k.mannschaften?.[tn] : undefined;
     return {
-      name: kurz && !m ? ids.map((id) => kurzName(z.spieler[id])).join(' / ') || voll : voll,
+      name: !m ? ids.map((id) => kurz(id)).join(' / ') || voll : voll,
       verein: einzel ? v.kurz : '',
       farbe: v.farbe,
       titel: einzel && v.name ? `${spielerName(z.spieler[ids[0]!])} · ${v.name}` : voll,
     };
   }
   function paarText(s: Spiel): string {
+    return `${seiteText(s, 'a').name} – ${seiteText(s, 'b').name}`;
+  }
+  /** Ab 0.27: Wartezeit je Seite; angezeigt nur bei der Seite, die länger wartet */
+  function wartenVon(s: Spiel): { wa: number; wb: number; bei: { a: boolean; b: boolean } } {
     const k = z.konkurrenzen[s.konkurrenz]!;
-    return `${name(z, s.a, k)} – ${name(z, s.b, k)}`;
+    const wa = seitenWartezeit(spielerVon(k, s.a), warten);
+    const wb = seitenWartezeit(spielerVon(k, s.b), warten);
+    return { wa, wb, bei: wartezeitBei(wa, wb) };
+  }
+  function wartezeitText(w: number): string {
+    return w === Infinity ? T.leitstand.wartezeitNie : dauerText(w);
   }
   /** Konkurrenz und Gruppe eines Spiels in Worten, z. B. „Herren A · Gruppe B“ */
   function ortLang(s: Spiel): string {
@@ -372,18 +391,18 @@
   const verteilung = $derived(spaltenVerteilen(Math.floor((spaltenBreite + 14) / (15.5 * 16 + 14)), konkurrenzSpalten.map((sp) => sp.liste.length)));
   const gesamtSpalten = $derived(verteilung.nebeneinander ? verteilung.je.reduce((a, b) => a + b, 0) : 1);
   function namen(ids: string[]): string {
-    return ids.map((id) => spielerName(z.spieler[id])).join(', ');
+    return ids.map((id) => kurz(id)).join(', ');
   }
   type Grund = { text: string; art: 'pause' | 'tisch' | 'zurueck' | 'hinweis' } | null;
   function grundVon(a: Anstehend): Grund {
     if (a.pausiert.length) {
       const id = a.pausiert[0]!;
-      return { text: T.leitstand.grundPause(spielerName(z.spieler[id]), uhrzeitText(Date.parse(z.pausen[id]!))), art: 'pause' };
+      return { text: T.leitstand.grundPause(kurz(id), uhrzeitText(Date.parse(z.pausen[id]!))), art: 'pause' };
     }
     if (a.wartetAuf.length) {
       const id = a.wartetAuf[0]!;
       const s = amTisch.get(id);
-      if (s) return { text: s.gestartet ? T.leitstand.grundSpielt(spielerName(z.spieler[id]), s.tisch!) : T.leitstand.grundAufgerufen(spielerName(z.spieler[id]), s.tisch!), art: 'tisch' };
+      if (s) return { text: s.gestartet ? T.leitstand.grundSpielt(kurz(id), s.tisch!) : T.leitstand.grundAufgerufen(kurz(id), s.tisch!), art: 'tisch' };
       return { text: T.tische.wartetAuf(namen(a.wartetAuf)), art: 'tisch' };
     }
     if (automatik(turnierId).istZurueckgestellt(a.spiel)) return { text: T.leitstand.grundZurueck, art: 'zurueck' };
@@ -578,6 +597,16 @@
                 </div>
                 <span class="leise einheit">{T.leitstand.minuten}</span>
               </div>
+              <div class="pause-zeile mindestpause" data-testid="ls-mindestpause">
+                {#if leitung}
+                  <label for="ls-mindestpause-wahl" class="fett">{T.leitstand.mindestpause}</label><Hilfe text={T.leitstand.mindestpauseHilfe} />
+                  <select id="ls-mindestpause-wahl" value={z.pause} onchange={(e) => mindestpauseSetzen(Number(e.currentTarget.value))} data-testid="ls-mindestpause-wahl">
+                    {#each mindestpauseWahl(z.pause) as p (p)}<option value={p}>{p === 0 ? T.tische.pauseAus : T.tische.pauseMin(p)}</option>{/each}
+                  </select>
+                {:else}
+                  <span class="fett">{T.leitstand.mindestpauseNur(z.pause === 0 ? T.tische.pauseAus : T.tische.pauseMin(z.pause))}</span><Hilfe text={T.leitstand.mindestpauseHilfe} />
+                {/if}
+              </div>
               <div class="pause-knoepfe">
                 <button class="warn" onclick={pauseVergeben} data-testid="ls-pause">{T.leitstand.inPauseSchicken(ausgewaehlt.length)}</button>
                 <button class="zweit warn" onclick={() => pauseBeenden(ausgewaehlt)}>{T.leitstand.pauseBeenden}</button>
@@ -611,7 +640,7 @@
                   <label>
                     <input type="checkbox" checked={!!auswahl[id]} onchange={() => waehlen(id)} />
                     <span class="sp-text">
-                      <span class="sp-name">{anzeigeName(z.spieler[id]!, ansicht.nachVorname)}</span>
+                      <span class="sp-name">{kurz(id)}</span>
                       <span class="sp-meta">{[z.spieler[id]!.verein, lk.gruppen.get(id)?.kurz, z.spieler[id]!.klasse].filter(Boolean).join(' · ')}</span>
                       {#if sp}
                         <span class="chip" class:lauf={!!sp.gestartet} class:auf={!sp.gestartet}>{sp.gestartet ? T.leitstand.chipSpielt(sp.tisch!) : T.leitstand.chipAufgerufen(sp.tisch!)}</span>
@@ -657,6 +686,7 @@
                 <span class="lg-zeile"><i class="lg lauf"></i>{T.leitstand.legende.laeuft}</span>
                 <span class="lg-zeile"><i class="lg gesp"></i>{T.leitstand.legende.gesperrt}</span>
                 <span class="lg-zeile"><i class="lg pause"></i>{T.leitstand.legende.pause}</span>
+                <span class="lg-text">{T.leitstand.wartezeitHilfe}</span>
               </span>
             {/snippet}
           </Hilfe>
@@ -739,7 +769,7 @@
                   <div class="k-inhalt">
                     <div class="namen">
                       {#each SEITEN as seite (seite)}
-                        {@const x = seiteText(s, seite, true)}
+                        {@const x = seiteText(s, seite)}
                         <span class="seite" title={x.titel}><i style="background:{x.farbe}"></i><span class="nm">{x.name}</span>{#if mitVerein && x.verein}<small>{x.verein}</small>{/if}</span>
                       {/each}
                       <span class="konk" title={ortLang(s)}>{ortLang(s)}</span>
@@ -796,8 +826,9 @@
                   {#each sp.liste as a (a.spiel.id)}
                     {@const grund = grundVon(a)}
                     {@const gesperrt = gesperrtFuerAufruf(a)}
-                    {@const xa = seiteText(a.spiel, 'a', false)}
-                    {@const xb = seiteText(a.spiel, 'b', false)}
+                    {@const xa = seiteText(a.spiel, 'a')}
+                    {@const xb = seiteText(a.spiel, 'b')}
+                    {@const wz = wartenVon(a.spiel)}
                     {@const pz = planZeile(a.spiel)}
                     <li class="spiel" class:pause={grund?.art === 'pause'} class:belegt={grund?.art === 'tisch'} class:gezogen={ziehen?.spiel === a.spiel} data-testid="ls-spiel">
                       <div class="spiel-oben">
@@ -813,9 +844,9 @@
                           >
                         {/if}
                         <div class="spiel-text">
-                          <span class="klein-titel">{rundeVon(sp.k, a.spiel)} · {a.wartet === null ? T.leitstand.wartetSeitBeginn : T.leitstand.wartet(dauerText(a.wartet))}</span>
-                          <span class="seite"><i style="background:{xa.farbe}"></i><span class="nm">{name(z, a.spiel.a, sp.k)}</span>{#if xa.verein}<small>{xa.verein}</small>{/if}</span>
-                          <span class="seite"><i style="background:{xb.farbe}"></i><span class="nm">{name(z, a.spiel.b, sp.k)}</span>{#if xb.verein}<small>{xb.verein}</small>{/if}</span>
+                          <span class="klein-titel">{rundeVon(sp.k, a.spiel)}</span>
+                          <span class="seite"><i style="background:{xa.farbe}"></i><span class="nm">{xa.name}</span>{#if xa.verein}<small>{xa.verein}</small>{/if}{#if wz.bei.a}<span class="wz" title={T.leitstand.wartezeitAria(xa.name, wartezeitText(wz.wa))} aria-label={T.leitstand.wartezeitAria(xa.name, wartezeitText(wz.wa))} data-testid="ls-wartezeit">{wartezeitText(wz.wa)}</span>{/if}</span>
+                          <span class="seite"><i style="background:{xb.farbe}"></i><span class="nm">{xb.name}</span>{#if xb.verein}<small>{xb.verein}</small>{/if}{#if wz.bei.b}<span class="wz" title={T.leitstand.wartezeitAria(xb.name, wartezeitText(wz.wb))} aria-label={T.leitstand.wartezeitAria(xb.name, wartezeitText(wz.wb))} data-testid="ls-wartezeit">{wartezeitText(wz.wb)}</span>{/if}</span>
                           {#if pz}<span class="plan-zeile" data-testid="ls-plan">{pz}</span>{/if}
                         </div>
                       </div>
@@ -972,6 +1003,7 @@
   .klein-seg .seg { min-width: 44px; padding: 0 8px; font-size: 0.82rem; }
   .einheit { font-size: 0.82rem; }
   .pause-knoepfe { display: flex; gap: 6px; }
+  .mindestpause select { min-height: 44px; flex: 1 1 8rem; min-width: 0; }
   .pause-knoepfe button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; font-size: 0.88rem; white-space: nowrap; }
   .sortierung { padding: 6px 12px 2px; display: flex; flex-direction: column; gap: 0; }
   .wahl-zeile { display: flex; align-items: center; gap: 2px 4px; flex-wrap: wrap; }
@@ -1033,6 +1065,8 @@
   .seite { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 700; font-size: 0.92rem; line-height: 1.3; }
   .seite .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seite small { flex: none; font-size: 0.68rem; font-weight: 700; color: #475569; }
+  .seite .wz { flex: none; margin-left: auto; padding-left: 6px; font-size: 0.78rem; font-weight: 700; color: #1d4ed8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lg-text { display: block; margin-top: 6px; font-size: 0.85rem; line-height: 1.35; }
   .konk { font-size: 0.76rem; font-weight: 700; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .frei-text { font-size: 0.8rem; font-weight: 700; color: #166534; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .klein-hinweis { font-size: 0.75rem; color: #334155; }

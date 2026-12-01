@@ -10,6 +10,7 @@
   import { Ansager, ansageText, aufrufeVon, neueAufrufe, type AufrufGeraet } from '../../ansage';
   import { tischAnzeige, zuletztText, type TischAnzeige } from '../../engine/tischanzeige';
   import Hilfe from '../Hilfe.svelte';
+  import { mindestpauseWahl } from '../../spielerliste';
   import TischFlaeche from './TischFlaeche.svelte';
 
   /**
@@ -305,7 +306,6 @@
     }
   }
 
-  const PAUSEN = [0, 2, 3, 5, 8, 10, 15];
   const SATZ_MINUTEN = [2, 3, 4, 5, 6, 7, 8, 10];
   function namen(ids: string[]) {
     return ids.map((id) => spielerName(z.spieler[id])).join(', ');
@@ -485,7 +485,7 @@
     {#if leitung}
       <div class="label-zeile"><label for="pause">{T.tische.pause}</label><Hilfe text={T.tische.pauseHilfe} /></div>
       <select id="pause" value={z.pause} onchange={(e) => pauseSetzen(Number(e.currentTarget.value))} data-testid="pause">
-        {#each PAUSEN.includes(z.pause) ? PAUSEN : [...PAUSEN, z.pause].sort((a, b) => a - b) as p (p)}<option value={p}>{p === 0 ? T.tische.pauseAus : T.tische.pauseMin(p)}</option>{/each}
+        {#each mindestpauseWahl(z.pause) as p (p)}<option value={p}>{p === 0 ? T.tische.pauseAus : T.tische.pauseMin(p)}</option>{/each}
       </select>
       <div class="label-zeile"><span class="fett">{T.leitstand.tischAnzahl}</span><Hilfe text={T.leitstand.tischAnzahlHilfe} /></div>
       <div class="reihe zaehler">

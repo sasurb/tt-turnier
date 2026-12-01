@@ -74,6 +74,14 @@
     antippen = an;
     setzeEingabeAntippen(an);
   }
+  /** Ab 0.27: Beim Antippen werden fertige Sätze eingeklappt; hier stehen die Sätze, die gerade berichtigt werden */
+  let berichtigen = $state<Record<number, boolean>>({});
+  function zeileFertig(z: Zeile): boolean {
+    return manuell ? !!z.a && !!z.b : !!z.gewinner && z.verlierer !== '';
+  }
+  function zeilenPunkte(z: Zeile): [number, number] {
+    return manuell ? [Number(z.a), Number(z.b)] : satzAusVerliererpunkten(z.gewinner!, Number(z.verlierer));
+  }
   // svelte-ignore state_referenced_locally
   const vorlage = spiel.eintrag?.eingabe;
   let art = $state<'normal' | 'kampflos' | 'aufgabe'>(vorlage?.kampflos ? 'kampflos' : vorlage?.aufgabe ? 'aufgabe' : 'normal');
@@ -316,13 +324,30 @@
           {/snippet}
 
           {#each zeilen as zeile, i (i)}
-            {#if antippen}
+            {#if antippen && zeileFertig(zeile) && !berichtigen[i]}
+              {@const p = zeilenPunkte(zeile)}
+              <div class="satz zu" data-testid="satz-{i + 1}">
+                <span class="satz-nr">{T.erg.satz(i + 1)}</span>
+                <span class="zu-text" data-testid="satz-kurz-{i + 1}" aria-label={T.erg.satzKurzAria(i + 1, nameA, p[0], p[1], nameB)}>
+                  <span class:sieger={p[0] > p[1]}>{nameA}</span>
+                  <strong class="zu-stand">{p[0]}:{p[1]}</strong>
+                  <span class:sieger={p[1] > p[0]}>{nameB}</span>
+                </span>
+                <button type="button" class="zweit" aria-label={T.erg.berichtigenLabel(i + 1)} onclick={() => (berichtigen[i] = true)} data-testid="satz-berichtigen-{i + 1}">{T.erg.berichtigen}</button>
+                {#if zeilen.length > 1 && i === zeilen.length - 1}
+                  <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
+                {/if}
+              </div>
+            {:else if antippen}
               <div class="satz antippen" data-testid="satz-{i + 1}">
                 <div class="satz-kopf">
                   <span class="satz-nr">{T.erg.satz(i + 1)}</span>
                   {#if !manuell && zeile.gewinner && zeile.verlierer !== ''}
                     {@const s = satzAusVerliererpunkten(zeile.gewinner, Number(zeile.verlierer))}
                     <span class="satz-erg">{s[0]}:{s[1]}</span>
+                  {/if}
+                  {#if berichtigen[i] && zeileFertig(zeile)}
+                    <button type="button" class="ok" aria-label={T.erg.fertigLabel(i + 1)} onclick={() => (berichtigen[i] = false)} data-testid="satz-fertig-{i + 1}">{T.erg.fertig}</button>
                   {/if}
                   {#if zeilen.length > 1 && i === zeilen.length - 1}
                     <button type="button" class="klein gefahr" aria-label={T.erg.satzEntfernen} onclick={() => (zeilen = zeilen.slice(0, -1))}>✕</button>
@@ -463,6 +488,13 @@
   .satz-kopf .satz-erg + .gefahr { margin-left: 0; }
   .seite-wahl { margin: 6px 0; }
   .seite-name { display: block; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+  /* Ab 0.27: fertiger Satz eingeklappt – eine Zeile mit Namen, Satzstand und „Berichtigen“ */
+  .satz.zu { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-bottom: 8px; padding: 6px 10px; border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); }
+  .satz.zu .satz-nr { font-weight: 600; }
+  .zu-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+  .zu-stand { font-variant-numeric: tabular-nums; font-size: 1.1rem; margin: 0 6px; }
+  .zu-text .sieger { font-weight: 700; }
+  .satz.zu button, .satz-kopf .ok { min-height: 44px; padding: 0 12px; }
   .zahlwahl { display: flex; flex-wrap: wrap; gap: 6px; }
   .zahl {
     min-width: 44px;

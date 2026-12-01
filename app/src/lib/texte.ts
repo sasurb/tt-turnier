@@ -1077,6 +1077,12 @@ export const T = {
     methodeHilfe:
       'Umschalten, wie du die Ballpunkte erfasst: „Tastatur“ – Zahlen über die Zahlentastatur eintippen. „Antippen“ – den Punktwert aus Knöpfen (0–20) direkt antippen. Für höhere Werte auf „Tastatur“ umstellen. Dieses Gerät merkt sich die Auswahl.',
     punkteWaehlen: (name: string) => `Ballpunkte ${name}`,
+    /** Ab 0.27: eingegebene Sätze eingeklappt (beim Antippen) */
+    berichtigen: 'Berichtigen',
+    berichtigenLabel: (n: number) => `Satz ${n} berichtigen`,
+    fertig: 'Fertig',
+    fertigLabel: (n: number) => `Satz ${n} fertig – wieder einklappen`,
+    satzKurzAria: (n: number, a: string, pa: number, pb: number, b: string) => `Satz ${n}: ${a} ${pa} zu ${pb} ${b}`,
     art: {
       normal: 'Gespielt',
       kampflos: 'Nicht angetreten',
@@ -2658,6 +2664,14 @@ export const T = {
     grundAb: (zeit: string) => `ab ${zeit}`,
     wartet: (dauer: string) => `wartet ${dauer}`,
     wartetSeitBeginn: 'wartet seit Beginn',
+    /** Ab 0.27: Wartezeit hinter der Seite, die länger wartet */
+    wartezeitNie: 'noch kein Spiel',
+    wartezeitAria: (wer: string, dauer: string) => `${wer} wartet ${dauer}`,
+    wartezeitHilfe: 'Die Zeit steht hinter dem Spieler bzw. Paar, das länger wartet – gerechnet ab dem Ende seines letzten Spiels. Bei gleicher Wartezeit steht sie bei beiden.',
+    mindestpause: 'Mindestpause',
+    mindestpauseNur: (text: string) => `Mindestpause: ${text}`,
+    mindestpauseHilfe:
+      'Wer gerade ein Spiel beendet hat, gilt so lange als „in der Pause“: Seine nächsten Spiele rücken nach hinten und werden nicht automatisch aufgerufen. Von Hand aufrufen geht trotzdem. Dieselbe Einstellung wie unter „Tische“; ändern kann sie nur die Turnierleitung.',
     geplantTisch: (nr: number) => `geplant an Tisch ${nr}`,
     planenLabel: (paar: string) => `${paar} vorplanen`,
     ergebnisFehlt: 'Ergebnis fehlt',

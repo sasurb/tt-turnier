@@ -307,7 +307,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
         titel: 'So geht es',
         text: [
           'Spiel antippen, je Satz den Gewinner wählen und die Punkte des Verlierers eintragen. Bei Verlängerung (z. B. 13:11) die höheren Punkte eingeben. Je Konkurrenz kann die Leitung „nur Satzstand“ einstellen.',
-          'Die Ballpunkte lassen sich auf zwei Arten erfassen: „Tastatur“ (Zahl eintippen) oder „Antippen“ (Punktwert aus Knöpfen 0–20 wählen). Der Knopf neben „Beide Ballpunktzahlen eingeben“ schaltet um; dieses Gerät merkt sich die Wahl. Mit „Beide Ballpunktzahlen eingeben“ werden statt der Verliererpunkte beide Seiten erfasst.',
+          'Die Ballpunkte lassen sich auf zwei Arten erfassen: „Tastatur“ (Zahl eintippen) oder „Antippen“ (Punktwert aus Knöpfen 0–20 wählen). Der Knopf neben „Beide Ballpunktzahlen eingeben“ schaltet um; dieses Gerät merkt sich die Wahl. Mit „Beide Ballpunktzahlen eingeben“ werden statt der Verliererpunkte beide Seiten erfasst. Beim Antippen wird ein fertiger Satz zu einer Zeile mit Namen und Satzstand eingeklappt; „Berichtigen“ öffnet ihn wieder, „Fertig“ klappt ihn zu.',
           'Auf dem Spielzettel steht ein QR-Code: scannen, und das Spiel öffnet sich zum Eintragen.',
         ],
       },
@@ -397,7 +397,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
         titel: 'Automatik und Wartezeit',
         text: [
           '„Freie Tische automatisch belegen“ (nur Turnierleitung im Leitstand, Helfer im Reiter „Tische“) ruft für jeden frei werdenden Tisch das nächste spielbare Spiel auf. Vorrang hat das Spiel, in dem jemand am längsten wartet – gerechnet ab dem Ende seines letzten Spiels; wer noch gar nicht gespielt hat, kommt zuerst. Wer gerade gespielt hat, kommt erst danach dran, außer niemand sonst kann spielen. Die Mindestpause aus den Tisch-Einstellungen gilt weiter.',
-          'Die Liste der offenen Spiele steht in derselben Reihenfolge und zeigt die Wartezeit. Die Automatik läuft auf dem Gerät, auf dem sie eingeschaltet ist, solange das Turnier dort geöffnet ist – egal welcher Reiter gerade zu sehen ist.',
+          'Die Liste der offenen Spiele steht in derselben Reihenfolge. Die Wartezeit steht hinter dem Spieler bzw. Paar, das länger wartet (bei Gleichstand bei beiden); hat noch keiner gespielt, steht nichts dabei. Namen erscheinen nach der Namensform im Zahnrad als „Vorname N.“ oder „Nachname V.“ – ist nur ein Name eingetragen oder gäbe es dieselbe Kurzform zweimal, steht der volle Name. Die Mindestpause lässt sich auch im Pausenbereich der Spielerliste einstellen. Die Automatik läuft auf dem Gerät, auf dem sie eingeschaltet ist, solange das Turnier dort geöffnet ist – egal welcher Reiter gerade zu sehen ist.',
         ],
       },
       {
