@@ -1391,6 +1391,22 @@ export const T = {
       'Am Laptop am Beamer oder am Fernseher öffnen und auf Vollbild stellen. Die Seiten wechseln von selbst, neue Aufrufe erscheinen groß – auf Wunsch mit Ansage. Verdeckte Stände bleiben verdeckt.',
     linkTabellen: 'Vollbild-Anzeige für Beamer oder Fernseher',
   },
+  /** Ab 0.28: Turnierbaum wie auf dem Papier (Setzplätze, Linien, Kopf, Sieger-Zeile) */
+  baum: {
+    veranstaltung: 'Veranstaltung',
+    datum: 'Datum',
+    konkurrenz: 'Konkurrenz',
+    sieger: 'Sieger',
+    region: (k: string) => `Turnierbaum ${k}`,
+    platzNr: (n: number) => `Platz ${n} in der Auslosung`,
+    gesetzt: 'gesetzt',
+    spielAria: (a: string, b: string) => `Spiel ${a || 'offen'} gegen ${b || 'offen'} öffnen`,
+    hilfe: 'Die Nummern links sind die Plätze der Auslosung (1 bis zur letzten Zahl, von oben nach unten). Rote Nummern sind gesetzt. Wer sein Spiel gewinnt, rückt eine Spalte nach rechts; ganz rechts steht der Sieger. Ein Tipp auf ein Spiel öffnet es.',
+    wischen: 'Nach links wischen, um die weiteren Runden zu sehen.',
+    vorlageHinweis: 'So sieht der Turnierbaum aus: Die Namen der Qualifizierten stehen dort, sobald die Endrunde ausgelost ist.',
+    freilos: 'Freilos',
+    leer: 'Noch kein Turnierbaum – er erscheint nach der Auslosung.',
+  },
   tab: {
     platz: 'Pl.',
     spieler: 'Spieler',

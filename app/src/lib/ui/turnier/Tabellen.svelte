@@ -4,13 +4,15 @@
   import { ART } from '@shared/protokoll';
   import { T } from '../../texte';
   import { gruppenKlassen, name, platzierungen, sichtbar, tabelle, trostPlaetze } from '../../engine/abfragen';
-  import { baumRunden, koRunden, rundenName } from '../../engine/ko';
+  import { baumRunden } from '../../engine/ko';
   import { naechsteZweierpotenz } from '../../engine/auslosung';
   import { gruppeTitel, gruppenName, type Spiel } from '../../engine/modell';
   import { mischen, neuerZufallswert, zufallAus } from '../../engine/zufall';
   import type { TurnierZustand } from '../../engine/zustand';
   import Hilfe from '../Hilfe.svelte';
   import KoBaum from './KoBaum.svelte';
+  import Turnierbaum from './Turnierbaum.svelte';
+  import { baumVorlage } from '../../engine/baumansicht';
   import RundenTabelle from './RundenTabelle.svelte';
   import { istRundenModus } from '../../engine/runden';
   import WertungInfo from './WertungInfo.svelte';
@@ -61,15 +63,13 @@
     const q = k.gruppen.length * Math.max(1, k.einst.aufsteiger);
     if (q < 2) return null;
     const P = naechsteZweierpotenz(q);
-    const R = koRunden(P);
-    const runden = Array.from({ length: R }, (_, r) => ({ name: rundenName(r + 1, R), spiele: P / 2 ** (r + 1) }));
     const plaetze = k.gruppen.flatMap((g) =>
       tabelle(k, g.nr)
         .zeilen.filter((x) => !x.zurueckgezogen)
         .slice(0, k.einst.aufsteiger)
         .map((x) => ({ text: T.tab.platzInGruppe(x.platz, gruppeTitel(k, g.nr)), id: x.id })),
     );
-    return { runden, freilose: P - q, plaetze };
+    return { P, freilose: P - q, plaetze };
   });
 
   async function los(nr: number, gruppen: string[][]) {
@@ -176,17 +176,8 @@
       <p class="meldung info">{T.tab.endrundeWartet}</p>
       {#if ansicht === 'baum' && vorschau && zeige.ko}
         <h3>{T.konk.endrunde} <span class="marke">{T.tab.vorschau}</span></h3>
-        <div class="baum-vorschau" role="region" aria-label={T.tab.vorschauBaum} data-testid="baum-vorschau">
-          {#each vorschau.runden as r, i (i)}
-            <div class="v-runde">
-              <h4>{r.name}</h4>
-              {#each { length: r.spiele } as _, j (j)}
-                <div class="v-box" aria-hidden="true">
-                  {#if i === 0}<span>…</span><span>…</span>{:else}<span>{T.tab.siegerVorher}</span><span>{T.tab.siegerVorher}</span>{/if}
-                </div>
-              {/each}
-            </div>
-          {/each}
+        <div data-testid="baum-vorschau" role="region" aria-label={T.tab.vorschauBaum}>
+          <Turnierbaum {z} {k} vorlage={baumVorlage(vorschau.P, [], k.einst.setzung !== 'keine')} />
         </div>
         {#if zeige.tabellen && vorschau.plaetze.length}
           <h4 class="v-titel">{T.tab.qualifiziertStand}</h4>
@@ -213,7 +204,7 @@
       <p class="meldung info" data-testid="verdeckt-ko">{T.tab.verdecktKo}</p>
     {:else if k.gestartet.ko && zeigeBaum}
       <h3>{k.einst.modus === 'gruppen_ko' ? T.konk.endrunde : T.konk.modi.ko}</h3>
-      <KoBaum {z} {k} {oeffnen} />
+      <Turnierbaum {z} {k} {oeffnen} />
       {#if baumRunden(k, 'verlierer')}
         <h3>{T.konk.baeume.verlierer}</h3>
         <KoBaum {z} {k} baum="verlierer" {oeffnen} />
@@ -253,11 +244,6 @@
   .seg:first-child { border-radius: 10px 0 0 10px; }
   .seg:nth-last-child(2) { border-radius: 0 10px 10px 0; }
   .seg[aria-pressed='true'] { background: var(--k-primaer); color: var(--k-primaer-text); border-color: var(--k-primaer); position: relative; }
-  .baum-vorschau { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 6px; }
-  .v-runde { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; min-width: 9.5rem; }
-  .v-runde h4 { margin: 0 0 4px; font-size: 0.85rem; color: var(--leise); }
-  .v-box { display: flex; flex-direction: column; border: 1px dashed var(--linie); border-radius: 8px; padding: 4px 8px; font-size: 0.85rem; color: var(--leise); }
-  .v-box span { min-height: 1.3em; }
   .v-titel { margin: 14px 0 4px; }
   .v-plaetze { list-style: none; padding: 0; margin: 0; columns: 16rem; }
   .v-plaetze li { break-inside: avoid; padding: 3px 0; }

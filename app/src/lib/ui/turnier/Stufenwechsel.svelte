@@ -7,8 +7,10 @@
   import type { KonkurrenzZustand } from '../../engine/modell';
   import AuslosungVorschau from './AuslosungVorschau.svelte';
   import Hilfe from '../Hilfe.svelte';
-  let { z, k, eintragen, nurBereit = false }: {
+  let { z, k, eintragen, nurBereit = false, ohneName = false }: {
     z: TurnierZustand; k: KonkurrenzZustand; nurBereit?: boolean;
+    /** Name der Konkurrenz weglassen (Leitstand: steht schon darüber im Spaltenkopf) */
+    ohneName?: boolean;
     eintragen: (art: string, d: Record<string, unknown>) => Promise<unknown>;
   } = $props();
   let fehler = $state('');
@@ -46,7 +48,7 @@
 </script>
 {#if fehler}<p class="meldung fehler" role="alert">{fehler}</p>{/if}
 {#if !nurBereit || quali?.ok || platzPlan?.ok || (platzPlan && k.vorHauptrunde?.length)}
-  {#if nurBereit}<strong>{k.einst.name}</strong>{/if}
+  {#if nurBereit && !ohneName}<strong>{k.einst.name}</strong>{/if}
     {#if quali}
       <h3>{T.konk.endrunde}</h3>
       <p class="leise">{T.konk.endrundeText}</p>

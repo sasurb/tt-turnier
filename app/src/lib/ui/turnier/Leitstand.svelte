@@ -26,6 +26,7 @@
   import Hilfe from '../Hilfe.svelte';
   import SpielerFilter from '../SpielerFilter.svelte';
   import PlanenDialog from './PlanenDialog.svelte';
+  import Stufenwechsel from './Stufenwechsel.svelte';
 
   /**
    * Leitstand (ab 0.19) für Turnierleitung und Helfer mit „Spielaufruf“, vor allem am PC: Tische in Hallenanordnung,
@@ -820,6 +821,10 @@
               <div class="spalte" style="--span:{verteilung.nebeneinander ? (verteilung.je[i] ?? 1) : 1}; --innen:{verteilung.je[i] ?? 1}" data-testid="ls-spalte-{sp.k.id}">
                 <div class="spalte-kopf">
                   <h4>{sp.k.einst.name} <span class="leise">({kuerzelVon(sp.k.einst)})</span></h4>
+                  {#if leitung}
+                    <!-- Ab 0.28: Endrunde / Platzierungsrunde direkt unter dem Konkurrenznamen starten, sobald alle nötigen Spiele fertig sind -->
+                    <div class="stufe" data-testid="ls-stufenwechsel-{sp.k.id}"><Stufenwechsel {z} k={sp.k} {eintragen} nurBereit ohneName /></div>
+                  {/if}
                   <span class="leise fett">{T.leitstand.spaltenZahlen(sp.liste.length, sp.amTisch, sp.fertig)}</span>
                 </div>
                 <ul>
@@ -1095,6 +1100,8 @@
   .spalten { display: grid; grid-template-columns: repeat(var(--gesamt), minmax(0, 1fr)); gap: 14px; align-items: start; }
   .spalte { grid-column: span var(--span); min-width: 0; border: 2px solid #e2e8f0; border-radius: 12px; background: #f8fafc; display: flex; flex-direction: column; }
   .spalte-kopf { padding: 10px 12px; border-bottom: 2px solid #e2e8f0; display: flex; flex-direction: column; gap: 2px; }
+  .stufe:empty { display: none; }
+  .stufe { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
   .spalte ul { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(var(--innen), minmax(0, 1fr)); gap: 8px; align-items: start; }
   .spalte ul .leer { grid-column: 1 / -1; }
   .spiel { background: #fff; border: 2px solid var(--ls-linie); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
