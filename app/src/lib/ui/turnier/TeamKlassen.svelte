@@ -111,9 +111,9 @@
 <style>
   .teamklassen { margin-top: 16px; }
   .teamklassen summary { font-weight: 700; }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
   @media (max-width: 480px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   .teams { font-size: 0.92rem; overflow-wrap: anywhere; }
   .warn-text { color: var(--orange-text); font-size: 0.92rem; }

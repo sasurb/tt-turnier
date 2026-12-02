@@ -696,9 +696,9 @@
   .bahn .spaeter { color: var(--leise); font-style: italic; }
   .anpassen { margin-top: 12px; }
   .anpassen summary { font-size: 0.95rem; color: var(--blau); }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
   @media (max-width: 480px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   .naechstes.wartet strong { color: var(--leise); }
   .aufruf { border: 2px solid var(--blau); }

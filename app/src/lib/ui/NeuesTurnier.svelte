@@ -432,9 +432,9 @@
   .kopf a { min-height: 44px; display: inline-flex; align-items: center; }
   .balken { height: 6px; background: var(--linie); border-radius: 3px; overflow: hidden; margin: 4px 0 12px; }
   .balken span { display: block; height: 100%; background: var(--blau); transition: width 0.2s; }
-  .raster { display: grid; grid-template-columns: 2fr 1fr; gap: 0 12px; margin-top: 10px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 10px; align-items: end; }
   @media (max-width: 420px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   .knoepfe { margin-top: 16px; }
   .klein { font-size: 0.9rem; margin: 6px 0 0; }

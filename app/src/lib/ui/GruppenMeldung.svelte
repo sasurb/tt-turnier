@@ -318,7 +318,7 @@
 
 <style>
   h2 { margin-top: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 12px; align-items: end; }
   .personen { padding-left: 0; list-style: none; margin: 0 0 8px; }
   .personen li { border: 1px solid var(--linie); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
   .personen .kopf { margin-bottom: 4px; }

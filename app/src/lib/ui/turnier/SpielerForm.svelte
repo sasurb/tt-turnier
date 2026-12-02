@@ -154,10 +154,10 @@
 <style>
   .spielerform { margin: 8px 0 12px; }
   .haken-zeile { display: flex; align-items: center; gap: 6px; }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
   .raster .ganz { grid-column: 1 / -1; }
   @media (max-width: 420px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; min-height: 44px; }
   .haken input { width: 22px; height: 22px; min-height: 0; }

@@ -130,18 +130,21 @@ a { color: var(--blau); }
 
 .leise { color: var(--leise); font-size: 0.92rem; }
 
-label { display: block; font-weight: 600; margin: 12px 0 6px; }
+/* Beschriftungen haben feste Zeilenhöhe (= Höhe des ⓘ), damit Felder nebeneinander auch mit/ohne Hilfe-Symbol bündig sind */
+label { display: block; font-weight: 600; margin: 12px 0 6px; line-height: 24px; }
 label:first-child { margin-top: 0; }
 input, select, textarea {
   width: 100%;
   font: inherit;
   padding: 12px 14px;
   min-height: 48px;
+  line-height: 24px; /* Eingabefelder und Auswahllisten gleich hoch (50 px) */
   border: 1px solid var(--linie);
   border-radius: 10px;
   background: var(--grund);
   color: var(--text);
 }
+select { height: 50px; }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
   outline: 3px solid var(--fokus);
   outline-offset: 2px;
@@ -270,8 +273,9 @@ legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
 textarea { min-height: 120px; line-height: 1.4; }
 
 /* Feldbeschriftung mit Hilfe-Symbol daneben (Symbol nicht Teil der Beschriftung) */
-.label-zeile { display: flex; align-items: center; margin: 12px 0 6px; }
-.label-zeile label { margin: 0; }
+.label-zeile { display: block; margin: 12px 0 6px; min-height: 24px; line-height: 24px; } /* ⓘ steht direkt hinter dem Text, auch bei Umbruch */
+.label-zeile:first-child { margin-top: 0; }
+.label-zeile label { display: inline; margin: 0; }
 
 /* Häkchen mit Text (ab 0.17 global; Seiten dürfen eigene Abstände setzen) */
 label.haken { display: flex; gap: 10px; align-items: center; font-weight: 400; min-height: 44px; }

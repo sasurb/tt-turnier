@@ -460,9 +460,9 @@
 
 <style>
   input.kuerzel { max-width: 9rem; text-transform: uppercase; }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
   @media (max-width: 480px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   .haken { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 12px 0 6px; }
   .haken input { width: 22px; height: 22px; min-height: 0; flex: none; }

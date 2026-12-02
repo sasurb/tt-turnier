@@ -90,10 +90,10 @@
   dialog { width: min(30rem, calc(100vw - 24px)); max-height: 100dvh; border: 0; border-radius: var(--radius); padding: var(--abstand); background: var(--flaeche); color: var(--text); box-shadow: 0 10px 40px rgb(0 0 0 / 30%); }
   dialog::backdrop { background: rgb(0 0 0 / 45%); }
   h2 { margin-top: 0; }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
   .knoepfe { margin-top: 12px; }
   @media (max-width: 480px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   @media (max-width: 600px) {
     dialog { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--radius) var(--radius) 0 0; padding-bottom: calc(var(--abstand) + env(safe-area-inset-bottom)); }

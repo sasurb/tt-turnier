@@ -157,9 +157,9 @@
   .zeile { display: flex; align-items: center; gap: 8px; }
   .zeile .wachsen { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .mform { margin: 8px 0 12px; }
-  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: end; }
   @media (max-width: 420px) {
-    .raster { grid-template-columns: 1fr; }
+    .raster { grid-template-columns: 1fr; row-gap: 12px; }
   }
   .feldname { font-weight: 700; }
   .auswahl { list-style: none; padding: 0; margin: 8px 0; max-height: 18rem; overflow-y: auto; border: 1px solid var(--linie); border-radius: 10px; }
