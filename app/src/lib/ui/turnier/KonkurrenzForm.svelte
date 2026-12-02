@@ -5,6 +5,7 @@
   import { ALLES_AUSWAEHLBAR, ALLE_ARTEN, KUERZEL_MUSTER, MODI, centAus, kuerzelVorschlag, standardEinstellungen, type BestOf, type Geschlecht, type KonkurrenzAuswahl, type KonkurrenzEinstellungen } from '../../engine/modell';
   import { modiFuerArt } from '../../engine/auswahl';
   import { klassen as klassenStore } from '../../klassen.svelte';
+  import { teamTurnierVorlage } from '../../engine/teamklassen';
   import Hilfe from '../Hilfe.svelte';
   import WertungInfo from './WertungInfo.svelte';
 
@@ -115,6 +116,26 @@
     if (modiListe.length && !modiListe.includes(e.modus)) e.modus = modiListe[0]!;
   });
 
+  let vorlageVertauscht = $state(false);
+  let vorlageDa = $state(false);
+  /** Vorlage „2er-Teams in Klassen“ (ab 0.30): stellt Art, Modus, Gewinnsätze, Gruppen und Spielsystem ein */
+  function vorlageAnwenden() {
+    const v = teamTurnierVorlage(vorlageVertauscht);
+    e.art = v.art;
+    e.modus = v.modus;
+    e.bestOf = v.bestOf;
+    e.gruppenGroesse = v.gruppenGroesse;
+    e.aufsteiger = v.aufsteiger;
+    erBestOf = String(v.endrunde!.bestOf);
+    erSystem = '';
+    system = v.mannschaft!.system;
+    durchspielen = false;
+    mMin = String(v.mannschaft!.min);
+    mMax = String(v.mannschaft!.max);
+    if (!e.name.trim()) e.name = '2er-Teams';
+    vorlageDa = true;
+  }
+
   async function absenden(ev: SubmitEvent) {
     ev.preventDefault();
     if (e.name.trim().length < 1) return;
@@ -210,6 +231,11 @@
   {#if e.art === 'mannschaft'}
     <fieldset disabled={gestartet} class="mannschaft" data-testid="mannschaft-system">
       <legend>{T.mannschaft.system}<Hilfe text={T.mannschaft.systemHilfe} /></legend>
+      <div class="vorlage" data-testid="team-vorlage">
+        <button type="button" class="neutral" onclick={vorlageAnwenden} data-testid="team-vorlage-anwenden">{T.teamklassen.vorlage}</button><Hilfe text={T.teamklassen.vorlageHilfe} />
+        <label class="haken"><input type="checkbox" bind:checked={vorlageVertauscht} data-testid="team-vorlage-vertauscht" /> {T.teamklassen.vorlageVertauscht}</label>
+        {#if vorlageDa}<p class="leise" role="status" data-testid="team-vorlage-ok">{T.teamklassen.vorlageAngewendet}</p>{/if}
+      </div>
       <select bind:value={system} aria-label={T.mannschaft.system}>
         {#each SYSTEM_REIHE as sid (sid)}<option value={sid}>{sid === 'eigen' ? T.mannschaft.eigen : SYSTEME[sid].name}</option>{/each}
       </select>

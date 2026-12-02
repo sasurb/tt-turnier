@@ -442,6 +442,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Klassen nach Team-Wertung (z. B. 2er-Teams)',
         text: [
+          'Einrichten mit einem Klick: Beim Anlegen einer Mannschafts-Konkurrenz „Vorlage: 2er-Teams in Klassen“ wählen. Sie stellt Teams aus 2 Spielern, Gruppen mit je 4 Teams und 2 Gewinnsätze in der Vorrunde ein, danach Platzierungsgruppen (Plätze 1–2 der Vorrunde in Gruppe 1, Plätze 3–4 in Gruppe 2) mit 3 Gewinnsätzen; die Rangfolge ergibt sich aus der Hauptrunde. Je Begegnung werden 2 Einzel gespielt, nur bei 1:1 folgt ein Doppel – auf Wunsch zuerst die vertauschten Einzel (A1–B2, A2–B1). Je Klasse sind 8 Teams vorgesehen.',
           'Alle Teams zuerst in eine Mannschafts-Konkurrenz melden. Dort „Nach Team-Wertung in Klassen aufteilen“: Die Summe der LivePZ bzw. TTR der Stammspieler entscheidet (Vorschlag: D bis 2100, C bis 2400, B bis 2700, A bis 3100). Teams mit Hobbyspielern kommen wahlweise in die unterste Klasse.',
           'Für einen Stichtag laut Ausschreibung (z. B. 31.03.) unter „Einstellungen“ → „Wertung“ einen eigenen Stichtag wählen und die Werte abgleichen. Nicht abgeglichene Spieler zeigt die Aufteilung als Hinweis an.',
           'Gruppenanmeldungen kann die Mannschaftsleitung bis zum Vortag über ihren Link ändern (Spieler ersetzen oder streichen). Unter „Teilnehmer“ → „Anmeldungen“ übernimmt die Leitung die Änderung ins Turnier.',
@@ -450,7 +451,7 @@ export const HANDBUCH: HandbuchKapitel[] = [
       {
         titel: 'Anlegen',
         text: [
-          '1. Unter „Konkurrenzen“ eine neue Konkurrenz mit „Mannschaft“ anlegen und das Spielsystem wählen: Bundessystem, Werner-Scheffler-System, Sechser-Paarkreuz-System, Braunschweiger System, Corbillon-Cup, Zweier-System (2 Einzel + Doppel), Zweier-System mit gekreuzten Einzeln (bei 1:1 erst A1–B2 und A2–B1, bei 2:2 das Doppel), Olympisches System, Swaythling-Cup oder eine eigene Spielfolge. Möglich sind Gruppen + K.-o., Gruppen + Platzierungsgruppen, Jeder gegen jeden und K.-o.',
+          '1. Unter „Konkurrenzen“ eine neue Konkurrenz mit „Mannschaft“ anlegen und das Spielsystem wählen: Bundessystem, Werner-Scheffler-System, Sechser-Paarkreuz-System, Braunschweiger System, Corbillon-Cup, Zweier-System (2 Einzel A1–B1, A2–B2; nur bei 1:1 ein Doppel), Zweier-System mit vertauschten Einzeln (A1–B2, A2–B1; nur bei 1:1 ein Doppel), Zweier-System mit gekreuzten Einzeln (bei 1:1 erst A1–B2 und A2–B1, bei 2:2 das Doppel), Olympisches System, Swaythling-Cup oder eine eigene Spielfolge. Möglich sind Gruppen + K.-o., Gruppen + Platzierungsgruppen, Jeder gegen jeden und K.-o.',
           '2. Bei der Konkurrenz „Mannschaft melden“: Name, Verein, Spieler (mehr als nötig ist erlaubt) und die Mannschaftsführung wählen.',
           '3. Auslosen und starten wie bei Einzeln. Eine Begegnung belegt einen Tisch – mit „Eine Begegnung spielt an zwei Tischen“ zwei; beim Aufruf (auch automatisch) kommt der zweite Tisch dazu.',
           'Braunschweiger System: Jede Mannschaft tritt als Dreier- oder Vierermannschaft an (Einzelposition 4 leer = Dreier). Die Spielfolge richtet sich danach, zwei Doppel gibt es nur bei Vierer gegen Vierer. Es werden immer alle 10 Spiele gespielt, 5:5 ist ein Unentschieden.',

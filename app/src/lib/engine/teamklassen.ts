@@ -1,6 +1,6 @@
 import { abzugleichen, geprueft, type WertungsEinstellung } from './livepz';
-import { systemVon, type Mannschaft } from './mannschaft';
-import type { KonkurrenzZustand } from './modell';
+import { standardMannschaft, systemVon, type Mannschaft } from './mannschaft';
+import type { KonkurrenzEinstellungen, KonkurrenzZustand } from './modell';
 import type { TurnierZustand } from './zustand';
 
 /**
@@ -22,6 +22,24 @@ export interface TeamKlassenVorgabe {
 export const TTT_VORGABE: TeamKlassenVorgabe = { grenzen: [2100, 2400, 2700, 3100], namen: ['D', 'C', 'B', 'A'], hobbyUnten: true };
 /** Höchstzahl Teams je Klasse (2 Gruppen à 4) – mehr ergibt einen Hinweis */
 export const TEAMS_JE_KLASSE = 8;
+
+/**
+ * Vorlage „2er-Teams in Klassen“ (ab 0.30): Je Klasse höchstens 8 Teams in 2 Gruppen à 4, Vorrunde mit 2 Gewinnsätzen
+ * (Best of 3), danach Platzierungsgruppen (Plätze 1–2 der Vorrunde → Gruppe 1, Plätze 3–4 → Gruppe 2) mit 3 Gewinnsätzen
+ * (Best of 5); die Rangfolge ergibt sich aus der Hauptrunde. Begegnung: 2 Einzel, nur bei 1:1 ein Doppel; auf Wunsch zuerst
+ * die vertauschten Einzel (A1–B2, A2–B1). Die Hauptrunde spielt wie die Vorrunde (endrunde.mannschaft = null).
+ */
+export function teamTurnierVorlage(vertauscht: boolean): Pick<KonkurrenzEinstellungen, 'art' | 'modus' | 'bestOf' | 'gruppenGroesse' | 'aufsteiger' | 'endrunde' | 'mannschaft'> {
+  return {
+    art: 'mannschaft',
+    modus: 'gruppen_platz',
+    bestOf: 3,
+    gruppenGroesse: 4,
+    aufsteiger: 2,
+    endrunde: { bestOf: 5, mannschaft: null },
+    mannschaft: { ...standardMannschaft(), system: vertauscht ? 'zweier_vertauscht' : 'zweier3', min: 2, max: 4 },
+  };
+}
 
 export interface TeamWertung {
   id: string;

@@ -8,7 +8,7 @@ import { einstFuer, type Ergebnis, type ErgebnisEintrag, type ErgebnisStand, typ
  * Spielsystems. Spielfolgen nach DTTB-Wettspielordnung E 6 (Stand 01.06.2024) bzw. ITTF (Olympisches System).
  */
 
-export type SystemId = 'paarkreuz6' | 'bundes4' | 'scheffler4' | 'braunschweig' | 'swaythling3' | 'swaythling_mod' | 'olympisch3' | 'corbillon2' | 'zweier3' | 'zweier_kreuz' | 'eigen';
+export type SystemId = 'paarkreuz6' | 'bundes4' | 'scheffler4' | 'braunschweig' | 'swaythling3' | 'swaythling_mod' | 'olympisch3' | 'corbillon2' | 'zweier3' | 'zweier_vertauscht' | 'zweier_kreuz' | 'eigen';
 
 /** Ein Teilspiel der Spielfolge: Einzel (Positionen 1…n) oder Doppel (Doppel 1…d) */
 export interface TeilDef {
@@ -90,10 +90,18 @@ export const SYSTEME: Record<Exclude<SystemId, 'eigen'>, SpielSystem> = {
   },
   zweier3: {
     id: 'zweier3',
-    name: 'Zweier-System (2 Einzel + Doppel, bis 2 Siege)',
+    name: 'Zweier-System (2 Einzel A1–B1, A2–B2; bei 1:1 Doppel)',
     einzel: 2,
     doppel: 1,
     folge: [E(1, 1), E(2, 2), D(1, 1)],
+    stufen: [2],
+  },
+  zweier_vertauscht: {
+    id: 'zweier_vertauscht',
+    name: 'Zweier-System mit vertauschten Einzeln (A1–B2, A2–B1; bei 1:1 Doppel)',
+    einzel: 2,
+    doppel: 1,
+    folge: [E(1, 2), E(2, 1), D(1, 1)],
     stufen: [2],
   },
   zweier_kreuz: {
@@ -114,7 +122,7 @@ export const SYSTEME: Record<Exclude<SystemId, 'eigen'>, SpielSystem> = {
   },
 };
 
-export const SYSTEM_REIHE: SystemId[] = ['bundes4', 'scheffler4', 'paarkreuz6', 'braunschweig', 'corbillon2', 'zweier3', 'zweier_kreuz', 'olympisch3', 'swaythling3', 'swaythling_mod', 'eigen'];
+export const SYSTEM_REIHE: SystemId[] = ['bundes4', 'scheffler4', 'paarkreuz6', 'braunschweig', 'corbillon2', 'zweier3', 'zweier_vertauscht', 'zweier_kreuz', 'olympisch3', 'swaythling3', 'swaythling_mod', 'eigen'];
 
 /**
  * Braunschweiger System (Spielfolge nach BTTV-Merkblatt): Jede Mannschaft tritt in den Einzeln als Dreier- oder

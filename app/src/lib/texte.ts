@@ -2708,6 +2708,10 @@ export const T = {
     liveOeffnen: 'Live-Anzeige öffnen',
   },
   teamklassen: {
+    vorlage: 'Vorlage: 2er-Teams in Klassen',
+    vorlageHilfe: 'Stellt alles ein: Teams aus 2 Spielern, Vorrunde in 2 Gruppen mit 2 Gewinnsätzen, danach Platzierungsgruppen (Plätze 1–2 → Gruppe 1, Plätze 3–4 → Gruppe 2) mit 3 Gewinnsätzen. Die Rangfolge ergibt sich aus der Hauptrunde. Pro Begegnung werden 2 Einzel gespielt, nur bei 1:1 folgt ein Doppel. Danach die Teams melden und mit „Nach Team-Wertung in Klassen aufteilen“ auf A–D verteilen (je Klasse höchstens 8 Teams).',
+    vorlageVertauscht: 'Zuerst die vertauschten Einzel (A1–B2, A2–B1)',
+    vorlageAngewendet: 'Vorlage eingestellt. Du kannst alles noch ändern.',
     titel: 'Nach Team-Wertung in Klassen aufteilen',
     text: 'Die Team-Wertung ist die Summe der LivePZ bzw. TTR der Stammspieler. Je Klasse entsteht eine eigene Konkurrenz mit denselben Einstellungen (Spielsystem, Modus, Gewinnsätze); die Teams werden dorthin umgemeldet.',
     grenzen: 'Obergrenzen (einschließlich)',
